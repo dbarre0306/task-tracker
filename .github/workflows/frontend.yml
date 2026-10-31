@@ -1,0 +1,45 @@
+name: frontend
+on:
+  push:
+    paths:
+      - "frontend/**"
+      - "backend/app/features/**/endpoint.py"
+      - "backend/app/features/**/schemas.py"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "backend/app/features/**/endpoint.py"
+      - "backend/app/features/**/schemas.py"
+      - "docker-compose.yml"
+      - ".github/workflows/frontend.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Export OpenAPI schema
+        working-directory: backend
+        run: uv sync --frozen && uv run python scripts/export_openapi.py
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm api:generate
+          git diff --exit-code src/api/generated.ts
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm build

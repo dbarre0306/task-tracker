@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker
+      POSTGRES_DB: tracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tracker:tracker@db:5432/tracker
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+
+  # Placeholder until S12 (deliver_webhooks). Enabled with `--profile worker`.
+  worker:
+    build: ./backend
+    profiles: ["worker"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tracker:tracker@db:5432/tracker
+    depends_on:
+      db:
+        condition: service_healthy
+    command: python -m app.features.webhooks.deliver_webhooks
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    command: sh -c "npm i -g pnpm && pnpm install --frozen-lockfile && pnpm dev --host"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  frontend_node_modules:

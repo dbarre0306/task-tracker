@@ -1,0 +1,19 @@
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { AppShell } from '@/components/layout/AppShell'
+import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
+import { HomePage } from '@/features/home/HomePage'
+import { NotFoundPage } from '@/features/home/NotFoundPage'
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <AppShell />,
+    errorElement: <ErrorBoundary />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]
+
+export const createRouter = () => createBrowserRouter(routes)

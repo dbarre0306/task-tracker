@@ -1,0 +1,43 @@
+import os
+import subprocess
+import sys
+from collections.abc import AsyncIterator, Iterator
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.config import Settings, get_settings
+
+# Point the whole app at the test database before anything builds an engine.
+_TEST_URL = os.environ.get("TEST_DATABASE_URL") or Settings().test_database_url
+os.environ["DATABASE_URL"] = _TEST_URL
+get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> Iterator[None]:
+    """Create the schema once per session with `alembic upgrade head` (so migrations are tested)."""
+    env = {**os.environ, "ALEMBIC_DATABASE_URL": _TEST_URL}
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True, env=env)
+    yield
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[AsyncClient]:
+    """HTTP client against create_app() (no DB needed until a route touches it)."""
+    from app.main import create_app
+
+    app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+
+
+@pytest.fixture
+async def db_client(migrated_db: None) -> AsyncIterator[AsyncClient]:
+    from app.main import create_app
+    from app.persistence.session import dispose_engine
+
+    app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    await dispose_engine()

@@ -1,0 +1,49 @@
+[importlinter]
+root_package = app
+include_external_packages = True
+
+[importlinter:contract:domain-is-pure]
+name = Shared domain is framework-free
+type = forbidden
+source_modules =
+    app.shared.domain
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    httpx
+    jwt
+    argon2
+    app.persistence
+    app.features
+    app.shared.http
+
+[importlinter:contract:persistence-isolated]
+name = Persistence does not know about slices or HTTP
+type = forbidden
+source_modules =
+    app.persistence
+forbidden_modules =
+    app.features
+    app.shared.http
+    fastapi
+
+[importlinter:contract:shared-not-features]
+name = Shared does not depend on features
+type = forbidden
+source_modules =
+    app.shared
+forbidden_modules =
+    app.features
+
+[importlinter:contract:pure-handlers-and-ports]
+name = Handlers and ports are framework-free
+type = forbidden
+source_modules =
+    app.features.*.*.handler
+    app.features.*.*.ports
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    app.persistence
