@@ -2,6 +2,8 @@
 
 from sqlalchemy import MetaData
 
+# Constraint-name templates keyed by type: ix = index, uq = unique, ck = check,
+# fk = foreign key, pk = primary key.
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
