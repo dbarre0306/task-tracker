@@ -1,5 +1,8 @@
 """Conventions every RPC method must follow (Slack-style API)."""
 
+import re
+
+import pytest
 from httpx import AsyncClient
 
 from app.main import create_app
@@ -49,6 +52,13 @@ async def test_request_id_is_echoed(client: AsyncClient) -> None:
     assert r.headers["x-request-id"] == "abc123"
     r2 = await client.post("/api/api.test", json={})
     assert r2.headers["x-request-id"]
+
+
+@pytest.mark.parametrize("bad", ["has space", "x" * 129, "semi;colon"])
+async def test_malformed_request_id_is_replaced(client: AsyncClient, bad: str) -> None:
+    r = await client.post("/api/api.test", json={}, headers={"X-Request-ID": bad})
+    assert r.headers["x-request-id"] != bad
+    assert re.fullmatch(r"[0-9a-f]{32}", r.headers["x-request-id"])
 
 
 def test_every_api_route_follows_the_rpc_convention() -> None:
