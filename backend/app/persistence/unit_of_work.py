@@ -14,6 +14,7 @@ class SqlUnitOfWork:
 
     def __init__(self, session: AsyncSession):
         self.session = session
+        # TODO: revisit — nothing reads _committed; get_uow rolls back unconditionally. Delete if still unused.
         self._committed = False
 
     async def commit(self) -> None:
