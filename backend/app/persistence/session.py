@@ -21,6 +21,10 @@ def get_engine() -> AsyncEngine:
 def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
     global _sessionmaker
     if _sessionmaker is None:
+        # TODO: revisit once more slices exist. expire_on_commit=False means
+        # post-commit reads can be stale (server-generated columns, any slice
+        # that commits twice), and with multiple backend instances the pool
+        # (default 5+10 per process) must fit within Postgres max_connections.
         _sessionmaker = async_sessionmaker(get_engine(), expire_on_commit=False)
     return _sessionmaker
 
