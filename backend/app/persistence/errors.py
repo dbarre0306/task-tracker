@@ -3,7 +3,7 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.shared.domain.errors import DomainError, DomainValidationError, VersionConflict
+from app.shared.domain.errors import DomainValidationError, VersionConflict
 
 # constraint name -> (error code, message). Filled in as constraints are introduced.
 KNOWN_CONSTRAINTS: dict[str, tuple[str, str]] = {}
@@ -20,6 +20,4 @@ def translate(exc: Exception) -> Exception:
         if constraint in KNOWN_CONSTRAINTS:
             code, message = KNOWN_CONSTRAINTS[constraint]
             return DomainValidationError(code, message)
-    if isinstance(exc, DomainError):
-        return exc
     return exc
