@@ -1,14 +1,12 @@
 """Slack-style RPC plumbing: every method is `POST /api/<family>.<method>` with a JSON body."""
 
 from collections.abc import Callable
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 
 from app.shared.http.errors import ErrorResponse, MethodNotAllowed, UnknownMethod
-
-F = TypeVar("F", bound=Callable[..., Any])
 
 _ERROR_DOCS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": desc}
@@ -43,7 +41,7 @@ def operation_id_for(method: str) -> str:
     return family + name[:1].upper() + name[1:]
 
 
-def rpc_method(
+def rpc_method[F: Callable[..., Any]](
     router: APIRouter, method: str, *, response_model: type[BaseModel], summary: str | None = None
 ) -> Callable[[F], F]:
     """Register `POST /api/<method>` with the OpenAPI tag, operation id and error docs."""
