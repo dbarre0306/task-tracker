@@ -1,4 +1,8 @@
-"""Imperative mapping of shared domain entities onto tables (registry.map_imperatively)."""
+"""Imperative mapping of shared domain entities onto tables (registry.map_imperatively).
+
+Each entity is a DDD aggregate root: map foreign keys as plain ID columns and never add a
+relationship() to another root.
+"""
 
 from sqlalchemy.orm import registry
 
