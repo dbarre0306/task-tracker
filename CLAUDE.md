@@ -2,6 +2,10 @@
 
 Monorepo: `backend/` (FastAPI + SQLAlchemy 2.0 async, managed with **uv**) and `frontend/` (React + TS, Vite, **pnpm**).
 
+## Git workflow
+
+Agents must never commit or create a PR unless explicitly instructed to. Never do either automatically (e.g. after finishing a task); leave changes uncommitted in the working tree.
+
 ## Commands
 
 Postgres must be running for DB tests and the app: `docker compose up -d db` (creates `tracker` and `tracker_test`). Docker here is provided by OrbStack (`orbctl start`).
