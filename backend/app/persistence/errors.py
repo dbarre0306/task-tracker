@@ -6,7 +6,9 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.shared.domain.errors import DomainValidationError, VersionConflict
 
 # constraint name -> (error code, message). Filled in as constraints are introduced.
-KNOWN_CONSTRAINTS: dict[str, tuple[str, str]] = {}
+KNOWN_CONSTRAINTS: dict[str, tuple[str, str]] = {
+    "uq_users_email": ("email_taken", "Email already registered."),
+}
 
 
 def translate(exc: Exception) -> Exception:

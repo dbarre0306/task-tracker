@@ -1,10 +1,12 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import { createApi } from '@reduxjs/toolkit/query/react'
+import { baseQueryWithReauth } from './baseQueryWithReauth'
 
 // Empty API; endpoints are injected by the codegen output (generated.ts) and
-// enhanced with cache tags in enhanced.ts. Re-auth wrapper arrives with S1.
+// enhanced with cache tags in enhanced.ts.
+// Requests go through baseQueryWithReauth (bearer header + single-flight refresh on 401).
 export const baseApi = createApi({
   reducerPath: 'api',
-  baseQuery: fetchBaseQuery({ baseUrl: `${window.location.origin}/`, credentials: 'same-origin' }),
+  baseQuery: baseQueryWithReauth,
   tagTypes: [],
   endpoints: () => ({}),
 })

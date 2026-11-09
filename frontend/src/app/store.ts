@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
 import { baseApi } from '@/api/baseApi'
+import { authReducer } from '@/features/auth/authSlice'
 
 export const makeStore = () =>
   configureStore({
-    reducer: { [baseApi.reducerPath]: baseApi.reducer },
+    reducer: { [baseApi.reducerPath]: baseApi.reducer, auth: authReducer },
     middleware: (getDefault) => getDefault().concat(baseApi.middleware),
   })
 

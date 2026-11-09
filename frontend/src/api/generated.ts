@@ -8,6 +8,41 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.apiTestRequest,
       }),
     }),
+    authLogin: build.mutation<AuthLoginApiResponse, AuthLoginApiArg>({
+      query: (queryArg) => ({
+        url: `/api/auth.login`,
+        method: "POST",
+        body: queryArg.authLoginRequest,
+      }),
+    }),
+    authLogout: build.mutation<AuthLogoutApiResponse, AuthLogoutApiArg>({
+      query: (queryArg) => ({
+        url: `/api/auth.logout`,
+        method: "POST",
+        body: queryArg.authLogoutRequest,
+      }),
+    }),
+    authMe: build.query<AuthMeApiResponse, AuthMeApiArg>({
+      query: (queryArg) => ({
+        url: `/api/auth.me`,
+        method: "POST",
+        body: queryArg.authMeRequest,
+      }),
+    }),
+    authRefresh: build.mutation<AuthRefreshApiResponse, AuthRefreshApiArg>({
+      query: (queryArg) => ({
+        url: `/api/auth.refresh`,
+        method: "POST",
+        body: queryArg.authRefreshRequest,
+      }),
+    }),
+    authRegister: build.mutation<AuthRegisterApiResponse, AuthRegisterApiArg>({
+      query: (queryArg) => ({
+        url: `/api/auth.register`,
+        method: "POST",
+        body: queryArg.authRegisterRequest,
+      }),
+    }),
     healthz: build.query<HealthzApiResponse, HealthzApiArg>({
       query: () => ({ url: `/healthz` }),
     }),
@@ -22,6 +57,31 @@ export type ApiTestApiResponse =
   /** status 200 Successful Response */ ApiTestResponse;
 export type ApiTestApiArg = {
   apiTestRequest: ApiTestRequest;
+};
+export type AuthLoginApiResponse =
+  /** status 200 Successful Response */ AuthLoginResponse;
+export type AuthLoginApiArg = {
+  authLoginRequest: AuthLoginRequest;
+};
+export type AuthLogoutApiResponse =
+  /** status 200 Successful Response */ AuthLogoutResponse;
+export type AuthLogoutApiArg = {
+  authLogoutRequest: AuthLogoutRequest;
+};
+export type AuthMeApiResponse =
+  /** status 200 Successful Response */ AuthMeResponse;
+export type AuthMeApiArg = {
+  authMeRequest: AuthMeRequest;
+};
+export type AuthRefreshApiResponse =
+  /** status 200 Successful Response */ AuthRefreshResponse;
+export type AuthRefreshApiArg = {
+  authRefreshRequest: AuthRefreshRequest;
+};
+export type AuthRegisterApiResponse =
+  /** status 200 Successful Response */ AuthRegisterResponse;
+export type AuthRegisterApiArg = {
+  authRegisterRequest: AuthRegisterRequest;
 };
 export type HealthzApiResponse =
   /** status 200 Successful Response */ LivenessResponse;
@@ -46,11 +106,58 @@ export type ErrorResponse = {
 export type ApiTestRequest = {
   [key: string]: any;
 };
+export type UserOut = {
+  email: string;
+  full_name: string;
+  id: number;
+};
+export type AuthLoginResponse = {
+  access_token: string;
+  ok?: true;
+  user: UserOut;
+};
+export type AuthLoginRequest = {
+  email: string;
+  password: string;
+};
+export type AuthLogoutResponse = {
+  ok?: true;
+};
+export type AuthLogoutRequest = {};
+export type MembershipOut = {};
+export type AuthMeResponse = {
+  memberships: MembershipOut[];
+  ok?: true;
+  user: UserOut;
+};
+export type AuthMeRequest = {};
+export type AuthRefreshResponse = {
+  access_token: string;
+  ok?: true;
+};
+export type AuthRefreshRequest = {};
+export type AuthRegisterResponse = {
+  ok?: true;
+  user: UserOut;
+};
+export type AuthRegisterRequest = {
+  email: string;
+  full_name: string;
+  password: string;
+};
 export type LivenessResponse = {
   ok?: true;
 };
 export type ReadinessResponse = {
   ok?: true;
 };
-export const { useApiTestQuery, useHealthzQuery, useReadyzQuery } =
-  injectedRtkApi;
+export const {
+  useApiTestQuery,
+  useAuthLoginMutation,
+  useAuthLogoutMutation,
+  useAuthMeQuery,
+  useAuthRefreshMutation,
+  useAuthRegisterMutation,
+  useHealthzQuery,
+  useReadyzQuery,
+} = injectedRtkApi;

@@ -1,0 +1,68 @@
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from app.features.auth.login.ports import LoginUoW
+from app.shared.domain.entities.refresh_token import RefreshToken
+from app.shared.domain.entities.user import User
+from app.shared.domain.errors import AuthError
+from app.shared.domain.values import Email
+from app.shared.security import (
+    DUMMY_HASH,
+    create_access_token,
+    hash_refresh_token,
+    new_refresh_token,
+    verify_password,
+)
+
+
+@dataclass(frozen=True)
+class AuthTimings:
+    jwt_secret: str
+    access_ttl: timedelta
+    refresh_ttl: timedelta
+
+
+@dataclass(frozen=True)
+class Login:
+    email: str
+    password: str
+
+
+@dataclass(frozen=True)
+class LoginResult:
+    user: User
+    access_token: str
+    refresh_token: str
+
+
+def _invalid() -> AuthError:
+    return AuthError("invalid_credentials", "Invalid email or password.")
+
+
+async def handle(
+    cmd: Login, uow: LoginUoW, now: datetime, settings_values: AuthTimings
+) -> LoginResult:
+    email = Email.parse(cmd.email)
+    user = await uow.users.get_by_email(email.value)
+    if user is None:
+        verify_password(cmd.password, DUMMY_HASH)  # equalize timing
+        raise _invalid()
+    if not verify_password(cmd.password, user.password_hash) or not user.is_active:
+        raise _invalid()
+    assert user.id is not None
+
+    raw = new_refresh_token()
+    uow.refresh_tokens.add(
+        RefreshToken(
+            user_id=user.id,
+            family_id=str(uuid.uuid4()),
+            token_hash=hash_refresh_token(raw),
+            expires_at=now + settings_values.refresh_ttl,
+        )
+    )
+    access = create_access_token(
+        user.id, now, settings_values.jwt_secret, settings_values.access_ttl
+    )
+    await uow.commit()
+    return LoginResult(user=user, access_token=access, refresh_token=raw)

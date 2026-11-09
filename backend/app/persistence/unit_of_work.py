@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.persistence.errors import translate
+from app.persistence.repositories.refresh_tokens import SqlRefreshTokenRepository
+from app.persistence.repositories.users import SqlUserRepository
 from app.persistence.session import get_sessionmaker
 
 
@@ -14,8 +16,10 @@ class SqlUnitOfWork:
 
     def __init__(self, session: AsyncSession):
         self.session = session
-        # TODO: revisit — nothing reads _committed; get_uow rolls back unconditionally. Delete if still unused.
+        # TODO: nothing reads _committed (get_uow always rolls back); delete if unused.
         self._committed = False
+        self.users = SqlUserRepository(session)
+        self.refresh_tokens = SqlRefreshTokenRepository(session)
 
     async def commit(self) -> None:
         try:

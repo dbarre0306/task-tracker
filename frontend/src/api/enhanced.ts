@@ -4,4 +4,10 @@ import { generatedApi } from './generated'
 // stories add endpoints. Nothing to enhance for the skeleton's api.test.
 export const api = generatedApi.enhanceEndpoints({})
 
-export const { useApiTestQuery } = api
+export const {
+  useApiTestQuery,
+  useAuthRegisterMutation,
+  useAuthLoginMutation,
+  useAuthLogoutMutation,
+  useAuthMeQuery,
+} = api

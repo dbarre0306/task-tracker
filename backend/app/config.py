@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     jwt_access_ttl_minutes: int = 15
     jwt_refresh_ttl_days: int = 7
+    trust_forwarded_for: bool = False
+    cookie_secure: bool = False
     log_level: str = "INFO"
     cors_origins: list[str] = []
 

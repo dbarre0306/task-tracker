@@ -11,6 +11,7 @@ from app.config import Settings, get_settings
 # Point the whole app at the test database before anything builds an engine.
 _TEST_URL = os.environ.get("TEST_DATABASE_URL") or Settings().test_database_url
 os.environ["DATABASE_URL"] = _TEST_URL
+os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 get_settings.cache_clear()
 
 
@@ -41,3 +42,10 @@ async def db_client(migrated_db: None) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     await dispose_engine()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter() -> None:
+    from app.shared.http.rate_limit import limiter
+
+    limiter.reset()
