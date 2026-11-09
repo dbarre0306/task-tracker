@@ -24,6 +24,7 @@ coverage/
 .vscode/
 
 .claude/worktrees/
+tmp/
 
 # Project spec (local only)
 task-tracker-spec.md
