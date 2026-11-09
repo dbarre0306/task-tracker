@@ -12,7 +12,16 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
     proxy: {
-      '/api': apiTarget,
+      '/api': {
+        target: apiTarget,
+        // Overwrite (never append) X-Forwarded-For so the backend's rate limiter sees the real
+        // client address and the first entry cannot be spoofed.
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq, req) => {
+            proxyReq.setHeader('X-Forwarded-For', req.socket.remoteAddress ?? '')
+          })
+        },
+      },
       '/healthz': apiTarget,
       '/readyz': apiTarget,
     },

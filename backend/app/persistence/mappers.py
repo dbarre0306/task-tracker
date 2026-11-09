@@ -6,7 +6,9 @@ relationship() to another root.
 
 from sqlalchemy.orm import registry
 
-from app.persistence.tables import metadata
+from app.persistence.tables import metadata, refresh_tokens, users
+from app.shared.domain.entities.refresh_token import RefreshToken
+from app.shared.domain.entities.user import User
 
 mapper_registry = registry(metadata=metadata)
 
@@ -19,3 +21,5 @@ def start_mappers() -> None:
     if _started:
         return
     _started = True
+    mapper_registry.map_imperatively(User, users)
+    mapper_registry.map_imperatively(RefreshToken, refresh_tokens)

@@ -21,6 +21,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://tracker:tracker@db:5432/tracker
       JWT_SECRET: ${JWT_SECRET:-change-me}
+      # api is reached via the trusted vite/nginx proxies; do not enable if :8000 is exposed untrusted.
+      TRUST_FORWARDED_FOR: "true"
     depends_on:
       db:
         condition: service_healthy
