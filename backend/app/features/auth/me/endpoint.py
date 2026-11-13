@@ -18,7 +18,6 @@ async def auth_me(
     uow: SqlUnitOfWork = Depends(get_uow),
 ) -> AuthMeResponse:
     user = await handler.handle(actor, uow)
-    assert user.id is not None
     # S1 has no projects yet; S2 fills memberships.
     return AuthMeResponse(
         user=UserOut(id=user.id, email=user.email, full_name=user.full_name), memberships=[]

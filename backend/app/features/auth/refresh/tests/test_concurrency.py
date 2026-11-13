@@ -48,7 +48,6 @@ async def test_concurrent_refresh_with_same_token_has_one_winner(
         user = make_user()
         uow.users.add(user)
         await uow.commit()
-        assert user.id is not None
         uow.refresh_tokens.add(
             make_refresh_token(user.id, token_hash=hash_refresh_token(raw), family_id=family)
         )

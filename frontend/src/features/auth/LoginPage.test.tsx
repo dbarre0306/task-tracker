@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-const user = { id: 1, email: 'ada@example.com', full_name: 'Ada Lovelace' }
+const user = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'ada@example.com',
+  full_name: 'Ada Lovelace',
+}
 
 async function submit() {
   const u = userEvent.setup()

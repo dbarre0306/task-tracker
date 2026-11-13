@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,6 +11,7 @@ from app.shared.domain.errors import AuthError
 from app.shared.security import DUMMY_HASH, decode_access_token, hash_password, hash_refresh_token
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
+USER_ID = uuid.uuid4()
 SECRET = "test-secret-that-is-at-least-32-bytes-long"
 TIMINGS = AuthTimings(SECRET, timedelta(minutes=15), timedelta(days=7))
 
@@ -41,18 +43,18 @@ class FakeUoW:
 
 
 def _user(active: bool = True) -> User:
-    return User("alice@x.com", hash_password("s3cretpass"), "Alice", is_active=active, id=1)
+    return User("alice@x.com", hash_password("s3cretpass"), "Alice", is_active=active, id=USER_ID)
 
 
 async def test_success_stores_refresh_token() -> None:
     uow = FakeUoW(_user())
     result = await handler.handle(Login("Alice@x.com", "s3cretpass"), uow, NOW, TIMINGS)
-    assert decode_access_token(result.access_token, NOW, SECRET) == 1
+    assert decode_access_token(result.access_token, NOW, SECRET) == USER_ID
     assert uow.commits == 1
     [stored] = uow.refresh_tokens.added
     assert stored.token_hash == hash_refresh_token(result.refresh_token)
     assert stored.expires_at == NOW + timedelta(days=7)
-    assert stored.user_id == 1
+    assert stored.user_id == USER_ID
     assert stored.family_id
 
 

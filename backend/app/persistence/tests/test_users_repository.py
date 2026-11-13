@@ -18,13 +18,12 @@ async def test_add_then_get_by_email_and_id(uow: SqlUnitOfWork) -> None:
     assert found is not None
     assert found.id == user.id
     assert found.created_at is not None
-    assert user.id is not None
     assert await uow.users.get(user.id) is found
 
 
 async def test_get_missing_returns_none(uow: SqlUnitOfWork) -> None:
     assert await uow.users.get_by_email(f"{uuid.uuid4().hex}@nowhere.test") is None
-    assert await uow.users.get(2_000_000_000) is None
+    assert await uow.users.get(uuid.uuid4()) is None
 
 
 async def test_duplicate_email_raises_email_taken(uow: SqlUnitOfWork) -> None:

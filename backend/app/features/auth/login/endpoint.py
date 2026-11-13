@@ -33,7 +33,6 @@ async def auth_login(
     )
     set_refresh_cookie(response, result.refresh_token, timings.refresh_ttl, settings.cookie_secure)
     user = result.user
-    assert user.id is not None
     return AuthLoginResponse(
         access_token=result.access_token,
         user=UserOut(id=user.id, email=user.email, full_name=user.full_name),

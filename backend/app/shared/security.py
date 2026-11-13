@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import uuid
 from datetime import datetime, timedelta
 
 import jwt
@@ -27,7 +28,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 DUMMY_HASH = _hasher.hash("dummy-password-for-timing-equalization")
 
 
-def create_access_token(user_id: int, now: datetime, secret: str, ttl: timedelta) -> str:
+def create_access_token(user_id: uuid.UUID, now: datetime, secret: str, ttl: timedelta) -> str:
     # Registered JWT claims (RFC 7519): sub = subject (who the token is about, here the
     # user id as a string), iat = issued-at time, exp = expiration time after which the
     # token must be rejected.
@@ -35,7 +36,7 @@ def create_access_token(user_id: int, now: datetime, secret: str, ttl: timedelta
     return jwt.encode(claims, secret, algorithm=_ALGORITHM)
 
 
-def decode_access_token(token: str, now: datetime, secret: str) -> int:
+def decode_access_token(token: str, now: datetime, secret: str) -> uuid.UUID:
     try:
         claims = jwt.decode(
             token,
@@ -46,7 +47,7 @@ def decode_access_token(token: str, now: datetime, secret: str) -> int:
         exp = claims["exp"]
         if exp <= now.timestamp():
             raise AuthError("token_expired", "Access token has expired.")
-        return int(claims["sub"])
+        return uuid.UUID(claims["sub"])
     except AuthError:
         raise
     except (jwt.PyJWTError, ValueError, TypeError, KeyError) as exc:

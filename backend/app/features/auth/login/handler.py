@@ -54,7 +54,6 @@ async def handle(
         raise _invalid()
     if not verify_password(cmd.password, user.password_hash) or not user.is_active:
         raise _invalid()
-    assert user.id is not None
 
     raw = new_refresh_token()
     uow.refresh_tokens.add(

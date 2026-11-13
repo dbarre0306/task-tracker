@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
@@ -15,6 +16,7 @@ from app.shared.http.rate_limit import client_ip
 from app.shared.security import create_access_token
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
+USER_ID = uuid.uuid4()
 
 
 @pytest.fixture
@@ -23,8 +25,8 @@ def client() -> Iterator[TestClient]:
     register_error_handlers(app)
 
     @app.get("/whoami")
-    async def whoami(actor: Actor = Depends(current_actor)) -> dict[str, int]:
-        return {"user_id": actor.user_id}
+    async def whoami(actor: Actor = Depends(current_actor)) -> dict[str, str]:
+        return {"user_id": str(actor.user_id)}
 
     app.dependency_overrides[now] = lambda: NOW
     with TestClient(app) as c:
@@ -32,7 +34,7 @@ def client() -> Iterator[TestClient]:
 
 
 def _token(issued: datetime, ttl: timedelta = timedelta(minutes=15)) -> str:
-    return create_access_token(7, issued, get_settings().jwt_secret, ttl)
+    return create_access_token(USER_ID, issued, get_settings().jwt_secret, ttl)
 
 
 def test_missing_header(client: TestClient) -> None:
@@ -58,7 +60,7 @@ def test_expired(client: TestClient) -> None:
 def test_valid(client: TestClient) -> None:
     r = client.get("/whoami", headers={"Authorization": f"Bearer {_token(NOW)}"})
     assert r.status_code == 200
-    assert r.json() == {"user_id": 7}
+    assert r.json() == {"user_id": str(USER_ID)}
 
 
 def _request(headers: dict[str, str]) -> Request:

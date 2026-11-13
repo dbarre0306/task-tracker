@@ -50,7 +50,6 @@ async def handle(
     user = await uow.users.get(token.user_id)
     if user is None or not user.is_active:
         raise _invalid()
-    assert user.id is not None
 
     token.used_at = now
     raw = new_refresh_token()

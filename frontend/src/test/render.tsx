@@ -6,7 +6,11 @@ import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
 import { clearSession, setSession } from '@/features/auth/authSlice'
 
-export const testUser = { id: 1, email: 'a@b.co', full_name: 'Ada Lovelace' }
+export const testUser = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'a@b.co',
+  full_name: 'Ada Lovelace',
+}
 
 /**
  * Render the real route tree with a fresh store and an in-memory router.

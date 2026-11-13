@@ -1,18 +1,19 @@
+import uuid
 from datetime import datetime
 
 
 class RefreshToken:
     def __init__(
         self,
-        user_id: int,
+        user_id: uuid.UUID,
         family_id: str,
         token_hash: str,
         expires_at: datetime,
         used_at: datetime | None = None,
         revoked_at: datetime | None = None,
-        id: int | None = None,
+        id: uuid.UUID | None = None,
     ) -> None:
-        self.id = id
+        self.id = id if id is not None else uuid.uuid4()
         self.user_id = user_id
         self.family_id = family_id
         self.token_hash = token_hash

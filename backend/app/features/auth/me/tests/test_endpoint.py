@@ -13,7 +13,7 @@ from tests.factories import make_user
 pytestmark = pytest.mark.db
 
 
-def _bearer(user_id: int) -> dict[str, str]:
+def _bearer(user_id: uuid.UUID) -> dict[str, str]:
     token = create_access_token(
         user_id, datetime.now(UTC), get_settings().jwt_secret, timedelta(minutes=5)
     )
@@ -41,7 +41,7 @@ async def test_me_without_bearer_401(db_client: AsyncClient) -> None:
 
 
 async def test_me_unknown_user_401(db_client: AsyncClient) -> None:
-    r = await db_client.post("/api/auth.me", json={}, headers=_bearer(2_000_000_000))
+    r = await db_client.post("/api/auth.me", json={}, headers=_bearer(uuid.uuid4()))
     assert r.status_code == 401
     assert r.json()["error"] == "invalid_auth"
 
@@ -52,7 +52,6 @@ async def test_me_inactive_user_401(db_client: AsyncClient) -> None:
         user = make_user(is_active=False)
         uow.users.add(user)
         await uow.commit()
-        assert user.id is not None
         uid = user.id
     r = await db_client.post("/api/auth.me", json={}, headers=_bearer(uid))
     assert r.status_code == 401

@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime
 
 from app.features.auth.logout.handler import Logout, handle
@@ -30,7 +31,7 @@ class FakeUoW:
 
 
 def _tok(raw: str, family: str) -> RefreshToken:
-    return RefreshToken(1, family, hash_refresh_token(raw), NOW)
+    return RefreshToken(uuid.uuid4(), family, hash_refresh_token(raw), NOW)
 
 
 async def test_revokes_whole_family_only() -> None:

@@ -17,7 +17,7 @@ def make_user(email: str | None = None, **overrides: object) -> User:
     return User(**fields)  # type: ignore[arg-type]
 
 
-def make_refresh_token(user_id: int, **overrides: object) -> RefreshToken:
+def make_refresh_token(user_id: uuid.UUID, **overrides: object) -> RefreshToken:
     fields: dict[str, object] = {
         "user_id": user_id,
         "family_id": uuid.uuid4().hex,

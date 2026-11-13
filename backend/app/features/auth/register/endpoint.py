@@ -15,7 +15,6 @@ async def auth_register(
 ) -> AuthRegisterResponse:
     user = await handler.handle(handler.Register(body.email, body.password, body.full_name), uow)
     # user.id stays loaded after commit because expire_on_commit=False (persistence/session.py).
-    assert user.id is not None
     return AuthRegisterResponse(
         user=UserOut(id=user.id, email=user.email, full_name=user.full_name)
     )

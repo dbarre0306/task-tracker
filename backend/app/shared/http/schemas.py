@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel
@@ -7,7 +8,7 @@ from app.shared.domain.values import Email
 
 
 class UserOut(BaseModel):
-    id: int
+    id: uuid.UUID
     email: str
     full_name: str
 

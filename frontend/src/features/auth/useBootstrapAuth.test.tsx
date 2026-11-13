@@ -8,7 +8,7 @@ import { api } from '@/api/enhanced'
 import { server } from '@/test/server'
 import { resetBootstrapForTests, useBootstrapAuth } from './useBootstrapAuth'
 
-const user = { id: 1, email: 'a@b.co', full_name: 'A B' }
+const user = { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', full_name: 'A B' }
 
 function Probe() {
   useBootstrapAuth()
@@ -52,7 +52,10 @@ describe('useBootstrapAuth', () => {
   it('refresh 401 makes the user anonymous', async () => {
     server.use(
       http.post('/api/auth.refresh', () =>
-        HttpResponse.json({ ok: false, error: 'invalid_auth', message: 'x', details: null }, { status: 401 }),
+        HttpResponse.json(
+          { ok: false, error: 'invalid_auth', message: 'x', details: null },
+          { status: 401 },
+        ),
       ),
     )
     const store = mount()

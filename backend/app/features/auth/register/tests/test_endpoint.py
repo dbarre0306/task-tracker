@@ -25,7 +25,7 @@ async def test_register_ok(db_client: AsyncClient) -> None:
     assert data["ok"] is True
     assert data["user"]["email"] == body["email"].strip().lower()
     assert data["user"]["full_name"] == "Alice"
-    assert isinstance(data["user"]["id"], int)
+    assert uuid.UUID(data["user"]["id"])
     assert "password" not in data["user"]
     assert "password_hash" not in r.text
 

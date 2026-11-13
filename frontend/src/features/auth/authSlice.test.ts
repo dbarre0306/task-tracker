@@ -9,7 +9,7 @@ import {
   setSession,
 } from './authSlice'
 
-const user = { id: 1, email: 'a@b.co', full_name: 'A B' }
+const user = { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', full_name: 'A B' }
 
 describe('authSlice', () => {
   it('starts unknown with no token', () => {

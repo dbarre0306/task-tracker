@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -15,6 +16,7 @@ from app.shared.security import (
 
 SECRET = "s" * 32
 NOW = datetime.now(UTC)
+USER_ID = uuid.uuid4()
 
 
 def test_password_round_trip() -> None:
@@ -29,19 +31,19 @@ def test_verify_password_malformed_hash() -> None:
 
 
 def test_access_token_round_trip() -> None:
-    token = create_access_token(42, NOW, SECRET, timedelta(minutes=5))
-    assert decode_access_token(token, NOW, SECRET) == 42
+    token = create_access_token(USER_ID, NOW, SECRET, timedelta(minutes=5))
+    assert decode_access_token(token, NOW, SECRET) == USER_ID
 
 
 def test_expired_token() -> None:
-    token = create_access_token(42, NOW, SECRET, timedelta(seconds=-1))
+    token = create_access_token(USER_ID, NOW, SECRET, timedelta(seconds=-1))
     with pytest.raises(AuthError) as exc:
         decode_access_token(token, NOW, SECRET)
     assert exc.value.code == "token_expired"
 
 
 def test_invalid_tokens() -> None:
-    token = create_access_token(42, NOW, SECRET, timedelta(minutes=5))
+    token = create_access_token(USER_ID, NOW, SECRET, timedelta(minutes=5))
     for bad, secret in [(token, "o" * 32), ("garbage", SECRET)]:
         with pytest.raises(AuthError) as exc:
             decode_access_token(bad, NOW, secret)

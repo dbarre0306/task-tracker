@@ -75,7 +75,6 @@ async def test_expired_token_401_and_clears(db_client: AsyncClient) -> None:
         user = make_user()
         uow.users.add(user)
         await uow.commit()
-        assert user.id is not None
         uow.refresh_tokens.add(
             make_refresh_token(
                 user.id,

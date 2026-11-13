@@ -109,7 +109,7 @@ export type ApiTestRequest = {
 export type UserOut = {
   email: string;
   full_name: string;
-  id: number;
+  id: string;
 };
 export type AuthLoginResponse = {
   access_token: string;

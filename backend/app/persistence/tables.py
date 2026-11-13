@@ -7,10 +7,10 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
-    Integer,
     MetaData,
     String,
     Table,
+    Uuid,
     func,
     true,
 )
@@ -46,7 +46,7 @@ def _timestamps() -> tuple[Column[Any], Column[Any]]:
 users = Table(
     "users",
     metadata,
-    Column("id", Integer, primary_key=True),
+    Column("id", Uuid, primary_key=True),
     Column("email", String(320), nullable=False, unique=True),
     Column("password_hash", String(255), nullable=False),
     Column("full_name", String(255), nullable=False),
@@ -57,8 +57,8 @@ users = Table(
 refresh_tokens = Table(
     "refresh_tokens",
     metadata,
-    Column("id", Integer, primary_key=True),
-    Column("user_id", Integer, ForeignKey("users.id"), nullable=False, index=True),
+    Column("id", Uuid, primary_key=True),
+    Column("user_id", Uuid, ForeignKey("users.id"), nullable=False, index=True),
     Column("family_id", String(64), nullable=False, index=True),
     Column("token_hash", String(128), nullable=False, unique=True),
     Column("expires_at", DateTime(timezone=True), nullable=False),

@@ -6,9 +6,12 @@ import { server } from '@/test/server'
 import { refreshAccessToken } from './baseQueryWithReauth'
 import { api } from './enhanced'
 
-const user = { id: 1, email: 'a@b.co', full_name: 'A B' }
+const user = { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', full_name: 'A B' }
 const expired = () =>
-  HttpResponse.json({ ok: false, error: 'token_expired', message: 'x', details: null }, { status: 401 })
+  HttpResponse.json(
+    { ok: false, error: 'token_expired', message: 'x', details: null },
+    { status: 401 },
+  )
 
 function setup() {
   const store = makeStore()

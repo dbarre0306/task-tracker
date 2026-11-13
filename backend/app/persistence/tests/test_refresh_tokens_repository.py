@@ -9,11 +9,10 @@ from tests.factories import make_refresh_token, make_user
 pytestmark = pytest.mark.db
 
 
-async def _user_id(uow: SqlUnitOfWork) -> int:
+async def _user_id(uow: SqlUnitOfWork) -> uuid.UUID:
     user = make_user()
     uow.users.add(user)
     await uow.commit()
-    assert user.id is not None
     return user.id
 
 

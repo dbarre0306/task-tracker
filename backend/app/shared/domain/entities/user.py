@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 
 from app.shared.domain.values import Email
@@ -10,11 +11,11 @@ class User:
         password_hash: str,
         full_name: str,
         is_active: bool = True,
-        id: int | None = None,
+        id: uuid.UUID | None = None,
         created_at: datetime | None = None,
         updated_at: datetime | None = None,
     ) -> None:
-        self.id = id
+        self.id = id if id is not None else uuid.uuid4()
         self.email = email
         self.password_hash = password_hash
         self.full_name = full_name
