@@ -1,14 +1,12 @@
 from typing import Annotated
 
-from pydantic import ConfigDict, Field, StringConstraints
+from pydantic import Field, StringConstraints
 
 from app.shared.http.rpc import OkResponse, RpcRequest
 from app.shared.http.schemas import UserOut, ValidEmail
 
 
 class AuthRegisterRequest(RpcRequest):
-    model_config = ConfigDict(extra="forbid")
-
     email: ValidEmail = Field(max_length=254)
     # Passwords are used exactly as typed (never stripped); only the name is trimmed.
     password: str = Field(min_length=8, max_length=128)

@@ -25,7 +25,7 @@ _ERROR_DOCS: dict[int | str, dict[str, Any]] = {
 class RpcRequest(BaseModel):
     """Base for every method's request model: unknown arguments are an error."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class OkResponse(BaseModel):
