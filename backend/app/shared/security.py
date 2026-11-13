@@ -28,6 +28,9 @@ DUMMY_HASH = _hasher.hash("dummy-password-for-timing-equalization")
 
 
 def create_access_token(user_id: int, now: datetime, secret: str, ttl: timedelta) -> str:
+    # Registered JWT claims (RFC 7519): sub = subject (who the token is about, here the
+    # user id as a string), iat = issued-at time, exp = expiration time after which the
+    # token must be rejected.
     claims = {"sub": str(user_id), "iat": now, "exp": now + ttl}
     return jwt.encode(claims, secret, algorithm=_ALGORITHM)
 
