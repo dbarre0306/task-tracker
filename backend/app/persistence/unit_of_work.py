@@ -47,4 +47,5 @@ async def get_uow() -> AsyncIterator[SqlUnitOfWork]:
         try:
             yield uow
         finally:
+            # No-op if the handler already committed.
             await session.rollback()
