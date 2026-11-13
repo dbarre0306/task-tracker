@@ -46,7 +46,11 @@ async def handle(
     email = Email.parse(cmd.email)
     user = await uow.users.get_by_email(email.value)
     if user is None:
-        verify_password(cmd.password, DUMMY_HASH)  # equalize timing
+        # Result is discarded: hashing is slow, so skipping it for unknown emails
+        # would let timing reveal which emails are registered (user enumeration).
+        # An attacker can time the responses and tell which emails have accounts,
+        # even though both cases return the same invalid_credentials error.
+        verify_password(cmd.password, DUMMY_HASH)
         raise _invalid()
     if not verify_password(cmd.password, user.password_hash) or not user.is_active:
         raise _invalid()
