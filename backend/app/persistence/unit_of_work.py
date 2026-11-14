@@ -16,8 +16,6 @@ class SqlUnitOfWork:
 
     def __init__(self, session: AsyncSession):
         self.session = session
-        # TODO: nothing reads _committed (get_uow always rolls back); delete if unused.
-        self._committed = False
         self.users = SqlUserRepository(session)
         self.refresh_tokens = SqlRefreshTokenRepository(session)
 
@@ -30,7 +28,6 @@ class SqlUnitOfWork:
             if translated is exc:
                 raise
             raise translated from exc
-        self._committed = True
 
     async def rollback(self) -> None:
         await self.session.rollback()
