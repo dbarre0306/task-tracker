@@ -110,3 +110,34 @@ def test_allows_relative_import_within_own_slice(tmp_path: Path) -> None:
         "from . import handler\nfrom .schemas import X\n",
     )
     assert find_violations(tmp_path) == []
+
+
+LINTER = Path(__file__).resolve().parent.parent / ".importlinter"
+
+
+def uncovered_by_linter(modules_root: Path, linter_text: str) -> list[str]:
+    """Module packages (and their domain/features/persistence subpackages) that .importlinter
+    does not name, i.e. that a new module would silently escape."""
+    missing: list[str] = []
+    for module in sorted(p for p in modules_root.iterdir() if (p / "__init__.py").exists()):
+        names = [f"app.modules.{module.name}"] + [
+            f"app.modules.{module.name}.{sub.name}"
+            for sub in sorted(module.iterdir())
+            if sub.is_dir() and (sub / "__init__.py").exists() and sub.name != "tests"
+        ]
+        missing += [n for n in names if n not in linter_text]
+    return missing
+
+
+def test_importlinter_names_every_module_and_subpackage() -> None:
+    assert uncovered_by_linter(MODULES, LINTER.read_text()) == []
+
+
+def test_detects_module_missing_from_importlinter(tmp_path: Path) -> None:
+    (tmp_path / "billing" / "domain").mkdir(parents=True)
+    (tmp_path / "billing" / "__init__.py").write_text("")
+    (tmp_path / "billing" / "domain" / "__init__.py").write_text("")
+    assert uncovered_by_linter(tmp_path, "app.modules.users") == [
+        "app.modules.billing",
+        "app.modules.billing.domain",
+    ]

@@ -39,7 +39,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: python -m app.features.webhooks.deliver_webhooks
+    command: python -m app.modules.webhooks.features.deliver_webhooks
 
   frontend:
     image: node:22-alpine
