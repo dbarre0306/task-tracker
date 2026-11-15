@@ -59,3 +59,45 @@ def test_accepts_module_tables_imported_via_from_import(tmp_path: Path) -> None:
     env = tmp_path / "env.py"
     env.write_text("from app.modules.billing.persistence import tables as _t\n")
     assert missing_table_imports(tmp_path, env) == []
+
+
+APP = BACKEND / "app"
+
+
+def bare_get_session_uses(app_root: Path) -> list[str]:
+    """`Depends(get_session...)` outside session.py. Only `SessionDep` (scope="function") may be
+    used: a bare Depends has request scope, i.e. a second session committed after the response."""
+    offenders: list[str] = []
+    for path in sorted(app_root.rglob("*.py")):
+        if path.name == "session.py" and path.parent.name == "persistence":
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", getattr(node.func, "attr", None)) == "Depends"
+                and node.args
+                and getattr(node.args[0], "id", getattr(node.args[0], "attr", None))
+                == "get_session"
+            ):
+                offenders.append(f"{path.relative_to(app_root)}:{node.lineno}")
+    return offenders
+
+
+def test_get_session_is_only_used_through_session_dep() -> None:
+    assert bare_get_session_uses(APP) == []
+
+
+def test_detects_bare_depends_get_session(tmp_path: Path) -> None:
+    (tmp_path / "x.py").write_text(
+        "from fastapi import Depends\n"
+        "from app.persistence.session import get_session\n"
+        "async def dep(session=Depends(get_session)): ...\n"
+    )
+    assert bare_get_session_uses(tmp_path) == ["x.py:3"]
+
+
+def test_allows_session_dep(tmp_path: Path) -> None:
+    (tmp_path / "x.py").write_text(
+        "from app.persistence.session import SessionDep\nasync def dep(session: SessionDep): ...\n"
+    )
+    assert bare_get_session_uses(tmp_path) == []

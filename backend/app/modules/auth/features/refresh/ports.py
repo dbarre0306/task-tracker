@@ -2,11 +2,11 @@ import uuid
 from typing import Protocol
 
 from app.modules.auth.domain.refresh_token import RefreshToken
-from app.modules.users.domain.user import User
+from app.modules.users.api import UserInfo
 
 
 class UsersPort(Protocol):
-    async def get(self, user_id: uuid.UUID) -> User | None: ...
+    async def get(self, user_id: uuid.UUID) -> UserInfo | None: ...
 
 
 class RefreshTokensPort(Protocol):
@@ -21,5 +21,3 @@ class RefreshUoW(Protocol):
 
     @property
     def refresh_tokens(self) -> RefreshTokensPort: ...
-
-    async def commit(self) -> None: ...

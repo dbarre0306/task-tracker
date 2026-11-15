@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.login.ports import LoginUoW
-from app.modules.users.domain.user import User
+from app.modules.users.api import UserInfo
 from app.shared.domain.errors import AuthError
 from app.shared.domain.values import Email
 from app.shared.security import (
@@ -31,7 +31,7 @@ class Login:
 
 @dataclass(frozen=True)
 class LoginResult:
-    user: User
+    user: UserInfo
     access_token: str
     refresh_token: str
 
@@ -70,5 +70,4 @@ async def handle(
     access = create_access_token(
         user.id, now, settings_values.jwt_secret, settings_values.access_ttl
     )
-    await uow.commit()
     return LoginResult(user=user, access_token=access, refresh_token=raw)

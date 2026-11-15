@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
+from app.persistence.session import commit_session
 from tests.factories import make_refresh_token, make_user
 
 pytestmark = pytest.mark.db
@@ -11,15 +12,15 @@ pytestmark = pytest.mark.db
 
 async def _user_id(uow: AuthSqlUnitOfWork) -> uuid.UUID:
     user = make_user()
-    uow.users.add(user)
-    await uow.commit()
+    uow.session.add(user)
+    await commit_session(uow.session)
     return user.id
 
 
 async def test_get_by_hash_for_update_returns_token(uow: AuthSqlUnitOfWork) -> None:
     token = make_refresh_token(user_id=await _user_id(uow))
     uow.refresh_tokens.add(token)
-    await uow.commit()
+    await commit_session(uow.session)
 
     found = await uow.refresh_tokens.get_by_hash_for_update(token.token_hash)
     assert found is not None
@@ -37,11 +38,11 @@ async def test_revoke_family_only_touches_that_family(uow: AuthSqlUnitOfWork) ->
     c = make_refresh_token(user_id=user_id, family_id=other)
     for t in (a, b, c):
         uow.refresh_tokens.add(t)
-    await uow.commit()
+    await commit_session(uow.session)
     hashes = [t.token_hash for t in (a, b, c)]
 
     await uow.refresh_tokens.revoke_family(family, datetime.now(UTC))
-    await uow.commit()
+    await commit_session(uow.session)
     uow.session.expire_all()
 
     for h in hashes[:2]:

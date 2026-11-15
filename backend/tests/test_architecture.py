@@ -1,8 +1,8 @@
 """Module and slice boundaries that import-linter wildcards can't express cleanly.
 
-Inside `<modules_root>/<module>/features/<slice>/` a file may not import another slice, and may
-not import another module's `features` package. Importing a lower module's `domain` or
-`persistence` is allowed (import-linter's `layers` contract enforces the direction).
+Any file under `<modules_root>/<module>/` may import another module only through that module's
+`api` package, and a file inside `features/<slice>/` may not import a sibling slice. Import
+direction between modules is enforced separately by import-linter's `layers` contract.
 """
 
 import ast
@@ -27,7 +27,8 @@ def _imported_modules(tree: ast.AST, package: list[str]) -> list[str]:
                 base = node.module.split(".")
             else:
                 continue
-            modules.append(".".join(base))
+            if not (len(base) == 3 and base[:2] == ["app", "modules"]):
+                modules.append(".".join(base))  # `from app.modules.x import n`: only n matters
             modules += [".".join([*base, a.name]) for a in node.names]
     return modules
 
@@ -36,17 +37,27 @@ def find_violations(modules_root: Path) -> list[str]:
     violations: list[str] = []
     for path in modules_root.rglob("*.py"):
         parts = path.relative_to(modules_root).parts
-        if len(parts) < 4 or parts[1] != "features":  # module/features/slice/file.py
+        if len(parts) < 2:  # modules/__init__.py
             continue
-        module, slice_name = parts[0], parts[2]
+        module = parts[0]
+        slice_name = parts[2] if len(parts) >= 4 and parts[1] == "features" else None
         package = ["app", "modules", *parts[:-1]]
         offending: set[str] = set()
         for imported in _imported_modules(ast.parse(path.read_text()), package):
             segs = imported.split(".")
-            if segs[:2] != ["app", "modules"] or len(segs) < 5 or segs[3] != "features":
+            if segs[:2] != ["app", "modules"] or len(segs) < 3:
                 continue
-            if segs[2] != module or segs[4] != slice_name:
-                offending.add(".".join(segs[:5]))
+            if len(segs) == 3:  # `import app.modules.x` / `from app.modules import x`
+                if segs[2] != module:  # the module root gives access to everything in it
+                    offending.add(imported)
+                continue
+            other, sub = segs[2], segs[3]
+            if other != module:
+                if sub != "api":  # another module: only its api is importable
+                    offending.add(".".join(segs[:4]))
+            elif slice_name is not None and sub == "features" and len(segs) >= 5:
+                if segs[4] != slice_name:  # sibling slice of the same module
+                    offending.add(".".join(segs[:5]))
         violations += [f"{path.relative_to(modules_root)} imports {m}" for m in sorted(offending)]
     return violations
 
@@ -79,12 +90,52 @@ def test_detects_cross_module_features_import(tmp_path: Path) -> None:
     assert len(find_violations(tmp_path)) == 1
 
 
-def test_allows_importing_lower_module_persistence_and_own_slice(tmp_path: Path) -> None:
+def test_allows_cross_module_api_import_and_own_slice(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "registration/features/register/endpoint.py",
-        "from app.modules.auth.persistence.unit_of_work import get_uow\n"
+        "from app.modules.auth.api import AuthApi\n"
+        "from app.modules.auth.api.dependencies import get_auth_api\n"
         "from app.modules.registration.features.register import handler\n",
+    )
+    assert find_violations(tmp_path) == []
+
+
+def test_detects_cross_module_persistence_import(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.persistence.repository import SqlUserRepository\n",
+    )
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_cross_module_domain_import_statement(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.users.domain.user\n")
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_from_package_import_of_private_subpackage(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/api/dependencies.py", "from app.modules.users import persistence\n")
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_cross_module_import_in_module_tests(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "registration/persistence/tests/test_x.py",
+        "from app.modules.users.persistence.repository import SqlUserRepository\n",
+    )
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_allows_own_module_internals_and_top_level_test_helpers(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/persistence/tests/test_x.py",
+        "from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork\n"
+        "from app.bootstrap import start_mappers\n"
+        "from tests.db import insert_user\n",
     )
     assert find_violations(tmp_path) == []
 
@@ -141,3 +192,77 @@ def test_detects_module_missing_from_importlinter(tmp_path: Path) -> None:
         "app.modules.billing",
         "app.modules.billing.domain",
     ]
+
+
+def test_detects_module_root_import_statement(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.users\n")
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_from_modules_import_other_module(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules import users\n")
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_star_import_from_other_module(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules.users import *\n")
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_allows_from_other_module_import_api(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules.users import api\n")
+    assert find_violations(tmp_path) == []
+
+
+def test_allows_importing_own_module_root(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.auth\n")
+    assert find_violations(tmp_path) == []
+
+
+def find_dependency_imports(modules_root: Path) -> list[str]:
+    """An api's `dependencies` (FastAPI + persistence) may be imported only by endpoint.py and
+    unit_of_work.py, by the api's own package, and by tests. Handlers and ports use the api's
+    types and protocol instead, so they stay framework-free."""
+    violations: list[str] = []
+    for path in modules_root.rglob("*.py"):
+        parts = path.relative_to(modules_root).parts
+        if len(parts) < 2 or "tests" in parts or path.name in {"endpoint.py", "unit_of_work.py"}:
+            continue
+        package = ["app", "modules", *parts[:-1]]
+        offending: set[str] = set()
+        for imported in _imported_modules(ast.parse(path.read_text()), package):
+            segs = imported.split(".")
+            if (
+                segs[:2] == ["app", "modules"]
+                and len(segs) >= 5
+                and segs[3] == "api"
+                and segs[4] == "dependencies"
+                and not (parts[0] == segs[2] and parts[1] == "api")
+            ):
+                offending.add(".".join(segs[:5]))
+        violations += [f"{path.relative_to(modules_root)} imports {m}" for m in sorted(offending)]
+    return violations
+
+
+def test_real_tree_imports_api_dependencies_only_where_allowed() -> None:
+    assert find_dependency_imports(MODULES) == []
+
+
+def test_detects_handler_importing_api_dependencies(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.api.dependencies import get_users_api\n",
+    )
+    assert len(find_dependency_imports(tmp_path)) == 1
+
+
+def test_allows_endpoint_unit_of_work_and_tests_to_import_api_dependencies(
+    tmp_path: Path,
+) -> None:
+    line = "from app.modules.users.api.dependencies import get_users_api\n"
+    _write(tmp_path, "auth/features/login/endpoint.py", line)
+    _write(tmp_path, "auth/persistence/unit_of_work.py", line)
+    _write(tmp_path, "auth/features/login/tests/test_x.py", line)
+    _write(tmp_path, "users/api/__init__.py", "from app.modules.users.api.dependencies import x\n")
+    assert find_dependency_imports(tmp_path) == []

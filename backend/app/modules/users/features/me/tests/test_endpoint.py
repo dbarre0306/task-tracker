@@ -6,7 +6,7 @@ from httpx import AsyncClient
 
 from app.config import get_settings
 from app.modules.users.persistence.unit_of_work import UsersSqlUnitOfWork
-from app.persistence.session import get_sessionmaker
+from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.security import create_access_token
 from tests.factories import make_user
 
@@ -51,7 +51,7 @@ async def test_me_inactive_user_401(db_client: AsyncClient) -> None:
         uow = UsersSqlUnitOfWork(session)
         user = make_user(is_active=False)
         uow.users.add(user)
-        await uow.commit()
+        await commit_session(uow.session)
         uid = user.id
     r = await db_client.post("/api/auth.me", json={}, headers=_bearer(uid))
     assert r.status_code == 401

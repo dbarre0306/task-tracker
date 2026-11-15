@@ -7,7 +7,7 @@ from app.modules.auth.domain.password_credential import PasswordCredential
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.login import handler
 from app.modules.auth.features.login.handler import AuthTimings, Login
-from app.modules.users.domain.user import User
+from app.modules.users.api import UserInfo
 from app.shared.domain.errors import AuthError
 from app.shared.security import DUMMY_HASH, decode_access_token, hash_password, hash_refresh_token
 
@@ -18,10 +18,10 @@ TIMINGS = AuthTimings(SECRET, timedelta(minutes=15), timedelta(days=7))
 
 
 class FakeUsers:
-    def __init__(self, *users: User) -> None:
+    def __init__(self, *users: UserInfo) -> None:
         self.items = {u.id: u for u in users}
 
-    async def get(self, user_id: uuid.UUID) -> User | None:
+    async def get(self, user_id: uuid.UUID) -> UserInfo | None:
         return self.items.get(user_id)
 
 
@@ -42,27 +42,22 @@ class FakeTokens:
 
 
 class FakeUoW:
-    def __init__(self, *users: User) -> None:
+    def __init__(self, *users: UserInfo) -> None:
         self.users = FakeUsers(*users)
         self.password_credentials = FakeCredentials(
             *(PasswordCredential(u.id, u.email, hash_password("s3cretpass")) for u in users)
         )
         self.refresh_tokens = FakeTokens()
-        self.commits = 0
-
-    async def commit(self) -> None:
-        self.commits += 1
 
 
-def _user(active: bool = True) -> User:
-    return User("alice@x.com", "Alice", is_active=active, id=USER_ID)
+def _user(active: bool = True) -> UserInfo:
+    return UserInfo(USER_ID, "alice@x.com", "Alice", active)
 
 
 async def test_success_stores_refresh_token() -> None:
     uow = FakeUoW(_user())
     result = await handler.handle(Login("Alice@x.com", "s3cretpass"), uow, NOW, TIMINGS)
     assert decode_access_token(result.access_token, NOW, SECRET) == USER_ID
-    assert uow.commits == 1
     [stored] = uow.refresh_tokens.added
     assert stored.token_hash == hash_refresh_token(result.refresh_token)
     assert stored.expires_at == NOW + timedelta(days=7)
@@ -90,7 +85,6 @@ async def test_invalid_credentials(uow: FakeUoW, password: str) -> None:
     with pytest.raises(AuthError) as exc:
         await handler.handle(Login("alice@x.com", password), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_credentials"
-    assert uow.commits == 0
     assert uow.refresh_tokens.added == []
 
 

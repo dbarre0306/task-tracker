@@ -62,5 +62,4 @@ async def handle(
         )
     )
     access = create_access_token(user.id, now, timings.jwt_secret, timings.access_ttl)
-    await uow.commit()
     return RefreshResult(access_token=access, refresh_token=raw)

@@ -1,8 +1,6 @@
 import uuid
 from datetime import datetime
 
-from app.shared.domain.values import Email
-
 
 class User:
     def __init__(
@@ -20,7 +18,3 @@ class User:
         self.is_active = is_active
         self.created_at = created_at
         self.updated_at = updated_at
-
-    @classmethod
-    def create(cls, email: Email, full_name: str) -> "User":
-        return cls(email=email.value, full_name=full_name)

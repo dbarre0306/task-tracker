@@ -6,7 +6,7 @@ import pytest
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.refresh import handler
 from app.modules.auth.features.refresh.handler import AuthTimings, Refresh
-from app.modules.users.domain.user import User
+from app.modules.users.api import UserInfo
 from app.shared.domain.errors import AuthError
 from app.shared.security import decode_access_token, hash_refresh_token
 
@@ -19,10 +19,10 @@ EARLIER = NOW - timedelta(hours=1)
 
 
 class FakeUsers:
-    def __init__(self, *users: User) -> None:
+    def __init__(self, *users: UserInfo) -> None:
         self.items = {u.id: u for u in users}
 
-    async def get(self, user_id: uuid.UUID) -> User | None:
+    async def get(self, user_id: uuid.UUID) -> UserInfo | None:
         return self.items.get(user_id)
 
 
@@ -40,13 +40,9 @@ class FakeTokens:
 
 
 class FakeUoW:
-    def __init__(self, token: RefreshToken | None, user: User | None) -> None:
+    def __init__(self, token: RefreshToken | None, user: UserInfo | None) -> None:
         self.users = FakeUsers(*([user] if user else []))
         self.refresh_tokens = FakeTokens(*([token] if token else []))
-        self.commits = 0
-
-    async def commit(self) -> None:
-        self.commits += 1
 
 
 def _token(**kw: object) -> RefreshToken:
@@ -60,8 +56,8 @@ def _token(**kw: object) -> RefreshToken:
     return RefreshToken(**fields)  # type: ignore[arg-type]
 
 
-def _user(active: bool = True) -> User:
-    return User("a@x.com", "Alice", is_active=active, id=USER_ID)
+def _user(active: bool = True) -> UserInfo:
+    return UserInfo(USER_ID, "a@x.com", "Alice", active)
 
 
 async def test_success_rotates_and_keeps_absolute_expiry() -> None:
@@ -69,7 +65,6 @@ async def test_success_rotates_and_keeps_absolute_expiry() -> None:
     uow = FakeUoW(old, _user())
     result = await handler.handle(Refresh(RAW), uow, NOW, TIMINGS)
     assert decode_access_token(result.access_token, NOW, SECRET) == USER_ID
-    assert uow.commits == 1
     assert old.used_at == NOW
     [new] = uow.refresh_tokens.added
     assert new.family_id == "fam"
@@ -86,7 +81,6 @@ async def test_reuse_of_rotated_token_is_invalid_and_touches_nothing_else() -> N
     with pytest.raises(AuthError) as exc:
         await handler.handle(Refresh(RAW), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_auth"
-    assert uow.commits == 1
     assert len(uow.refresh_tokens.added) == 1
     assert successor.used_at is None
     assert successor.revoked_at is None
@@ -123,13 +117,12 @@ async def test_unknown_and_expired_are_not_reuse() -> None:
     ],
 )
 async def test_invalid_cases(
-    token: RefreshToken | None, user: User | None, raw: str | None
+    token: RefreshToken | None, user: UserInfo | None, raw: str | None
 ) -> None:
     uow = FakeUoW(token, user)
     with pytest.raises(AuthError) as exc:
         await handler.handle(Refresh(raw), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_auth"
-    assert uow.commits == 0
     assert uow.refresh_tokens.added == []
     if token is not None:
         assert token.used_at in (None, EARLIER)

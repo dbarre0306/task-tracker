@@ -24,10 +24,6 @@ class FakeTokens:
 class FakeUoW:
     def __init__(self, *tokens: RefreshToken) -> None:
         self.refresh_tokens = FakeTokens(*tokens)
-        self.commits = 0
-
-    async def commit(self) -> None:
-        self.commits += 1
 
 
 def _tok(raw: str, family: str) -> RefreshToken:
@@ -41,7 +37,6 @@ async def test_revokes_whole_family_only() -> None:
     assert a1.revoked_at == NOW
     assert a2.revoked_at == NOW
     assert b.revoked_at is None
-    assert uow.commits == 1
 
 
 async def test_unknown_token_noop() -> None:
@@ -49,10 +44,8 @@ async def test_unknown_token_noop() -> None:
     uow = FakeUoW(b)
     await handle(Logout("nope"), uow, NOW)
     assert b.revoked_at is None
-    assert uow.commits == 0
 
 
 async def test_none_token_noop() -> None:
     uow = FakeUoW()
     await handle(Logout(None), uow, NOW)
-    assert uow.commits == 0

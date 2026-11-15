@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from httpx import AsyncClient
 
-from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
-from app.persistence.session import get_sessionmaker
+from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.security import hash_refresh_token, new_refresh_token
+from tests.db import auth_uow
 from tests.factories import make_refresh_token, make_user
 
 pytestmark = pytest.mark.db
@@ -71,10 +71,10 @@ async def test_valid_cookie_rotates(db_client: AsyncClient) -> None:
 async def test_expired_token_401_and_clears(db_client: AsyncClient) -> None:
     raw = new_refresh_token()
     async with get_sessionmaker()() as session:
-        uow = AuthSqlUnitOfWork(session)
+        uow = auth_uow(session)
         user = make_user()
-        uow.users.add(user)
-        await uow.commit()
+        uow.session.add(user)
+        await commit_session(uow.session)
         uow.refresh_tokens.add(
             make_refresh_token(
                 user.id,
@@ -82,7 +82,7 @@ async def test_expired_token_401_and_clears(db_client: AsyncClient) -> None:
                 expires_at=datetime.now(UTC) - timedelta(minutes=1),
             )
         )
-        await uow.commit()
+        await commit_session(uow.session)
     r = await db_client.post("/api/auth.refresh", json={}, headers=_cookie(raw))
     assert r.status_code == 401
     assert r.json()["error"] == "invalid_auth"

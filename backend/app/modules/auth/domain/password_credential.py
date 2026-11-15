@@ -1,8 +1,6 @@
 import uuid
 from datetime import datetime
 
-from app.shared.domain.values import Email
-
 
 class PasswordCredential:
     def __init__(
@@ -20,7 +18,3 @@ class PasswordCredential:
         self.password_hash = password_hash
         self.created_at = created_at
         self.updated_at = updated_at
-
-    @classmethod
-    def create(cls, user_id: uuid.UUID, email: Email, password_hash: str) -> "PasswordCredential":
-        return cls(user_id=user_id, email=email.value, password_hash=password_hash)

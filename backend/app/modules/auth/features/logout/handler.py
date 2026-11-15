@@ -18,4 +18,3 @@ async def handle(cmd: Logout, uow: LogoutUoW, now: datetime) -> None:
     if token is None:
         return
     await uow.refresh_tokens.revoke_family(token.family_id, now)
-    await uow.commit()

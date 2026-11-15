@@ -36,6 +36,9 @@ forbidden_modules =
     app.modules
     app.shared.http
     fastapi
+ignore_imports =
+    # SessionDep is the one FastAPI dependency that owns the request transaction.
+    app.persistence.session -> fastapi
 
 [importlinter:contract:module-persistence-not-features]
 name = Module persistence does not depend on features or shared HTTP
@@ -51,6 +54,9 @@ forbidden_modules =
     app.modules.registration.features
     app.modules.health.features
     app.shared.http
+ignore_imports =
+    # The session test drives real error envelopes through the app's exception handlers.
+    app.modules.users.persistence.tests.test_session -> app.shared.http.errors
 
 [importlinter:contract:shared-not-modules]
 name = Shared does not depend on modules
@@ -109,3 +115,70 @@ source_modules =
     app.modules.registration
 forbidden_modules =
     app.modules.health
+
+[importlinter:contract:api-types-and-protocols-are-pure]
+name = Module api types and protocols are framework-free
+type = forbidden
+source_modules =
+    app.modules.users.api.types
+    app.modules.users.api.protocol
+    app.modules.auth.api.protocol
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    app.persistence
+    app.modules.users.persistence
+    app.modules.auth.persistence
+    app.modules.registration.persistence
+    app.modules.health.persistence
+
+[importlinter:contract:users-internals-private]
+name = Other modules may import only users's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+forbidden_modules =
+    app.modules.users.domain
+    app.modules.users.features
+    app.modules.users.persistence
+
+[importlinter:contract:auth-internals-private]
+name = Other modules may import only auth's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.registration
+    app.modules.health
+forbidden_modules =
+    app.modules.auth.domain
+    app.modules.auth.features
+    app.modules.auth.persistence
+
+[importlinter:contract:registration-internals-private]
+name = Other modules may import only registration's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.health
+forbidden_modules =
+    app.modules.registration.features
+    app.modules.registration.persistence
+
+[importlinter:contract:health-internals-private]
+name = Other modules may import only health's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+forbidden_modules =
+    app.modules.health.features
+    app.modules.health.persistence
