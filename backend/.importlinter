@@ -3,10 +3,12 @@ root_package = app
 include_external_packages = True
 
 [importlinter:contract:domain-is-pure]
-name = Shared domain is framework-free
+name = Domain code is framework-free
 type = forbidden
 source_modules =
     app.shared.domain
+    app.modules.users.domain
+    app.modules.auth.domain
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -15,35 +17,95 @@ forbidden_modules =
     jwt
     argon2
     app.persistence
-    app.features
+    app.modules.users.persistence
+    app.modules.auth.persistence
+    app.modules.registration.persistence
+    app.modules.health.persistence
+    app.modules.users.features
+    app.modules.auth.features
+    app.modules.registration.features
+    app.modules.health.features
     app.shared.http
 
 [importlinter:contract:persistence-isolated]
-name = Persistence does not know about slices or HTTP
+name = Shared persistence does not know about modules or HTTP
 type = forbidden
 source_modules =
     app.persistence
 forbidden_modules =
-    app.features
+    app.modules
     app.shared.http
     fastapi
 
-[importlinter:contract:shared-not-features]
-name = Shared does not depend on features
+[importlinter:contract:module-persistence-not-features]
+name = Module persistence does not depend on features or shared HTTP
+type = forbidden
+source_modules =
+    app.modules.users.persistence
+    app.modules.auth.persistence
+    app.modules.registration.persistence
+    app.modules.health.persistence
+forbidden_modules =
+    app.modules.users.features
+    app.modules.auth.features
+    app.modules.registration.features
+    app.modules.health.features
+    app.shared.http
+
+[importlinter:contract:shared-not-modules]
+name = Shared does not depend on modules
 type = forbidden
 source_modules =
     app.shared
 forbidden_modules =
-    app.features
+    app.modules
 
 [importlinter:contract:pure-handlers-and-ports]
 name = Handlers and ports are framework-free
 type = forbidden
 source_modules =
-    app.features.*.*.handler
-    app.features.*.*.ports
+    app.modules.users.features.*.handler
+    app.modules.users.features.*.ports
+    app.modules.auth.features.*.handler
+    app.modules.auth.features.*.ports
+    app.modules.registration.features.*.handler
+    app.modules.registration.features.*.ports
+    app.modules.health.features.*.handler
+    app.modules.health.features.*.ports
 forbidden_modules =
     fastapi
     sqlalchemy
     pydantic
     app.persistence
+    app.modules.users.persistence
+    app.modules.auth.persistence
+    app.modules.registration.persistence
+    app.modules.health.persistence
+
+[importlinter:contract:module-layers]
+name = Modules depend only downward: registration -> auth -> users
+type = layers
+layers =
+    app.modules.registration
+    app.modules.auth
+    app.modules.users
+
+[importlinter:contract:health-independent-of-others]
+name = Health imports no other module
+type = forbidden
+source_modules =
+    app.modules.health
+forbidden_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+
+[importlinter:contract:others-independent-of-health]
+name = No module imports health
+type = forbidden
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+forbidden_modules =
+    app.modules.health

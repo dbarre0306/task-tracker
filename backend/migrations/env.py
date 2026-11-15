@@ -7,7 +7,9 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import get_settings
-from app.persistence.tables import metadata
+from app.modules.auth.persistence import tables as _auth_tables  # noqa: F401  (registers tables)
+from app.modules.users.persistence import tables as _users_tables  # noqa: F401  (registers tables)
+from app.persistence.metadata import metadata
 
 config = context.config
 target_metadata = metadata

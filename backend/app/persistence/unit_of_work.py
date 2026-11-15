@@ -1,25 +1,15 @@
-from collections.abc import AsyncIterator
-
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.persistence.errors import translate
-from app.persistence.repositories.password_credentials import SqlPasswordCredentialRepository
-from app.persistence.repositories.refresh_tokens import SqlRefreshTokenRepository
-from app.persistence.repositories.users import SqlUserRepository
-from app.persistence.session import get_sessionmaker
 
 
-class SqlUnitOfWork:
-    """One session per request. Repositories are attached as attributes story by story."""
+class BaseSqlUnitOfWork:
+    """Transaction handling shared by every module's unit of work (one session per request)."""
 
     def __init__(self, session: AsyncSession):
         self.session = session
-        self.users = SqlUserRepository(session)
-        self.password_credentials = SqlPasswordCredentialRepository(session)
-        self.refresh_tokens = SqlRefreshTokenRepository(session)
 
     async def flush(self) -> None:
         """Emit pending INSERTs now. Mappers have no relationship()s, so the unit of work can't
@@ -38,18 +28,3 @@ class SqlUnitOfWork:
 
     async def rollback(self) -> None:
         await self.session.rollback()
-
-    async def ping(self) -> None:
-        """SELECT 1 — used by the readiness probe."""
-        await self.session.execute(text("SELECT 1"))
-
-
-async def get_uow() -> AsyncIterator[SqlUnitOfWork]:
-    """Per-request unit of work: rolled back on exception or when the handler didn't commit."""
-    async with get_sessionmaker()() as session:
-        uow = SqlUnitOfWork(session)
-        try:
-            yield uow
-        finally:
-            # No-op if the handler already committed.
-            await session.rollback()

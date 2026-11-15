@@ -16,7 +16,7 @@ Backend (run from `backend/`, always via uv — never pip):
 
 - `uv run uvicorn app.main:app --reload`
 - `uv run pytest` · `uv run pytest -m "not db"` (no Postgres) · `uv run pytest -m db`
-- Single test: `uv run pytest app/features/health/readiness/tests/test_handler.py::test_ready_when_db_answers`
+- Single test: `uv run pytest app/modules/health/features/readiness/tests/test_handler.py::test_ready_when_db_answers`
 - `uv run ruff check && uv run ruff format --check && uv run mypy app tests && uv run lint-imports`
 - `uv run alembic upgrade head` · `uv run alembic revision --autogenerate -m "..." --rev-id NNNN`
 - `uv run python scripts/export_openapi.py` → `backend/openapi.json`
@@ -29,12 +29,14 @@ After any change to a backend `endpoint.py`/`schemas.py`: `make api-types` and c
 
 **RPC, Slack-style API.** Every method is `POST /api/<family>.<method>` with all arguments in a JSON body; responses are `{"ok": true, ...}` or `{"ok": false, "error", "message", "details"}` with real HTTP statuses. Only `/healthz` and `/readyz` are plain `GET`s. Register methods only via `rpc_method(router, "tasks.create", response_model=...)` from `app/shared/http/rpc.py` (never raw `@router.post/get`); request models extend `RpcRequest` (forbids unknown fields), responses extend `OkResponse`. `operationId` is the method name lowerCamel without the dot (`tasksCreate`) — the frontend hooks derive from it. Errors are raised as domain exceptions (`app/shared/domain/errors.py`, stable `code`) and mapped to the envelope in `app/shared/http/errors.py`. The catch-all `/api/{path}` router (404 `unknown_method` / 405) must be included last in `main.py`. Note: FastAPI 0.162 wraps included routers in `_IncludedRouter`, so `app.routes` can't be scanned for `APIRoute`s — use `app.openapi()` or the `REGISTERED_METHODS` set.
 
-**Vertical slices + hexagonal DB access only.** One RPC method = one folder `app/features/<area>/<slice>/` with `endpoint.py`, `schemas.py`, `handler.py`, `ports.py`, `events.py` (if it writes), `tests/`. Rules enforced by `.importlinter` and `tests/test_architecture.py`:
+**Modules, vertical slices, hexagonal DB access only.** The backend is `app/modules/<module>/{domain,features,persistence}` (empty folders omitted). Modules: `users` < `auth` < `registration`, plus an independent `health`. A module may import only the `domain`/`persistence` of a *lower* module (`registration -> auth -> users`), never another module's `features`; `.importlinter` (`layers`) and `tests/test_architecture.py` enforce it. One RPC method = one slice folder `app/modules/<module>/features/<slice>/` with `endpoint.py`, `schemas.py`, `handler.py`, `ports.py`, `events.py` (if it writes), `tests/`. RPC names don't follow module names (`me` lives in `users`, `register` in `registration`, both still `auth.*`). Rules enforced by `.importlinter` and `tests/test_architecture.py`:
 
-- Handlers/ports are framework-free: no FastAPI, SQLAlchemy, Pydantic, or `app.persistence`. A handler takes a command dataclass, the actor, and the unit of work typed as the slice's **port** (a `Protocol` with read-only `@property` members listing only what that use case needs).
-- Only `endpoint.py` imports `app.persistence` (for `SqlUnitOfWork`/`get_uow`). Slices never import other slices; shared non-DB code goes to `app/shared/` only once a third slice needs it.
-- All SQLAlchemy code (tables, imperative mappers, repositories, locking, keyset pagination, soft-delete listener) lives in `app/persistence/`. `app/shared/domain` is pure Python.
-- New slice checklist: add its router to `app/routers.py` (explicit list, no autodiscovery) and a line to `tests/test_ports_satisfied.py` (mypy proves `SqlUnitOfWork` satisfies the port).
+- Handlers/ports are framework-free: no FastAPI, SQLAlchemy, Pydantic, or any `persistence`. A handler takes a command dataclass, the actor, and the unit of work typed as the slice's **port** (a `Protocol` with read-only `@property` members listing only what that use case needs).
+- Only `endpoint.py` imports `app.modules.<m>.persistence` (for `<M>SqlUnitOfWork`/`get_uow`). Slices never import other slices; shared non-DB code goes to `app/shared/` only once a third slice needs it.
+- Each module owns its tables (`persistence/tables.py`, declared on the one shared `metadata` in `app/persistence/metadata.py`), mappers (`start_mappers()`, wired together in `app/bootstrap.py`), repositories and its own `<M>SqlUnitOfWork` (subclass of `BaseSqlUnitOfWork`) with a `get_uow` dependency. `app/persistence/` holds only shared plumbing (metadata, session, base unit of work, errors, keyset pagination, soft-delete listener). `app/shared/domain` is pure Python.
+- Every module's unit of work in a request shares one `AsyncSession` (`get_session`, cached per request), so cross-module writes are one transaction: `auth`'s unit of work composes the users repository, `registration`'s composes users + credentials. Mappers have no `relationship()`s, so call `await uow.flush()` between a parent insert and rows that reference it.
+- `migrations/env.py` imports every module's `persistence/tables.py`; a new module's tables must be added there.
+- New slice checklist: add its router to `app/routers.py` (explicit list, no autodiscovery) and a line to `tests/test_ports_satisfied.py` (mypy proves the module's unit of work satisfies the port).
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW and call `commit()` once. Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select()` style only.

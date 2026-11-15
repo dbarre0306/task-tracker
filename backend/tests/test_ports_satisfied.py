@@ -1,24 +1,26 @@
-"""Type-level check (run by mypy): SqlUnitOfWork must satisfy every slice's port.
+"""Type-level check (run by mypy): each module's unit of work must satisfy its slices' ports.
 
 Add one line per slice as slices are created.
 """
 
 from typing import cast
 
-from app.features.auth.login.ports import LoginUoW
-from app.features.auth.logout.ports import LogoutUoW
-from app.features.auth.me.ports import MeUoW
-from app.features.auth.refresh.ports import RefreshUoW
-from app.features.auth.register.ports import RegisterUoW
-from app.features.health.readiness.ports import ReadinessUoW
-from app.persistence.unit_of_work import SqlUnitOfWork
+from app.modules.auth.features.login.ports import LoginUoW
+from app.modules.auth.features.logout.ports import LogoutUoW
+from app.modules.auth.features.refresh.ports import RefreshUoW
+from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
+from app.modules.health.features.readiness.ports import ReadinessUoW
+from app.modules.health.persistence.unit_of_work import HealthSqlUnitOfWork
+from app.modules.registration.features.register.ports import RegisterUoW
+from app.modules.registration.persistence.unit_of_work import RegistrationSqlUnitOfWork
+from app.modules.users.features.me.ports import MeUoW
+from app.modules.users.persistence.unit_of_work import UsersSqlUnitOfWork
 
 
 def test_ports_are_satisfied() -> None:
-    uow = cast(SqlUnitOfWork, None)
-    _readiness: ReadinessUoW = uow  # noqa: F841
-    _register: RegisterUoW = uow  # noqa: F841
-    _login: LoginUoW = uow  # noqa: F841
-    _refresh: RefreshUoW = uow  # noqa: F841
-    _logout: LogoutUoW = uow  # noqa: F841
-    _me: MeUoW = uow  # noqa: F841
+    _readiness: ReadinessUoW = cast(HealthSqlUnitOfWork, None)  # noqa: F841
+    _register: RegisterUoW = cast(RegistrationSqlUnitOfWork, None)  # noqa: F841
+    _login: LoginUoW = cast(AuthSqlUnitOfWork, None)  # noqa: F841
+    _refresh: RefreshUoW = cast(AuthSqlUnitOfWork, None)  # noqa: F841
+    _logout: LogoutUoW = cast(AuthSqlUnitOfWork, None)  # noqa: F841
+    _me: MeUoW = cast(UsersSqlUnitOfWork, None)  # noqa: F841

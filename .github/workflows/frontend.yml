@@ -3,15 +3,15 @@ on:
   push:
     paths:
       - "frontend/**"
-      - "backend/app/features/**/endpoint.py"
-      - "backend/app/features/**/schemas.py"
+      - "backend/app/modules/*/features/**/endpoint.py"
+      - "backend/app/modules/*/features/**/schemas.py"
       - "docker-compose.yml"
       - ".github/workflows/frontend.yml"
   pull_request:
     paths:
       - "frontend/**"
-      - "backend/app/features/**/endpoint.py"
-      - "backend/app/features/**/schemas.py"
+      - "backend/app/modules/*/features/**/endpoint.py"
+      - "backend/app/modules/*/features/**/schemas.py"
       - "docker-compose.yml"
       - ".github/workflows/frontend.yml"
 

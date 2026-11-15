@@ -1,3 +1,5 @@
+from collections.abc import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -35,3 +37,13 @@ async def dispose_engine() -> None:
         await _engine.dispose()
     _engine = None
     _sessionmaker = None
+
+
+async def get_session() -> AsyncGenerator[AsyncSession]:
+    """Per-request session shared by every module's unit of work (FastAPI caches the dependency)."""
+    async with get_sessionmaker()() as session:
+        try:
+            yield session
+        finally:
+            # No-op if a handler already committed; rolls back anything uncommitted.
+            await session.rollback()

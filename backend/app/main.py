@@ -5,8 +5,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.bootstrap import start_mappers
 from app.config import get_settings
-from app.persistence.mappers import start_mappers
 from app.persistence.session import dispose_engine
 from app.routers import ROUTERS
 from app.shared.http.errors import register_error_handlers

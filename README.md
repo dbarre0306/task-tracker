@@ -47,6 +47,6 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
 
 ## Layout
 
-- `backend/` — uv-managed Python project. One folder per use case under `app/features/`;
-  all SQLAlchemy code in `app/persistence/`.
+- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `health`),
+  each with `domain/`, `features/` (one folder per use case) and `persistence/`; shared persistence plumbing in `app/persistence/`.
 - `frontend/` — Vite app; API client generated from the backend OpenAPI schema (`make api-types`).

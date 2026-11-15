@@ -3,7 +3,7 @@
 from sqlalchemy import event
 from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
 
-from app.persistence.mappers import mapper_registry
+from app.persistence.metadata import mapper_registry
 
 
 @event.listens_for(Session, "do_orm_execute")

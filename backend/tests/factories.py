@@ -3,9 +3,9 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.shared.domain.entities.password_credential import PasswordCredential
-from app.shared.domain.entities.refresh_token import RefreshToken
-from app.shared.domain.entities.user import User
+from app.modules.auth.domain.password_credential import PasswordCredential
+from app.modules.auth.domain.refresh_token import RefreshToken
+from app.modules.users.domain.user import User
 
 
 def make_user(email: str | None = None, **overrides: object) -> User:
