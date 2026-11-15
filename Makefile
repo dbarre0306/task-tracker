@@ -1,4 +1,4 @@
-.PHONY: up down backend-test frontend-test lint migrate api-types seed db-up db-down db-reset-dev migrate-dev seed-dev
+.PHONY: up down backend-test frontend-test lint migrate api-types seed db-up db-down db-reset db-reset-dev migrate-dev seed-dev
 
 up:
 	docker compose up --build
@@ -46,3 +46,11 @@ db-reset-dev: db-up
 	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker_dev WITH (FORCE)'
 	$(PSQL) -c 'CREATE DATABASE tracker_dev OWNER tracker'
 	$(MAKE) migrate-dev seed-dev
+
+# Recreates `tracker` (compose/app default) and `tracker_test`; pytest re-migrates the latter itself.
+db-reset: db-up
+	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker WITH (FORCE)'
+	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker_test WITH (FORCE)'
+	$(PSQL) -c 'CREATE DATABASE tracker OWNER tracker'
+	$(PSQL) -c 'CREATE DATABASE tracker_test OWNER tracker'
+	$(MAKE) migrate seed
