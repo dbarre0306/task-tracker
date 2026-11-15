@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.persistence.errors import translate
+from app.persistence.repositories.password_credentials import SqlPasswordCredentialRepository
 from app.persistence.repositories.refresh_tokens import SqlRefreshTokenRepository
 from app.persistence.repositories.users import SqlUserRepository
 from app.persistence.session import get_sessionmaker
@@ -17,7 +18,13 @@ class SqlUnitOfWork:
     def __init__(self, session: AsyncSession):
         self.session = session
         self.users = SqlUserRepository(session)
+        self.password_credentials = SqlPasswordCredentialRepository(session)
         self.refresh_tokens = SqlRefreshTokenRepository(session)
+
+    async def flush(self) -> None:
+        """Emit pending INSERTs now. Mappers have no relationship()s, so the unit of work can't
+        order inserts by foreign key; call this between a parent row and the rows pointing at it."""
+        await self.session.flush()
 
     async def commit(self) -> None:
         try:

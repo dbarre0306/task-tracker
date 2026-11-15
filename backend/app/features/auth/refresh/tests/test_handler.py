@@ -61,7 +61,7 @@ def _token(**kw: object) -> RefreshToken:
 
 
 def _user(active: bool = True) -> User:
-    return User("a@x.com", "h", "Alice", is_active=active, id=USER_ID)
+    return User("a@x.com", "Alice", is_active=active, id=USER_ID)
 
 
 async def test_success_rotates_and_keeps_absolute_expiry() -> None:

@@ -5,6 +5,7 @@ import pytest
 
 from app.features.auth.login import handler
 from app.features.auth.login.handler import AuthTimings, Login
+from app.shared.domain.entities.password_credential import PasswordCredential
 from app.shared.domain.entities.refresh_token import RefreshToken
 from app.shared.domain.entities.user import User
 from app.shared.domain.errors import AuthError
@@ -18,9 +19,17 @@ TIMINGS = AuthTimings(SECRET, timedelta(minutes=15), timedelta(days=7))
 
 class FakeUsers:
     def __init__(self, *users: User) -> None:
-        self.items = {u.email: u for u in users}
+        self.items = {u.id: u for u in users}
 
-    async def get_by_email(self, email: str) -> User | None:
+    async def get(self, user_id: uuid.UUID) -> User | None:
+        return self.items.get(user_id)
+
+
+class FakeCredentials:
+    def __init__(self, *credentials: PasswordCredential) -> None:
+        self.items = {c.email: c for c in credentials}
+
+    async def get_by_email(self, email: str) -> PasswordCredential | None:
         return self.items.get(email)
 
 
@@ -35,6 +44,9 @@ class FakeTokens:
 class FakeUoW:
     def __init__(self, *users: User) -> None:
         self.users = FakeUsers(*users)
+        self.password_credentials = FakeCredentials(
+            *(PasswordCredential(u.id, u.email, hash_password("s3cretpass")) for u in users)
+        )
         self.refresh_tokens = FakeTokens()
         self.commits = 0
 
@@ -43,7 +55,7 @@ class FakeUoW:
 
 
 def _user(active: bool = True) -> User:
-    return User("alice@x.com", hash_password("s3cretpass"), "Alice", is_active=active, id=USER_ID)
+    return User("alice@x.com", "Alice", is_active=active, id=USER_ID)
 
 
 async def test_success_stores_refresh_token() -> None:

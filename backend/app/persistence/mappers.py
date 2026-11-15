@@ -6,7 +6,8 @@ relationship() to another root.
 
 from sqlalchemy.orm import registry
 
-from app.persistence.tables import metadata, refresh_tokens, users
+from app.persistence.tables import metadata, password_credentials, refresh_tokens, users
+from app.shared.domain.entities.password_credential import PasswordCredential
 from app.shared.domain.entities.refresh_token import RefreshToken
 from app.shared.domain.entities.user import User
 
@@ -22,4 +23,5 @@ def start_mappers() -> None:
         return
     _started = True
     mapper_registry.map_imperatively(User, users)
+    mapper_registry.map_imperatively(PasswordCredential, password_credentials)
     mapper_registry.map_imperatively(RefreshToken, refresh_tokens)

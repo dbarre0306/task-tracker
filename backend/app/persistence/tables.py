@@ -48,9 +48,19 @@ users = Table(
     metadata,
     Column("id", Uuid, primary_key=True),
     Column("email", String(320), nullable=False, unique=True),
-    Column("password_hash", String(255), nullable=False),
     Column("full_name", String(255), nullable=False),
     Column("is_active", Boolean, nullable=False, server_default=true()),
+    *_timestamps(),
+)
+
+password_credentials = Table(
+    "password_credentials",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("user_id", Uuid, ForeignKey("users.id"), nullable=False, unique=True),
+    # Login identifier; deliberately independent of users.email.
+    Column("email", String(320), nullable=False, unique=True),
+    Column("password_hash", String(255), nullable=False),
     *_timestamps(),
 )
 

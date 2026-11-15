@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from app.features.auth.register.ports import RegisterUoW
+from app.shared.domain.entities.password_credential import PasswordCredential
 from app.shared.domain.entities.user import User
 from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.values import Email
@@ -18,7 +19,11 @@ async def handle(cmd: Register, uow: RegisterUoW) -> User:
     email = Email.parse(cmd.email)
     if await uow.users.get_by_email(email.value) is not None:
         raise DomainValidationError("email_taken", "That email address is already registered.")
-    user = User.create(email, hash_password(cmd.password), cmd.full_name)
+    user = User.create(email, cmd.full_name)
     uow.users.add(user)
+    await uow.flush()  # the credential references users.id
+    uow.password_credentials.add(
+        PasswordCredential.create(user.id, email, hash_password(cmd.password))
+    )
     await uow.commit()
     return user

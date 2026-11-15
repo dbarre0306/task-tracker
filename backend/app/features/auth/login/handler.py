@@ -44,15 +44,18 @@ async def handle(
     cmd: Login, uow: LoginUoW, now: datetime, settings_values: AuthTimings
 ) -> LoginResult:
     email = Email.parse(cmd.email)
-    user = await uow.users.get_by_email(email.value)
-    if user is None:
+    credential = await uow.password_credentials.get_by_email(email.value)
+    if credential is None:
         # Result is discarded: hashing is slow, so skipping it for unknown emails
         # would let timing reveal which emails are registered (user enumeration).
         # An attacker can time the responses and tell which emails have accounts,
         # even though both cases return the same invalid_credentials error.
         verify_password(cmd.password, DUMMY_HASH)
         raise _invalid()
-    if not verify_password(cmd.password, user.password_hash) or not user.is_active:
+    if not verify_password(cmd.password, credential.password_hash):
+        raise _invalid()
+    user = await uow.users.get(credential.user_id)
+    if user is None or not user.is_active:
         raise _invalid()
 
     raw = new_refresh_token()

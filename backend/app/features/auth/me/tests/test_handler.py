@@ -24,9 +24,7 @@ class FakeUoW:
 
 
 def _user(is_active: bool = True) -> User:
-    return User(
-        email="a@example.com", password_hash="h", full_name="A", is_active=is_active, id=USER_ID
-    )
+    return User(email="a@example.com", full_name="A", is_active=is_active, id=USER_ID)
 
 
 async def test_returns_user() -> None:
