@@ -25,7 +25,7 @@ describe('baseQueryWithReauth', () => {
     const seen: (string | null)[] = []
     let refreshCalls = 0
     server.use(
-      http.post('/api/auth.me', ({ request }) => {
+      http.post('/api/users.me', ({ request }) => {
         const h = request.headers.get('authorization')
         seen.push(h)
         if (h === 'Bearer old') return expired()
@@ -36,7 +36,7 @@ describe('baseQueryWithReauth', () => {
         return HttpResponse.json({ ok: true, access_token: 'new' })
       }),
     )
-    const res = await store.dispatch(api.endpoints.authMe.initiate({ authMeRequest: {} }))
+    const res = await store.dispatch(api.endpoints.usersMe.initiate({ usersMeRequest: {} }))
     expect(res.isSuccess).toBe(true)
     expect(seen).toEqual(['Bearer old', 'Bearer new'])
     expect(refreshCalls).toBe(1)
@@ -51,7 +51,7 @@ describe('baseQueryWithReauth', () => {
         if (request.headers.get('authorization') === 'Bearer old') return expired()
         return HttpResponse.json({ ok: true, args: {} })
       }),
-      http.post('/api/auth.me', ({ request }) => {
+      http.post('/api/users.me', ({ request }) => {
         if (request.headers.get('authorization') === 'Bearer old') return expired()
         return HttpResponse.json({ ok: true, user, memberships: [] })
       }),
@@ -63,7 +63,7 @@ describe('baseQueryWithReauth', () => {
     )
     const [a, b] = await Promise.all([
       store.dispatch(api.endpoints.apiTest.initiate({ apiTestRequest: {} })),
-      store.dispatch(api.endpoints.authMe.initiate({ authMeRequest: {} })),
+      store.dispatch(api.endpoints.usersMe.initiate({ usersMeRequest: {} })),
     ])
     expect(a.isSuccess).toBe(true)
     expect(b.isSuccess).toBe(true)
@@ -74,7 +74,7 @@ describe('baseQueryWithReauth', () => {
     const store = setup()
     let refreshCalls = 0
     server.use(
-      http.post('/api/auth.me', expired),
+      http.post('/api/users.me', expired),
       http.post('/api/auth.refresh', () => {
         refreshCalls++
         return HttpResponse.json(
@@ -83,7 +83,7 @@ describe('baseQueryWithReauth', () => {
         )
       }),
     )
-    const res = await store.dispatch(api.endpoints.authMe.initiate({ authMeRequest: {} }))
+    const res = await store.dispatch(api.endpoints.usersMe.initiate({ usersMeRequest: {} }))
     expect(res.isError).toBe(true)
     expect(refreshCalls).toBe(1)
     expect(store.getState().auth.status).toBe('anonymous')

@@ -24,7 +24,7 @@ cd frontend && pnpm install && pnpm dev   # http://localhost:5173
 
 ## Auth
 
-Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.logout`, `auth.me`).
+Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.logout`) and `users.me`.
 
 - **Tokens.** Login returns a short-lived JWT access token (`JWT_ACCESS_TTL_MINUTES`, default 15),
   which the frontend keeps in memory only. A random refresh token is set as an HttpOnly cookie; only

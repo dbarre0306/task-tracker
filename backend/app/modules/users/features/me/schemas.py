@@ -4,7 +4,7 @@ from app.shared.http.rpc import OkResponse, RpcRequest
 from app.shared.http.schemas import UserOut
 
 
-class AuthMeRequest(RpcRequest):
+class UsersMeRequest(RpcRequest):
     pass
 
 
@@ -12,6 +12,6 @@ class MembershipOut(BaseModel):
     """Placeholder; S2 adds project membership fields."""
 
 
-class AuthMeResponse(OkResponse):
+class UsersMeResponse(OkResponse):
     user: UserOut
     memberships: list[MembershipOut]

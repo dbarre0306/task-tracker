@@ -10,7 +10,7 @@ const config: ConfigFile = {
   exportName: 'generatedApi',
   hooks: true,
   endpointOverrides: [
-    { pattern: /(List|Info|LookupByKey|Deliveries)$|^(authMe|apiTest)$/, type: 'query' },
+    { pattern: /(List|Info|LookupByKey|Deliveries)$|^(usersMe|apiTest)$/, type: 'query' },
   ],
 }
 

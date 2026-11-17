@@ -11,7 +11,7 @@ export function resetBootstrapForTests() {
   bootstrapStarted = false
 }
 
-/** On mount: silent `auth.refresh`, then `auth.me`. Any failure leaves the user anonymous. */
+/** On mount: silent `auth.refresh`, then `users.me`. Any failure leaves the user anonymous. */
 export function useBootstrapAuth(): void {
   const dispatch = useAppDispatch()
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useBootstrapAuth(): void {
         )
         if (!access_token) throw new Error('refresh failed')
         const { user } = await dispatch(
-          api.endpoints.authMe.initiate({ authMeRequest: {} }, { forceRefetch: true }),
+          api.endpoints.usersMe.initiate({ usersMeRequest: {} }, { forceRefetch: true }),
         ).unwrap()
         dispatch(setSession({ accessToken: access_token, user }))
       } catch {

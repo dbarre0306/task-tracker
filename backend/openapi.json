@@ -92,38 +92,6 @@
         "title": "AuthLogoutResponse",
         "type": "object"
       },
-      "AuthMeRequest": {
-        "additionalProperties": false,
-        "properties": {},
-        "title": "AuthMeRequest",
-        "type": "object"
-      },
-      "AuthMeResponse": {
-        "properties": {
-          "memberships": {
-            "items": {
-              "$ref": "#/components/schemas/MembershipOut"
-            },
-            "title": "Memberships",
-            "type": "array"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserOut"
-          }
-        },
-        "required": [
-          "user",
-          "memberships"
-        ],
-        "title": "AuthMeResponse",
-        "type": "object"
-      },
       "AuthRefreshRequest": {
         "additionalProperties": false,
         "description": "Empty body: the refresh token travels in the HttpOnly cookie.",
@@ -284,6 +252,38 @@
           "full_name"
         ],
         "title": "UserOut",
+        "type": "object"
+      },
+      "UsersMeRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "UsersMeRequest",
+        "type": "object"
+      },
+      "UsersMeResponse": {
+        "properties": {
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/MembershipOut"
+            },
+            "title": "Memberships",
+            "type": "array"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          }
+        },
+        "required": [
+          "user",
+          "memberships"
+        ],
+        "title": "UsersMeResponse",
         "type": "object"
       }
     }
@@ -597,107 +597,6 @@
         ]
       }
     },
-    "/api/auth.me": {
-      "post": {
-        "operationId": "authMe",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AuthMeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthMeResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "auth.me",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/api/auth.refresh": {
       "post": {
         "operationId": "authRefresh",
@@ -897,6 +796,107 @@
         "summary": "auth.register",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/users.me": {
+      "post": {
+        "operationId": "usersMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsersMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersMeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "users.me",
+        "tags": [
+          "users"
         ]
       }
     },

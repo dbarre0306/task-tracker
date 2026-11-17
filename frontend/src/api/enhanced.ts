@@ -9,5 +9,5 @@ export const {
   useAuthRegisterMutation,
   useAuthLoginMutation,
   useAuthLogoutMutation,
-  useAuthMeQuery,
+  useUsersMeQuery,
 } = api
