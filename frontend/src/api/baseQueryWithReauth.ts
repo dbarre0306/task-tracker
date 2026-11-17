@@ -57,6 +57,7 @@ export async function refreshAccessToken(
   const release = await mutex.acquire()
   try {
     const current = selectAccessToken(stateAuth(api.getState))
+    // Token changed while we waited: another request already refreshed (or the session was cleared).
     if (current !== tokenUsed) return current
     const refreshed = await rawBaseQuery(
       { url: REFRESH_URL, method: 'POST', body: {} },
