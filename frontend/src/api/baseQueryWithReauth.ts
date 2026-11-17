@@ -64,7 +64,8 @@ export async function refreshAccessToken(
       { ...api, signal: new AbortController().signal } as BaseQueryApi,
       extraOptions,
     )
-    const newToken = (refreshed.data as { access_token?: string } | undefined)?.access_token
+    const data = refreshed.data as { access_token?: string } | undefined
+    const newToken = data?.access_token
     if (!newToken) {
       api.dispatch(clearSession())
       return null
