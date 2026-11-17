@@ -37,7 +37,11 @@ class UnknownMethod(DomainError):
 
 class MethodNotAllowed(DomainError):
     code = "method_not_allowed"
-    default_message = "RPC methods only accept POST."
+    default_message = "Wrong HTTP verb for this method."
+
+    def __init__(self, allow: str = "POST"):
+        self.allow = allow
+        super().__init__(f"This method only accepts {allow}.")
 
 
 class InvalidJson(DomainError):
@@ -91,7 +95,7 @@ def envelope(
 
 async def _domain_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
-    headers = {"Allow": "POST"} if isinstance(exc, MethodNotAllowed) else None
+    headers = {"Allow": exc.allow} if isinstance(exc, MethodNotAllowed) else None
     return envelope(status_for(exc), exc.code, exc.message, exc.details, headers)
 
 

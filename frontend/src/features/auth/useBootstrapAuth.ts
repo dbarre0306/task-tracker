@@ -25,7 +25,7 @@ export function useBootstrapAuth(): void {
         )
         if (!access_token) throw new Error('refresh failed')
         const { user } = await dispatch(
-          api.endpoints.usersMe.initiate({ usersMeRequest: {} }, { forceRefetch: true }),
+          api.endpoints.usersMe.initiate(undefined, { forceRefetch: true }),
         ).unwrap()
         dispatch(setSession({ accessToken: access_token, user }))
       } catch {

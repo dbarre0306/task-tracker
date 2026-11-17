@@ -1,12 +1,12 @@
-"""Slack-style RPC plumbing: every method is `POST /api/<family>.<method>` with a JSON body."""
+"""Slack-style RPC plumbing: `/api/<family>.<method>`, `GET` reads and `POST` (JSON) writes."""
 
 from collections.abc import Callable
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
-from app.shared.http.errors import ErrorResponse, MethodNotAllowed, UnknownMethod
+from app.shared.http.errors import ErrorResponse, InvalidArguments, MethodNotAllowed, UnknownMethod
 
 _ERROR_DOCS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": desc}
@@ -32,7 +32,16 @@ class OkResponse(BaseModel):
     ok: Literal[True] = True
 
 
+Verb = Literal["GET", "POST"]
+
 REGISTERED_METHODS: set[str] = set()
+METHOD_VERBS: dict[str, Verb] = {}
+
+
+async def _reject_get_body(request: Request) -> None:
+    """Slack rule: never send a request body with GET."""
+    if request.headers.get("content-length", "0") != "0" or "transfer-encoding" in request.headers:
+        raise InvalidArguments("GET requests must not have a request body.")
 
 
 def operation_id_for(method: str) -> str:
@@ -42,18 +51,30 @@ def operation_id_for(method: str) -> str:
 
 
 def rpc_method[F: Callable[..., Any]](
-    router: APIRouter, method: str, *, response_model: type[BaseModel], summary: str | None = None
+    router: APIRouter,
+    method: str,
+    *,
+    response_model: type[BaseModel],
+    verb: Verb = "POST",
+    summary: str | None = None,
 ) -> Callable[[F], F]:
-    """Register `POST /api/<method>` with the OpenAPI tag, operation id and error docs."""
+    """Register `<verb> /api/<method>` with the OpenAPI tag, operation id and error docs.
+
+    Reads are `GET` (arguments in the query string, never a body); writes are `POST` (JSON body).
+    The other verb is a 405 from the catch-all router.
+    """
     family = method.split(".", 1)[0]
     REGISTERED_METHODS.add(method)
-    return router.post(
+    METHOD_VERBS[method] = verb
+    register = router.get if verb == "GET" else router.post
+    return register(
         f"/api/{method}",
         response_model=response_model,
         tags=[family],
         operation_id=operation_id_for(method),
         summary=summary or method,
         responses=_ERROR_DOCS,
+        dependencies=[Depends(_reject_get_body)] if verb == "GET" else None,
     )
 
 
@@ -68,7 +89,7 @@ def build_catch_all_router() -> APIRouter:
     )
     async def unknown_or_wrong_verb(_: Request, method_name: str) -> None:
         if method_name in REGISTERED_METHODS:
-            raise MethodNotAllowed()
+            raise MethodNotAllowed(METHOD_VERBS[method_name])
         raise UnknownMethod()
 
     return router

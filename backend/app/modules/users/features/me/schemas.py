@@ -1,11 +1,7 @@
 from pydantic import BaseModel
 
-from app.shared.http.rpc import OkResponse, RpcRequest
+from app.shared.http.rpc import OkResponse
 from app.shared.http.schemas import UserOut
-
-
-class UsersMeRequest(RpcRequest):
-    pass
 
 
 class MembershipOut(BaseModel):

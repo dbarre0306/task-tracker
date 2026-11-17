@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.modules.users.features.me import handler
-from app.modules.users.features.me.schemas import UsersMeRequest, UsersMeResponse
+from app.modules.users.features.me.schemas import UsersMeResponse
 from app.modules.users.persistence.unit_of_work import UsersSqlUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
@@ -11,9 +11,8 @@ from app.shared.http.schemas import UserOut
 router = APIRouter()
 
 
-@rpc_method(router, "users.me", response_model=UsersMeResponse)
+@rpc_method(router, "users.me", response_model=UsersMeResponse, verb="GET")
 async def users_me(
-    body: UsersMeRequest,
     actor: Actor = Depends(current_actor),
     uow: UsersSqlUnitOfWork = Depends(get_uow),
 ) -> UsersMeResponse:

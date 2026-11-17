@@ -39,7 +39,7 @@ describe('useBootstrapAuth', () => {
   it('refresh + me success authenticates', async () => {
     server.use(
       http.post('/api/auth.refresh', () => HttpResponse.json({ ok: true, access_token: 'tok' })),
-      http.post('/api/users.me', ({ request }) => {
+      http.get('/api/users.me', ({ request }) => {
         expect(request.headers.get('authorization')).toBe('Bearer tok')
         return HttpResponse.json({ ok: true, user, memberships: [] })
       }),
@@ -70,7 +70,7 @@ describe('useBootstrapAuth', () => {
         refreshCalls++
         return HttpResponse.json({ ok: true, access_token: 'tok' })
       }),
-      http.post('/api/users.me', () => HttpResponse.json({ ok: true, user, memberships: [] })),
+      http.get('/api/users.me', () => HttpResponse.json({ ok: true, user, memberships: [] })),
     )
     const store = mount(true)
     await settled(store)
@@ -99,7 +99,7 @@ describe('useBootstrapAuth', () => {
         }
         return HttpResponse.json({ ok: true, args: {} })
       }),
-      http.post('/api/users.me', () => HttpResponse.json({ ok: true, user, memberships: [] })),
+      http.get('/api/users.me', () => HttpResponse.json({ ok: true, user, memberships: [] })),
     )
     const store = makeStore()
     // The request goes out first (no token yet); its 401 lands while bootstrap's refresh holds the lock.

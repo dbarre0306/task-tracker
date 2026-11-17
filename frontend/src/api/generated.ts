@@ -37,11 +37,7 @@ const injectedRtkApi = api.injectEndpoints({
       }),
     }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
-      query: (queryArg) => ({
-        url: `/api/users.me`,
-        method: "POST",
-        body: queryArg.usersMeRequest,
-      }),
+      query: () => ({ url: `/api/users.me` }),
     }),
     healthz: build.query<HealthzApiResponse, HealthzApiArg>({
       query: () => ({ url: `/healthz` }),
@@ -80,9 +76,7 @@ export type AuthRegisterApiArg = {
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
-export type UsersMeApiArg = {
-  usersMeRequest: UsersMeRequest;
-};
+export type UsersMeApiArg = void;
 export type HealthzApiResponse =
   /** status 200 Successful Response */ LivenessResponse;
 export type HealthzApiArg = void;
@@ -144,7 +138,6 @@ export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
 };
-export type UsersMeRequest = {};
 export type LivenessResponse = {
   ok?: true;
 };

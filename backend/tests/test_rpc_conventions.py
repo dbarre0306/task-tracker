@@ -62,13 +62,19 @@ async def test_malformed_request_id_is_replaced(client: AsyncClient, bad: str) -
 
 
 def test_every_api_route_follows_the_rpc_convention() -> None:
-    """POST only, under /api/<family>.<method>, operationId = lowerCamel without the dot."""
+    """One verb per method (GET reads, POST writes) under /api/<family>.<method>.
+
+    operationId is lowerCamel without the dot, and GET never declares a request body.
+    """
     schema = create_app().openapi()
     rpc_paths = {p: ops for p, ops in schema["paths"].items() if p.startswith("/api/")}
     assert rpc_paths
     for path, ops in rpc_paths.items():
-        assert set(ops) == {"post"}, path
+        assert len(ops) == 1 and set(ops) <= {"get", "post"}, path
+        ((verb, op),) = ops.items()
         family, dot, method = path.removeprefix("/api/").partition(".")
         assert dot == "." and family and method, path
-        assert ops["post"]["operationId"] == family + method[:1].upper() + method[1:], path
-        assert ops["post"]["tags"] == [family], path
+        assert op["operationId"] == family + method[:1].upper() + method[1:], path
+        assert op["tags"] == [family], path
+        if verb == "get":
+            assert "requestBody" not in op, path

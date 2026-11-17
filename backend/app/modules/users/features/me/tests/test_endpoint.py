@@ -26,7 +26,7 @@ async def test_me_returns_user_and_empty_memberships(db_client: AsyncClient) -> 
         "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
     )
     uid = r.json()["user"]["id"]
-    r = await db_client.post("/api/users.me", json={}, headers=_bearer(uid))
+    r = await db_client.get("/api/users.me", headers=_bearer(uid))
     assert r.status_code == 200
     body = r.json()
     assert body["ok"] is True
@@ -35,13 +35,13 @@ async def test_me_returns_user_and_empty_memberships(db_client: AsyncClient) -> 
 
 
 async def test_me_without_bearer_401(db_client: AsyncClient) -> None:
-    r = await db_client.post("/api/users.me", json={})
+    r = await db_client.get("/api/users.me")
     assert r.status_code == 401
     assert r.json()["error"] == "not_authed"
 
 
 async def test_me_unknown_user_401(db_client: AsyncClient) -> None:
-    r = await db_client.post("/api/users.me", json={}, headers=_bearer(uuid.uuid4()))
+    r = await db_client.get("/api/users.me", headers=_bearer(uuid.uuid4()))
     assert r.status_code == 401
     assert r.json()["error"] == "invalid_auth"
 
@@ -53,6 +53,6 @@ async def test_me_inactive_user_401(db_client: AsyncClient) -> None:
         uow.users.add(user)
         await commit_session(uow.session)
         uid = user.id
-    r = await db_client.post("/api/users.me", json={}, headers=_bearer(uid))
+    r = await db_client.get("/api/users.me", headers=_bearer(uid))
     assert r.status_code == 401
     assert r.json()["error"] == "invalid_auth"

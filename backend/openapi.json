@@ -254,12 +254,6 @@
         "title": "UserOut",
         "type": "object"
       },
-      "UsersMeRequest": {
-        "additionalProperties": false,
-        "properties": {},
-        "title": "UsersMeRequest",
-        "type": "object"
-      },
       "UsersMeResponse": {
         "properties": {
           "memberships": {
@@ -800,18 +794,8 @@
       }
     },
     "/api/users.me": {
-      "post": {
+      "get": {
         "operationId": "usersMe",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UsersMeRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {

@@ -1,7 +1,7 @@
 import type { ConfigFile } from '@rtk-query/codegen-openapi'
 
-// Every RPC method is a POST, so codegen would make them all mutations. Read methods are
-// marked as queries by operation id (tasksList, orgsInfo, tasksLookupByKey, ...).
+// GET methods are queries by verb. The remaining POST read methods would codegen as mutations,
+// so they are marked as queries by operation id (tasksList, orgsInfo, tasksLookupByKey, ...).
 const config: ConfigFile = {
   schemaFile: '../backend/openapi.json',
   apiFile: './src/api/baseApi.ts',
@@ -10,7 +10,7 @@ const config: ConfigFile = {
   exportName: 'generatedApi',
   hooks: true,
   endpointOverrides: [
-    { pattern: /(List|Info|LookupByKey|Deliveries)$|^(usersMe|apiTest)$/, type: 'query' },
+    { pattern: /(List|Info|LookupByKey|Deliveries)$|^apiTest$/, type: 'query' },
   ],
 }
 
