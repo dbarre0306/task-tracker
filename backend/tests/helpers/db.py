@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
 from app.modules.users.api.dependencies import SqlUsersApi
 from app.modules.users.domain.user import User
-from tests.factories import make_user
+from tests.helpers.factories import make_user
 
 
 async def insert_user(session: AsyncSession, email: str | None = None, **overrides: object) -> User:

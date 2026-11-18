@@ -6,8 +6,8 @@ from httpx import AsyncClient
 from app.bootstrap import start_mappers
 from app.modules.users.api.dependencies import SqlUsersApi
 from app.persistence.session import commit_session, get_sessionmaker
-from tests.db import insert_user
-from tests.factories import make_password_credential
+from tests.helpers.db import insert_user
+from tests.helpers.factories import make_password_credential
 
 pytestmark = pytest.mark.db
 

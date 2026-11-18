@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parent.parent
+BACKEND = Path(__file__).resolve().parents[2]
 MODULES = BACKEND / "app" / "modules"
 ENV = BACKEND / "migrations" / "env.py"
 

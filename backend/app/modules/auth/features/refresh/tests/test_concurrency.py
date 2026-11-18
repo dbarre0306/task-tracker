@@ -14,8 +14,8 @@ from app.modules.auth.persistence.tables import refresh_tokens
 from app.persistence.session import commit_session, dispose_engine, get_sessionmaker
 from app.shared.domain.errors import AuthError
 from app.shared.security import hash_refresh_token, new_refresh_token
-from tests.db import auth_uow
-from tests.factories import make_refresh_token, make_user
+from tests.helpers.db import auth_uow
+from tests.helpers.factories import make_refresh_token, make_user
 
 pytestmark = pytest.mark.db
 

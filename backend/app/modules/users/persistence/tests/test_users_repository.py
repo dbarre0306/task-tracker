@@ -5,7 +5,7 @@ import pytest
 from app.modules.users.persistence.unit_of_work import UsersSqlUnitOfWork
 from app.persistence.session import commit_session
 from app.shared.domain.errors import DomainValidationError
-from tests.factories import make_user
+from tests.helpers.factories import make_user
 
 pytestmark = pytest.mark.db
 

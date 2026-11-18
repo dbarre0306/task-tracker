@@ -5,7 +5,7 @@ import pytest
 from app.bootstrap import start_mappers
 from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
 from app.persistence.session import dispose_engine, get_sessionmaker
-from tests.db import auth_uow
+from tests.helpers.db import auth_uow
 
 
 @pytest.fixture

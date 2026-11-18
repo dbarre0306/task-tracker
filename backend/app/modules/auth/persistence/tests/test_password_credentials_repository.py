@@ -5,7 +5,7 @@ import pytest
 from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
 from app.persistence.session import commit_session
 from app.shared.domain.errors import DomainValidationError
-from tests.factories import make_password_credential, make_user
+from tests.helpers.factories import make_password_credential, make_user
 
 pytestmark = pytest.mark.db
 

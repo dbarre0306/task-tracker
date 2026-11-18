@@ -8,7 +8,7 @@ direction between modules is enforced separately by import-linter's `layers` con
 import ast
 from pathlib import Path
 
-MODULES = Path(__file__).resolve().parent.parent / "app" / "modules"
+MODULES = Path(__file__).resolve().parents[2] / "app" / "modules"
 
 
 def _imported_modules(tree: ast.AST, package: list[str]) -> list[str]:
@@ -135,7 +135,7 @@ def test_allows_own_module_internals_and_top_level_test_helpers(tmp_path: Path) 
         "auth/persistence/tests/test_x.py",
         "from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork\n"
         "from app.bootstrap import start_mappers\n"
-        "from tests.db import insert_user\n",
+        "from tests.helpers.db import insert_user\n",
     )
     assert find_violations(tmp_path) == []
 
@@ -163,7 +163,7 @@ def test_allows_relative_import_within_own_slice(tmp_path: Path) -> None:
     assert find_violations(tmp_path) == []
 
 
-LINTER = Path(__file__).resolve().parent.parent / ".importlinter"
+LINTER = Path(__file__).resolve().parents[2] / ".importlinter"
 
 
 def uncovered_by_linter(modules_root: Path, linter_text: str) -> list[str]:

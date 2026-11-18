@@ -9,7 +9,7 @@ from app.modules.users.persistence.mappers import start_mappers
 from app.persistence.session import SessionDep, get_session, get_sessionmaker
 from app.shared.domain.errors import DomainValidationError
 from app.shared.http.errors import register_error_handlers
-from tests.factories import make_user
+from tests.helpers.factories import make_user
 
 pytestmark = pytest.mark.db
 

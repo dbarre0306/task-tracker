@@ -42,7 +42,7 @@ Three new modules, each following the modules rules in `CLAUDE.md`:
 - `audit` — owns `audit_log`. Exposes `api/` with an `AuditApi.record(org_id, actor_id, action, entity_type, entity_id, changes)` frozen-types-and-protocol interface plus its FastAPI dependency. No slices yet.
 - `webhooks` — owns `webhooks` and `webhook_deliveries`. Exposes `api/` with `WebhooksApi.enqueue(org_id, event, payload)`: inserts one `webhook_deliveries` row per active webhook in the org subscribed to `event`. No slices yet.
 
-`orgs` consumes the `audit` and `webhooks` apis through its unit of work, as `auth` consumes `users`: the unit of work holds both, but each slice port lists only what that slice uses (`create_org` lists `audit`; `list_my_orgs` and `get_org` list neither). Layer order (top consumes lower): `registration → auth → users`, `orgs → {audit, webhooks, users}`, `health` independent; `audit` and `webhooks` are independent of each other. The builder updates `.importlinter` (`module-layers`, per-module `forbidden` contracts, api purity contracts), `migrations/env.py`, `bootstrap.py`, `routers.py`, and `tests/test_ports_satisfied.py` per the new-module and new-slice checklists.
+`orgs` consumes the `audit` and `webhooks` apis through its unit of work, as `auth` consumes `users`: the unit of work holds both, but each slice port lists only what that slice uses (`create_org` lists `audit`; `list_my_orgs` and `get_org` list neither). Layer order (top consumes lower): `registration → auth → users`, `orgs → {audit, webhooks, users}`, `health` independent; `audit` and `webhooks` are independent of each other. The builder updates `.importlinter` (`module-layers`, per-module `forbidden` contracts, api purity contracts), `migrations/env.py`, `bootstrap.py`, `routers.py`, and `tests/architecture/test_ports_satisfied.py` per the new-module and new-slice checklists.
 
 `orgs.create` calls `AuditApi.record` and does **not** call `enqueue` (no event). `enqueue` is built and tested now (with webhook rows inserted directly by the test) because the master spec's definition of done requires the outbox to exist before the first writing slice that needs it; it is otherwise unused until task slices land.
 
@@ -101,7 +101,7 @@ Constraint names come from the shared naming convention. Soft-delete columns are
 - Repository tests for the org/membership repositories (including unique membership) and for the audit and webhooks apis (`enqueue` creates one delivery per active, subscribed webhook and none otherwise).
 - A DB test that a failure after the org insert (e.g. a failing `AuditApi` injected via dependency override) rolls back the org and membership.
 - Role-matrix unit tests for `org:read` and `authorize` behavior (member of org, non-member, unknown org).
-- Add each new port to `tests/test_ports_satisfied.py`; `tests/test_architecture.py` and `tests/test_wiring.py` must pass with the new modules.
+- Add each new port to `tests/architecture/test_ports_satisfied.py`; `tests/architecture/test_architecture.py` and `tests/architecture/test_wiring.py` must pass with the new modules.
 - `make api-types` run and `generated.ts` committed; `orgs.list` and `orgs.info` are `GET`, so they are queries by verb and need no override.
 
 ## Departures from the master spec

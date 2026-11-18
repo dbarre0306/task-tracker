@@ -20,7 +20,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 - RPC rules: methods are registered only via `rpc_method(router, "orgs.create", response_model=..., verb=...)`; reads are `GET` with arguments in the query string and no body, writes are `POST` with a JSON body; request models extend `RpcRequest`, responses extend `OkResponse`; `operationId` is lowerCamel without the dot (`orgsCreate`, `orgsList`, `orgsInfo`).
 - Module rules: another module may import only `app.modules.<m>.api`; handlers/ports are framework-free (no FastAPI, SQLAlchemy, Pydantic, or any `persistence`); only `endpoint.py` imports its module's `persistence`; slices never import sibling slices; handlers, units of work and apis never call `commit()` (apis may `flush()`); inject the session only as `SessionDep`.
 - Every new module is named in `.importlinter` (all existing contract module lists, a `<m>-internals-private` contract, the api types/protocol purity contract, and `module-layers`) and, if it has `persistence/tables.py`, imported in `migrations/env.py`.
-- Every new slice has its router listed in `app/routers.py` and a line in `tests/test_ports_satisfied.py`.
+- Every new slice has its router listed in `app/routers.py` and a line in `tests/architecture/test_ports_satisfied.py`.
 - No SQLite. SQLAlchemy 2.0 `select()` style only. All primary keys are UUIDs.
 - Validation (design doc): `name` 1–80 chars after trimming; `slug` 3–40 chars matching `^[a-z0-9]+(?:-[a-z0-9]+)*$` (uppercase is rejected, not lowercased). Duplicate slug → 409 `slug_taken`. Pagination defaults: `limit` 25, max 100.
 - `ruff check`, `ruff format --check`, `mypy app tests`, `lint-imports` clean at the end of every backend task; `pnpm lint`, `pnpm typecheck`, `pnpm test` clean at the end of every frontend task.
@@ -38,14 +38,14 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 ### Task 1: Role matrix and `authorize`
 
 **Files:**
-- Create: `app/shared/domain/permissions.py`, `app/shared/http/authorization.py`, `tests/test_permissions.py`, `tests/test_authorization.py`
+- Create: `app/shared/domain/permissions.py`, `app/shared/http/authorization.py`, `app/shared/domain/tests/test_permissions.py`, `app/shared/http/tests/test_authorization.py`
 
 **Interfaces:**
 - Produces (`permissions.py`): `class Role(StrEnum)` with `OWNER="owner"`, `MEMBER="member"`, `VIEWER="viewer"`; `class Action(StrEnum)` with `ORG_READ="org:read"`, `TASK_WRITE="task:write"`, `COMMENT_WRITE="comment:write"`, `PROJECT_WRITE="project:write"`, `PROJECT_DELETE="project:delete"`, `ORG_MANAGE="org:manage"` (members, webhooks, audit log); method `Role.can(self, action: Action) -> bool`. Matrix (master spec "Permissions summary"): viewer → `ORG_READ`; member → viewer's plus `TASK_WRITE`, `COMMENT_WRITE`, `PROJECT_WRITE`; owner → every action.
 - Produces (`authorization.py`): `class HasRole(Protocol)` with read-only `role: Role`; `class MembershipsLookup(Protocol)` with `async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> HasRole | None`; `class HasMemberships(Protocol)` with read-only property `memberships -> MembershipsLookup`; `async def authorize(uow: HasMemberships, actor: Actor, action: Action, *, org_id: uuid.UUID) -> HasRole`. Raises `NotFound("organization")` when the caller has no membership, `PermissionDenied` when the role cannot do the action; otherwise returns the membership.
 
-- [ ] **Step 1: Write failing tests.** `tests/test_permissions.py`: parametrized over (role, action) asserting the matrix above exactly (viewer can only `ORG_READ`; member cannot `PROJECT_DELETE` or `ORG_MANAGE`; owner can all). `tests/test_authorization.py` with an in-memory fake memberships lookup: `test_member_returns_membership`, `test_non_member_is_not_found` (`NotFound`, code `not_found`), `test_unknown_org_is_not_found_with_same_message_as_non_member` (message equality, so existence isn't leaked), `test_viewer_denied_manage_is_permission_denied`.
-- [ ] **Step 2: Run** `uv run pytest tests/test_permissions.py tests/test_authorization.py -v`. Expected: FAIL (modules missing).
+- [ ] **Step 1: Write failing tests.** `app/shared/domain/tests/test_permissions.py`: parametrized over (role, action) asserting the matrix above exactly (viewer can only `ORG_READ`; member cannot `PROJECT_DELETE` or `ORG_MANAGE`; owner can all). `app/shared/http/tests/test_authorization.py` with an in-memory fake memberships lookup: `test_member_returns_membership`, `test_non_member_is_not_found` (`NotFound`, code `not_found`), `test_unknown_org_is_not_found_with_same_message_as_non_member` (message equality, so existence isn't leaked), `test_viewer_denied_manage_is_permission_denied`.
+- [ ] **Step 2: Run** `uv run pytest app/shared/domain/tests/test_permissions.py app/shared/http/tests/test_authorization.py -v`. Expected: FAIL (modules missing).
 - [ ] **Step 3: Implement** the Interfaces. `Role.can` looks up a module-level `dict[Role, frozenset[Action]]`.
 - [ ] **Step 4: Run** the same command plus `uv run lint-imports`. Expected: PASS (`shared` imports no module).
 - [ ] **Step 5: Checkpoint:** `uv run ruff check && uv run ruff format --check && uv run mypy app tests`.
@@ -56,20 +56,20 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Create: `app/modules/{orgs,audit,webhooks}/__init__.py`; `app/modules/orgs/domain/{__init__,organization,membership}.py`; `app/modules/audit/domain/{__init__,audit_entry}.py`; `app/modules/webhooks/domain/{__init__,webhook,webhook_delivery}.py`; for each of the three modules `persistence/{__init__,tables,mappers}.py`; `migrations/versions/<date>_0003_organizations_memberships_audit_webhooks.py`; `app/modules/orgs/persistence/tests/{__init__,conftest,test_schema}.py`
-- Modify: `app/bootstrap.py`, `migrations/env.py`, `.importlinter`, `tests/factories.py`, `tests/db.py`
+- Modify: `app/bootstrap.py`, `migrations/env.py`, `.importlinter`, `tests/helpers/factories.py`, `tests/helpers/db.py`
 
 **Interfaces:**
 - Consumes: `Role` (Task 1); `app.persistence.metadata.{metadata, mapper_registry, timestamps}`; the `User` entity/`users` table pattern (`app/modules/users/domain/user.py`, `persistence/{tables,mappers}.py`) — new entities follow its style (plain class, optional `id`/timestamps kwargs, `id` defaults to `uuid.uuid4()`).
 - Produces (entities; all fields are constructor args in this order, then optional `id`, `created_at`, `updated_at`):
   - `Organization(name: str, slug: str)`; `Membership(user_id: uuid.UUID, org_id: uuid.UUID, role: Role, wip_limit: int | None = 3)`; `AuditEntry(org_id, actor_id, action: str, entity_type: str, entity_id: uuid.UUID, changes: dict[str, Any])` (no `updated_at`); `Webhook(org_id, url: str, secret: str, events: list[str], is_active: bool = True)`; `class DeliveryStatus(StrEnum)` `PENDING|IN_FLIGHT|SUCCEEDED|FAILED` (values lowercase with underscore: `pending`, `in_flight`, `succeeded`, `failed`); `WebhookDelivery(webhook_id, event: str, payload: dict[str, Any], status: DeliveryStatus = PENDING, attempts: int = 0, next_attempt_at: datetime | None = None, last_error: str | None = None)`.
   - Tables (names exact): `organizations`, `memberships`, `audit_log`, `webhooks`, `webhook_deliveries`, per the design doc's "Tables" section. Constraint names come from the naming convention and must be: `uq_organizations_slug`, `uq_memberships_user_id_org_id`, `ck_memberships_role` (role in `owner|member|viewer`), index `ix_webhook_deliveries_status_next_attempt_at` on (`status`, `next_attempt_at`), FKs to `users.id` / `organizations.id` / `webhooks.id` by string name (no cross-module imports). `memberships.wip_limit` nullable with server default 3. `webhook_deliveries.status` server default `pending`, `attempts` server default 0, `next_attempt_at` not null server default `now()`. `audit_log` has `created_at` only and an index on (`org_id`, `created_at`).
-  - Test helpers in `tests/factories.py`: `make_organization(**overrides) -> Organization` (unique slug via `uuid4().hex[:12]`), `make_membership(user_id, org_id, role=Role.OWNER, **overrides)`; in `tests/db.py`: `async insert_organization(session, **overrides) -> Organization`, `async insert_membership(session, user_id, org_id, role=Role.OWNER) -> Membership`, `async insert_webhook(session, org_id, events, is_active=True) -> Webhook` (each adds and flushes).
+  - Test helpers in `tests/helpers/factories.py`: `make_organization(**overrides) -> Organization` (unique slug via `uuid4().hex[:12]`), `make_membership(user_id, org_id, role=Role.OWNER, **overrides)`; in `tests/helpers/db.py`: `async insert_organization(session, **overrides) -> Organization`, `async insert_membership(session, user_id, org_id, role=Role.OWNER) -> Membership`, `async insert_webhook(session, org_id, events, is_active=True) -> Webhook` (each adds and flushes).
 
 - [ ] **Step 1: Write failing tests** in `orgs/persistence/tests/test_schema.py` (copy the `session` fixture from `users/persistence/tests/conftest.py` into this folder's `conftest.py`; `pytestmark = pytest.mark.db`): `test_duplicate_slug_violates_uq_organizations_slug` (assert `IntegrityError` and the constraint name `uq_organizations_slug`, read as `session.py`/`errors.py` read it); `test_duplicate_membership_rejected` (constraint `uq_memberships_user_id_org_id`); `test_role_check_rejects_unknown_role` (insert a row with `role='admin'` via raw SQL → `ck_memberships_role`); `test_membership_wip_limit_defaults_to_3`; `test_delivery_defaults` (insert a webhook + delivery with only required columns → status `pending`, attempts 0, `next_attempt_at` not null); `test_audit_entry_round_trips_json_changes`.
 - [ ] **Step 2: Run** `uv run pytest app/modules/orgs/persistence/tests/test_schema.py -v`. Expected: FAIL (imports missing).
 - [ ] **Step 3: Implement** the entities, tables, mappers (each `start_mappers()` idempotent like users'), and wire: `bootstrap.start_mappers` calls all three; `migrations/env.py` imports the three `persistence.tables` modules; `.importlinter` gets the three modules in every existing module-list contract, a `<m>-internals-private` contract each, and api purity entries for `app.modules.audit.api.protocol` and `app.modules.webhooks.api.protocol` (create these two files as empty-protocol stubs `class AuditApi(Protocol): ...` / `class WebhooksApi(Protocol): ...` in `api/protocol.py` and `api/__init__.py` re-exporting them, so the contracts resolve; Tasks 3–4 fill them). `module-layers` becomes three lines of siblings, top to bottom: `app.modules.registration | app.modules.orgs`, then `app.modules.auth | app.modules.audit | app.modules.webhooks`, then `app.modules.users`.
 - [ ] **Step 4: Generate the migration:** `uv run alembic revision --autogenerate -m "organizations memberships audit webhooks" --rev-id 0003`; review it so it matches the Interfaces exactly (autogenerate misses nothing here, but check `server_default`s, the check constraint, the JSONB/ARRAY types and `downgrade()` dropping in reverse FK order). Then `uv run alembic upgrade head && uv run alembic check`. Expected: upgrade clean; `check` reports no new operations.
-- [ ] **Step 5: Run** `uv run pytest app/modules/orgs/persistence/tests/test_schema.py tests/test_architecture.py tests/test_wiring.py -v` and `uv run lint-imports`. Expected: PASS.
+- [ ] **Step 5: Run** `uv run pytest app/modules/orgs/persistence/tests/test_schema.py tests/architecture/test_architecture.py tests/architecture/test_wiring.py -v` and `uv run lint-imports`. Expected: PASS.
 - [ ] **Step 6: Checkpoint:** full lint/type commands (Global Constraints) and `uv run pytest -q` (all previously passing tests still pass).
 
 ---
@@ -83,10 +83,10 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 **Interfaces:**
 - Produces: `AuditApi.record(self, *, org_id: uuid.UUID, actor_id: uuid.UUID, action: str, entity_type: str, entity_id: uuid.UUID, changes: dict[str, Any]) -> None` (framework-free Protocol, re-exported from `app.modules.audit.api`); `SqlAuditApi(session: AsyncSession)` in `dependencies.py` adding an `AuditEntry` via `SqlAuditRepository.add` and `flush()`ing, never committing; `get_audit_api(session: SessionDep) -> AuditApi`.
 
-- [ ] **Step 1: Write failing tests** (`conftest.py` copies the `session` fixture from `auth/api/tests/conftest.py`): `test_record_inserts_row_with_fields` (insert user + org via `tests/db.py`, call `record`, select from `audit_log`: all fields and `changes` equal what was passed, `created_at` set); `test_record_does_not_commit` (call `record`, `await session.rollback()`, a count of `audit_log` rows for that org is 0).
+- [ ] **Step 1: Write failing tests** (`conftest.py` copies the `session` fixture from `auth/api/tests/conftest.py`): `test_record_inserts_row_with_fields` (insert user + org via `tests/helpers/db.py`, call `record`, select from `audit_log`: all fields and `changes` equal what was passed, `created_at` set); `test_record_does_not_commit` (call `record`, `await session.rollback()`, a count of `audit_log` rows for that org is 0).
 - [ ] **Step 2: Run** `uv run pytest app/modules/audit -v`. Expected: FAIL.
 - [ ] **Step 3: Implement** the Interfaces.
-- [ ] **Step 4: Run** `uv run pytest app/modules/audit tests/test_architecture.py -v && uv run lint-imports && uv run mypy app tests`. Expected: PASS.
+- [ ] **Step 4: Run** `uv run pytest app/modules/audit tests/architecture/test_architecture.py -v && uv run lint-imports && uv run mypy app tests`. Expected: PASS.
 
 ---
 
@@ -131,7 +131,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Create: `app/modules/orgs/features/{__init__.py,create_org/{__init__,endpoint,schemas,handler,ports}.py}`, `app/modules/orgs/features/create_org/tests/{__init__,test_handler,test_endpoint,test_atomicity}.py`
-- Modify: `app/shared/http/schemas.py` (add `OrgOut`), `app/routers.py`, `tests/test_ports_satisfied.py`
+- Modify: `app/shared/http/schemas.py` (add `OrgOut`), `app/routers.py`, `tests/architecture/test_ports_satisfied.py`
 
 **Interfaces:**
 - Consumes: `OrgsSqlUnitOfWork`/`get_uow` (Task 5), `Role`, `Action`, `Actor`, `current_actor`, `rpc_method`.
@@ -156,7 +156,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Create: `app/modules/orgs/features/list_my_orgs/{__init__,endpoint,schemas,handler,ports}.py`, `.../tests/{__init__,test_handler,test_endpoint}.py`
-- Modify: `app/routers.py`, `tests/test_ports_satisfied.py`
+- Modify: `app/routers.py`, `tests/architecture/test_ports_satisfied.py`
 
 **Interfaces:**
 - Consumes: `OrgOut` (Task 6), `PagedRequest`/`ResponseMetadata` from `app/shared/http/pagination.py`, `OrgWithRole` (Task 5).
@@ -177,7 +177,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Create: `app/modules/orgs/features/get_org/{__init__,endpoint,schemas,handler,ports}.py`, `.../tests/{__init__,test_handler,test_endpoint}.py`
-- Modify: `app/routers.py`, `tests/test_ports_satisfied.py`
+- Modify: `app/routers.py`, `tests/architecture/test_ports_satisfied.py`
 
 **Interfaces:**
 - Consumes: `authorize`, `Action.ORG_READ` (Task 1); `OrgOut` (Task 6).
@@ -187,7 +187,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
   - `handler.py`: `@dataclass(frozen=True) class GetOrg: org_id: uuid.UUID; role: Role`; `async def handle(cmd: GetOrg, uow: GetOrgUoW) -> OrgWithRole` (raises `NotFound("organization")` if the org row is gone).
   - `endpoint.py`: `GET orgs.info` (`orgsInfo`); calls `membership = await authorize(uow, actor, Action.ORG_READ, org_id=body.org_id)` first, then `handler.handle(GetOrg(body.org_id, membership.role), uow)`.
 
-- [ ] **Step 1: Write failing tests.** `test_handler.py` (fake ports): returns org with the given role; `NotFound` when missing. `test_endpoint.py` (`db_client`): `test_member_gets_org_and_own_role`; `test_viewer_member_can_read` (insert a viewer membership with `tests/db.py` helpers, role in response is `viewer`); `test_non_member_gets_404_not_found` (acceptance criterion: user B asks for user A's org id → 404 `not_found`); `test_unknown_org_id_is_indistinguishable_from_non_member` (same status, `error` and `message`); `test_requires_auth_401`; `test_invalid_uuid_is_422`.
+- [ ] **Step 1: Write failing tests.** `test_handler.py` (fake ports): returns org with the given role; `NotFound` when missing. `test_endpoint.py` (`db_client`): `test_member_gets_org_and_own_role`; `test_viewer_member_can_read` (insert a viewer membership with `tests/helpers/db.py` helpers, role in response is `viewer`); `test_non_member_gets_404_not_found` (acceptance criterion: user B asks for user A's org id → 404 `not_found`); `test_unknown_org_id_is_indistinguishable_from_non_member` (same status, `error` and `message`); `test_requires_auth_401`; `test_invalid_uuid_is_422`.
 - [ ] **Step 2: Run** `uv run pytest app/modules/orgs/features/get_org -v`. Expected: FAIL.
 - [ ] **Step 3: Implement** the Interfaces; register router and port line.
 - [ ] **Step 4: Run** `uv run pytest -q && uv run lint-imports && uv run mypy app tests`. Expected: PASS.

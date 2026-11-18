@@ -6,8 +6,8 @@ from httpx import AsyncClient
 
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.security import hash_refresh_token, new_refresh_token
-from tests.db import auth_uow
-from tests.factories import make_refresh_token, make_user
+from tests.helpers.db import auth_uow
+from tests.helpers.factories import make_refresh_token, make_user
 
 pytestmark = pytest.mark.db
 
