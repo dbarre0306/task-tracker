@@ -6,6 +6,10 @@ Monorepo: `backend/` (FastAPI + SQLAlchemy 2.0 async, managed with **uv**) and `
 
 Agents must never commit or create a PR unless explicitly instructed to. Never do either automatically (e.g. after finishing a task); leave changes uncommitted in the working tree.
 
+## Code style
+
+Keep every line of code and comments within **100 columns** so nothing wraps in the editor. This matches ruff (`line-length = 100`, `backend/pyproject.toml`) and Prettier (`printWidth: 100`, `frontend/.prettierrc`); the formatters enforce it for code, so write comments and docstrings to fit too (ruff doesn't wrap those). Run `uv run ruff format` / `pnpm format` rather than wrapping by hand.
+
 ## Commands
 
 Postgres must be running for DB tests and the app: `docker compose up -d db` (creates `tracker`, `tracker_test` and `tracker_dev`). `make dev-up` starts the same container (it also hosts `tracker_dev` for the IDE debugger). Docker here is provided by OrbStack (`orbctl start`).
