@@ -141,6 +141,8 @@ source_modules =
     app.modules.users.api.types
     app.modules.users.api.protocol
     app.modules.auth.api.protocol
+    app.modules.audit.api.protocol
+    app.modules.webhooks.api.protocol
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -150,6 +152,9 @@ forbidden_modules =
     app.modules.auth.persistence
     app.modules.registration.persistence
     app.modules.health.persistence
+    app.modules.orgs.persistence
+    app.modules.audit.persistence
+    app.modules.webhooks.persistence
 
 [importlinter:contract:users-internals-private]
 name = Other modules may import only users's api
@@ -159,6 +164,9 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 forbidden_modules =
     app.modules.users.domain
     app.modules.users.features
@@ -172,6 +180,9 @@ source_modules =
     app.modules.users
     app.modules.registration
     app.modules.health
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 forbidden_modules =
     app.modules.auth.domain
     app.modules.auth.features
@@ -185,6 +196,9 @@ source_modules =
     app.modules.users
     app.modules.auth
     app.modules.health
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 forbidden_modules =
     app.modules.registration.features
     app.modules.registration.persistence
@@ -197,6 +211,63 @@ source_modules =
     app.modules.users
     app.modules.auth
     app.modules.registration
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 forbidden_modules =
     app.modules.health.features
     app.modules.health.persistence
+
+[importlinter:contract:orgs-internals-private]
+name = Other modules may import only orgs's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+    app.modules.audit
+    app.modules.webhooks
+forbidden_modules =
+    app.modules.orgs.domain
+    app.modules.orgs.persistence
+
+[importlinter:contract:audit-internals-private]
+name = Other modules may import only audit's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+    app.modules.orgs
+    app.modules.webhooks
+forbidden_modules =
+    app.modules.audit.domain
+    app.modules.audit.persistence
+
+[importlinter:contract:webhooks-internals-private]
+name = Other modules may import only webhooks's api
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+    app.modules.orgs
+    app.modules.audit
+forbidden_modules =
+    app.modules.webhooks.domain
+    app.modules.webhooks.persistence
+
+[importlinter:contract:orgs-independent-of-auth-and-registration]
+name = Orgs depends only on users, audit and webhooks (via their apis)
+type = forbidden
+source_modules =
+    app.modules.orgs
+forbidden_modules =
+    app.modules.auth
+    app.modules.registration
