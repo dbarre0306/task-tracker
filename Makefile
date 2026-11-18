@@ -1,7 +1,7 @@
 .PHONY: up down backend-test frontend-test lint migrate api-types seed db-reset dev-up dev-db-reset dev-migrate dev-seed
 
 up:
-	docker compose up --build
+	docker compose up --build -d
 
 down:
 	docker compose down
