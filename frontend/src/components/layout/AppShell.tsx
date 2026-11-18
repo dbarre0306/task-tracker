@@ -1,6 +1,6 @@
 import { Outlet } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
-import { UserMenu } from '@/features/auth/UserMenu'
+import { UserMenu } from './UserMenu'
 import { ThemeToggle } from './ThemeToggle'
 
 export function AppShell() {
