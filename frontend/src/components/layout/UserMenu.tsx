@@ -6,8 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { selectCurrentUser } from '@/features/auth/authSlice'
-import { useLogout } from '@/features/auth/useLogout'
+import { selectCurrentUser } from '@/auth/authSlice'
+import { useLogout } from '@/auth/useLogout'
 
 export function UserMenu() {
   const user = useAppSelector(selectCurrentUser)

@@ -3,7 +3,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { LoginPage } from '@/features/login/LoginPage'
 import { RegisterPage } from '@/features/register/RegisterPage'
-import { RequireAuth } from '@/features/auth/RequireAuth'
+import { RequireAuth } from '@/auth/RequireAuth'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 

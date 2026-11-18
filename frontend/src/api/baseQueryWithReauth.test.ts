@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { makeStore } from '@/app/store'
-import { setSession } from '@/features/auth/authSlice'
+import { setSession } from '@/auth/authSlice'
 import { server } from '@/test/server'
 import { refreshAccessToken } from './baseQueryWithReauth'
 import { api } from './enhanced'

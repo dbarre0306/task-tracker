@@ -4,7 +4,7 @@ import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/app/router'
 import { makeStore } from '@/app/store'
-import { clearSession, setSession } from '@/features/auth/authSlice'
+import { clearSession, setSession } from '@/auth/authSlice'
 
 export const testUser = {
   id: '00000000-0000-4000-8000-000000000001',

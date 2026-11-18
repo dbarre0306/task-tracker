@@ -11,7 +11,7 @@ import {
   clearSession,
   selectAccessToken,
   setAccessToken,
-} from '@/features/auth/authSlice'
+} from '@/auth/authSlice'
 
 const REFRESH_URL = '/api/auth.refresh'
 const NO_REAUTH_URLS = new Set([

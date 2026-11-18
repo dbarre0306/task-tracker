@@ -5,7 +5,7 @@ import { Provider } from 'react-redux'
 import { RouterProvider } from 'react-router'
 import { createRouter } from '@/app/router'
 import { store } from '@/app/store'
-import { AuthBootstrap } from '@/features/auth/AuthBootstrap'
+import { AuthBootstrap } from '@/auth/AuthBootstrap'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
