@@ -1,42 +1,58 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate } from 'react-router'
-import { useAuthRegisterMutation } from '@/api/enhanced'
-import { useAppSelector } from '@/app/store'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { useAuthLoginMutation } from '@/api/enhanced'
+import { useAppDispatch, useAppSelector } from '@/app/store'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { selectAuthStatus } from './authSlice'
-import { apiError } from './errors'
-import { registerSchema, type RegisterValues } from './schemas'
+import { selectAuthStatus, setSession } from '@/features/auth/authSlice'
+import { apiError } from '@/api/errors'
+import { loginSchema, type LoginValues } from './schemas'
 
-export function RegisterPage() {
+export function LoginPage() {
   const status = useAppSelector(selectAuthStatus)
+  const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const [registerUser, { isLoading }] = useAuthRegisterMutation()
+  const location = useLocation()
+  const [login, { isLoading }] = useAuthLoginMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
-    setError,
     formState: { errors },
-  } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) })
+  } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) })
 
-  if (status === 'authenticated') return <Navigate to="/" replace />
+  // Same target for the post-login navigate and the already-authenticated redirect, so the
+  // redirect triggered by setSession can't win the race and drop `from`.
+  const from = (
+    location.state as {
+      from?: { pathname: string; search?: string; hash?: string } | string
+    } | null
+  )?.from
+  const target =
+    (typeof from === 'string'
+      ? from
+      : from
+        ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+        : undefined) ?? '/'
 
-  const onSubmit = async (values: RegisterValues) => {
+  if (status === 'authenticated') return <Navigate to={target} replace />
+
+  const onSubmit = async (values: LoginValues) => {
     setFormError(null)
     try {
-      await registerUser({ authRegisterRequest: values }).unwrap()
-      void navigate('/login')
+      const res = await login({ authLoginRequest: values }).unwrap()
+      dispatch(setSession({ accessToken: res.access_token, user: res.user }))
+      void navigate(target, { replace: true })
     } catch (err) {
       const { status: httpStatus, code } = apiError(err)
-      if (code === 'email_taken') {
-        setError('email', { message: 'Email already registered' })
-      } else if (httpStatus === 429 || code === 'ratelimited') {
+      if (httpStatus === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
+      } else if (code === 'invalid_credentials') {
+        setFormError('Invalid email or password.')
       } else {
         setFormError('Something went wrong. Please try again.')
       }
@@ -47,8 +63,8 @@ export function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>Start tracking your tasks.</CardDescription>
+          <CardTitle>Log in</CardTitle>
+          <CardDescription>Welcome back to Task Tracker.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
@@ -57,21 +73,6 @@ export function RegisterPage() {
                 {formError}
               </p>
             )}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="full_name">Full name</Label>
-              <Input
-                id="full_name"
-                autoComplete="name"
-                aria-invalid={!!errors.full_name}
-                aria-describedby={errors.full_name ? 'full_name-error' : undefined}
-                {...register('full_name')}
-              />
-              {errors.full_name && (
-                <p id="full_name-error" role="alert" className="text-sm text-destructive">
-                  {errors.full_name.message}
-                </p>
-              )}
-            </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -93,7 +94,7 @@ export function RegisterPage() {
               <Input
                 id="password"
                 type="password"
-                autoComplete="new-password"
+                autoComplete="current-password"
                 aria-invalid={!!errors.password}
                 aria-describedby={errors.password ? 'password-error' : undefined}
                 {...register('password')}
@@ -105,12 +106,12 @@ export function RegisterPage() {
               )}
             </div>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Creating account…' : 'Register'}
+              {isLoading ? 'Logging in…' : 'Log in'}
             </Button>
             <p className="text-sm text-muted-foreground">
-              Already registered?{' '}
-              <Link to="/login" className="underline">
-                Log in
+              No account?{' '}
+              <Link to="/register" className="underline">
+                Register
               </Link>
             </p>
           </form>
