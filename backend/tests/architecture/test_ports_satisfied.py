@@ -5,6 +5,8 @@ Add one line per slice as slices are created.
 
 from typing import cast
 
+from app.modules.audit.features.record_entry.ports import RecordEntryUoW
+from app.modules.audit.persistence.unit_of_work import AuditSqlUnitOfWork
 from app.modules.auth.features.login.ports import LoginUoW
 from app.modules.auth.features.logout.ports import LogoutUoW
 from app.modules.auth.features.refresh.ports import RefreshUoW
@@ -24,3 +26,4 @@ def test_ports_are_satisfied() -> None:
     _refresh: RefreshUoW = cast(AuthSqlUnitOfWork, None)  # noqa: F841
     _logout: LogoutUoW = cast(AuthSqlUnitOfWork, None)  # noqa: F841
     _me: MeUoW = cast(UsersSqlUnitOfWork, None)  # noqa: F841
+    _record_entry: RecordEntryUoW = cast(AuditSqlUnitOfWork, None)  # noqa: F841

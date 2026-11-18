@@ -62,6 +62,7 @@ forbidden_modules =
     app.modules.auth.features
     app.modules.registration.features
     app.modules.health.features
+    app.modules.audit.features
     app.shared.http
 ignore_imports =
     # The session test drives real error envelopes through the app's exception handlers.
@@ -87,6 +88,8 @@ source_modules =
     app.modules.registration.features.*.ports
     app.modules.health.features.*.handler
     app.modules.health.features.*.ports
+    app.modules.audit.features.*.handler
+    app.modules.audit.features.*.ports
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -246,6 +249,7 @@ source_modules =
     app.modules.webhooks
 forbidden_modules =
     app.modules.audit.domain
+    app.modules.audit.features
     app.modules.audit.persistence
 
 [importlinter:contract:webhooks-internals-private]
