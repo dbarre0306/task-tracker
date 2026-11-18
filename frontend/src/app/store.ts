@@ -5,7 +5,10 @@ import { authReducer } from '@/features/auth/authSlice'
 
 export const makeStore = () =>
   configureStore({
-    reducer: { [baseApi.reducerPath]: baseApi.reducer, auth: authReducer },
+    reducer: {
+      [baseApi.reducerPath]: baseApi.reducer,
+      auth: authReducer,
+    },
     middleware: (getDefault) => getDefault().concat(baseApi.middleware),
   })
 
