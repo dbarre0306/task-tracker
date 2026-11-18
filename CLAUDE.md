@@ -8,7 +8,7 @@ Agents must never commit or create a PR unless explicitly instructed to. Never d
 
 ## Commands
 
-Postgres must be running for DB tests and the app: `docker compose up -d db` (creates `tracker` and `tracker_test`). Docker here is provided by OrbStack (`orbctl start`).
+Postgres must be running for DB tests and the app: `docker compose up -d db` (creates `tracker`, `tracker_test` and `tracker_dev`). `make dev-up` starts the same container (it also hosts `tracker_dev` for the IDE debugger). Docker here is provided by OrbStack (`orbctl start`).
 
 Top level: `make up|down|migrate|lint|backend-test|frontend-test|api-types`.
 
