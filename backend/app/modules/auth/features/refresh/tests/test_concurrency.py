@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.bootstrap import start_mappers
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.refresh import handler
 from app.modules.auth.features.refresh.handler import AuthTimings, Refresh, RefreshResult
@@ -40,7 +39,6 @@ async def _engine_cleanup() -> AsyncIterator[None]:
 async def test_concurrent_refresh_with_same_token_has_one_winner(
     migrated_db: None, _engine_cleanup: None
 ) -> None:
-    start_mappers()
     raw = new_refresh_token()
     family = uuid.uuid4().hex
     async with get_sessionmaker()() as session:

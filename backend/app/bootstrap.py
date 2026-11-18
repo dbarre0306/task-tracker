@@ -1,11 +1,17 @@
 """App-level wiring: map every module's entities onto its tables."""
 
 import app.persistence.soft_delete  # noqa: F401  (registers the soft-delete ORM listener)
+from app.modules.audit.persistence.mappers import start_mappers as start_audit_mappers
 from app.modules.auth.persistence.mappers import start_mappers as start_auth_mappers
+from app.modules.orgs.persistence.mappers import start_mappers as start_orgs_mappers
 from app.modules.users.persistence.mappers import start_mappers as start_users_mappers
+from app.modules.webhooks.persistence.mappers import start_mappers as start_webhooks_mappers
 
 
 def start_mappers() -> None:
     """Idempotently map every module's entities."""
     start_users_mappers()
     start_auth_mappers()
+    start_orgs_mappers()
+    start_audit_mappers()
+    start_webhooks_mappers()

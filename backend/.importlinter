@@ -24,6 +24,9 @@ forbidden_modules =
     app.modules.auth.persistence
     app.modules.registration.persistence
     app.modules.health.persistence
+    app.modules.orgs.persistence
+    app.modules.audit.persistence
+    app.modules.webhooks.persistence
     app.modules.users.features
     app.modules.auth.features
     app.modules.registration.features
@@ -51,6 +54,9 @@ source_modules =
     app.modules.auth.persistence
     app.modules.registration.persistence
     app.modules.health.persistence
+    app.modules.orgs.persistence
+    app.modules.audit.persistence
+    app.modules.webhooks.persistence
 forbidden_modules =
     app.modules.users.features
     app.modules.auth.features
@@ -90,6 +96,9 @@ forbidden_modules =
     app.modules.auth.persistence
     app.modules.registration.persistence
     app.modules.health.persistence
+    app.modules.orgs.persistence
+    app.modules.audit.persistence
+    app.modules.webhooks.persistence
 
 [importlinter:contract:module-layers]
 name = Modules depend only downward: registration | orgs -> auth | audit | webhooks -> users

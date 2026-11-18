@@ -1,0 +1,49 @@
+"""Tables owned by the orgs module."""
+
+from sqlalchemy import (
+    Column,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    UniqueConstraint,
+    Uuid,
+    text,
+)
+
+from app.persistence.metadata import metadata, timestamps
+from app.shared.domain.permissions import Role
+
+organizations = Table(
+    "organizations",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("name", String(80), nullable=False),
+    Column("slug", String(40), nullable=False, unique=True),
+    *timestamps(),
+)
+
+memberships = Table(
+    "memberships",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("user_id", Uuid, ForeignKey("users.id"), nullable=False, index=True),
+    Column("org_id", Uuid, ForeignKey("organizations.id"), nullable=False, index=True),
+    # Stored as the lowercase value ('owner'), guarded by ck_memberships_role.
+    Column(
+        "role",
+        Enum(
+            Role,
+            name="role",
+            native_enum=False,
+            length=16,
+            create_constraint=True,
+            values_callable=lambda roles: [r.value for r in roles],
+        ),
+        nullable=False,
+    ),
+    Column("wip_limit", Integer, nullable=True, server_default=text("3")),
+    *timestamps(),
+    UniqueConstraint("user_id", "org_id"),
+)

@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 
@@ -13,6 +14,14 @@ _TEST_URL = os.environ.get("TEST_DATABASE_URL") or Settings().test_database_url
 os.environ["DATABASE_URL"] = _TEST_URL
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _mapped_entities() -> None:
+    """Map every module's entities once, so module tests never import `app.bootstrap`."""
+    from app.bootstrap import start_mappers
+
+    start_mappers()
 
 
 @pytest.fixture(scope="session")
@@ -41,6 +50,17 @@ async def db_client(migrated_db: None) -> AsyncIterator[AsyncClient]:
     app = create_app()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+    await dispose_engine()
+
+
+@pytest.fixture
+async def db_session(migrated_db: None) -> AsyncIterator[AsyncSession]:
+    """A session on the migrated test database with every module mapped; rolled back after."""
+    from app.persistence.session import dispose_engine, get_sessionmaker
+
+    async with get_sessionmaker()() as session:
+        yield session
+        await session.rollback()
     await dispose_engine()
 
 

@@ -14,20 +14,20 @@ from tests.helpers.db import insert_user
 pytestmark = pytest.mark.db
 
 
-async def _credential_for(session: AsyncSession, email: str) -> PasswordCredential | None:
-    return await SqlAuthApi(session)._credentials.get_by_email(email)  # noqa: SLF001
+async def _credential_for(db_session: AsyncSession, email: str) -> PasswordCredential | None:
+    return await SqlAuthApi(db_session)._credentials.get_by_email(email)  # noqa: SLF001
 
 
 async def test_create_password_credential_stores_argon2_hash_and_flushes(
-    session: AsyncSession,
+    db_session: AsyncSession,
 ) -> None:
-    user = await insert_user(session)
-    await commit_session(session)
-    api: AuthApi = SqlAuthApi(session)
+    user = await insert_user(db_session)
+    await commit_session(db_session)
+    api: AuthApi = SqlAuthApi(db_session)
 
     await api.create_password_credential(user.id, user.email, "s3cretpass")
 
-    stored = await _credential_for(session, user.email)  # flushed: visible in this session
+    stored = await _credential_for(db_session, user.email)  # flushed: visible in this session
     assert stored is not None
     assert stored.user_id == user.id
     assert stored.password_hash != "s3cretpass"
