@@ -9,6 +9,9 @@ source_modules =
     app.shared.domain
     app.modules.users.domain
     app.modules.auth.domain
+    app.modules.orgs.domain
+    app.modules.audit.domain
+    app.modules.webhooks.domain
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -89,11 +92,11 @@ forbidden_modules =
     app.modules.health.persistence
 
 [importlinter:contract:module-layers]
-name = Modules depend only downward: registration -> auth -> users
+name = Modules depend only downward: registration | orgs -> auth | audit | webhooks -> users
 type = layers
 layers =
-    app.modules.registration
-    app.modules.auth
+    app.modules.registration | app.modules.orgs
+    app.modules.auth | app.modules.audit | app.modules.webhooks
     app.modules.users
 
 [importlinter:contract:health-independent-of-others]
@@ -105,6 +108,9 @@ forbidden_modules =
     app.modules.users
     app.modules.auth
     app.modules.registration
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 
 [importlinter:contract:others-independent-of-health]
 name = No module imports health
@@ -113,6 +119,9 @@ source_modules =
     app.modules.users
     app.modules.auth
     app.modules.registration
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
 forbidden_modules =
     app.modules.health
 

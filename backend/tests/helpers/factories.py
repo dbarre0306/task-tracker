@@ -5,7 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 from app.modules.auth.domain.password_credential import PasswordCredential
 from app.modules.auth.domain.refresh_token import RefreshToken
+from app.modules.orgs.domain.membership import Membership
+from app.modules.orgs.domain.organization import Organization
 from app.modules.users.domain.user import User
+from app.shared.domain.permissions import Role
 
 
 def make_user(email: str | None = None, **overrides: object) -> User:
@@ -36,3 +39,15 @@ def make_refresh_token(user_id: uuid.UUID, **overrides: object) -> RefreshToken:
     }
     fields.update(overrides)
     return RefreshToken(**fields)  # type: ignore[arg-type]
+
+
+def make_organization(**overrides: object) -> Organization:
+    fields: dict[str, object] = {"name": "Test Org", "slug": uuid.uuid4().hex[:12]}
+    fields.update(overrides)
+    return Organization(**fields)  # type: ignore[arg-type]
+
+
+def make_membership(
+    user_id: uuid.UUID, org_id: uuid.UUID, role: Role = Role.OWNER, **overrides: object
+) -> Membership:
+    return Membership(user_id=user_id, org_id=org_id, role=role, **overrides)  # type: ignore[arg-type]
