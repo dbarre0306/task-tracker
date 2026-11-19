@@ -93,4 +93,9 @@ async def get_session() -> AsyncGenerator[AsyncSession]:
             raise
 
 
+# scope="function" runs get_session's commit/rollback as soon as the endpoint returns, before the
+# response is sent, so a failing commit becomes an error response. The default scope="request"
+# would commit after the 200 has gone out and silently lose the write. The scope is also part of
+# FastAPI's dependency cache key, so always inject this alias: a bare Depends(get_session) would
+# get a second, separate session.
 SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
