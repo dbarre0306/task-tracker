@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
-from app.modules.users.api.dependencies import SqlUsersApi
+from app.modules.users.api.impl import SqlUsersApi
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
 from app.shared.domain.permissions import Role

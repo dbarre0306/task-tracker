@@ -6,7 +6,7 @@ from app.modules.auth.persistence.repositories.password_credentials import (
 )
 from app.modules.auth.persistence.repositories.refresh_tokens import SqlRefreshTokenRepository
 from app.modules.users.api import UsersApi
-from app.modules.users.api.dependencies import SqlUsersApi, get_users_api
+from app.modules.users.api.impl import SqlUsersApi, get_users_api
 from app.persistence.session import SessionDep
 from app.persistence.unit_of_work import BaseSqlUnitOfWork
 

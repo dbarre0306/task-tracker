@@ -1,9 +1,9 @@
 from fastapi import Depends
 
 from app.modules.auth.api import AuthApi
-from app.modules.auth.api.dependencies import get_auth_api
+from app.modules.auth.api.impl import get_auth_api
 from app.modules.users.api import UsersApi
-from app.modules.users.api.dependencies import get_users_api
+from app.modules.users.api.impl import get_users_api
 
 
 class RegistrationSqlUnitOfWork:

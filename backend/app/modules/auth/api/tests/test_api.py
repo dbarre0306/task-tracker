@@ -4,13 +4,13 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.api import AuthApi
-from app.modules.auth.api.dependencies import SqlAuthApi, get_auth_api
+from app.modules.auth.api.impl import SqlAuthApi, get_auth_api
 from app.modules.auth.domain.password_credential import PasswordCredential
 from app.modules.auth.persistence.repositories.password_credentials import (
     SqlPasswordCredentialRepository,
 )
 from app.modules.users.api import UsersApi
-from app.modules.users.api.dependencies import get_users_api
+from app.modules.users.api.impl import get_users_api
 from app.persistence.session import commit_session, get_sessionmaker
 from tests.helpers.db import insert_user
 

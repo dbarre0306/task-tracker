@@ -78,7 +78,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Modify: `app/modules/audit/api/{__init__,protocol}.py`
-- Create: `app/modules/audit/api/dependencies.py`, `app/modules/audit/persistence/repository.py`, `app/modules/audit/api/tests/{__init__,conftest,test_api}.py`
+- Create: `app/modules/audit/api/impl.py`, `app/modules/audit/persistence/repository.py`, `app/modules/audit/api/tests/{__init__,conftest,test_api}.py`
 
 **Interfaces:**
 - Produces: `AuditApi.record(self, *, org_id: uuid.UUID, actor_id: uuid.UUID, action: str, entity_type: str, entity_id: uuid.UUID, changes: dict[str, Any]) -> None` (framework-free Protocol, re-exported from `app.modules.audit.api`); `SqlAuditApi(session: AsyncSession)` in `dependencies.py` adding an `AuditEntry` via `SqlAuditRepository.add` and `flush()`ing, never committing; `get_audit_api(session: SessionDep) -> AuditApi`.
@@ -94,7 +94,7 @@ Backend commands run from `backend/` via `uv run`; frontend commands from `front
 
 **Files:**
 - Modify: `app/modules/webhooks/api/{__init__,protocol}.py`
-- Create: `app/modules/webhooks/api/dependencies.py`, `app/modules/webhooks/persistence/repositories/{__init__,webhooks,deliveries}.py`, `app/modules/webhooks/api/tests/{__init__,conftest,test_api}.py`
+- Create: `app/modules/webhooks/api/impl.py`, `app/modules/webhooks/persistence/repositories/{__init__,webhooks,deliveries}.py`, `app/modules/webhooks/api/tests/{__init__,conftest,test_api}.py`
 
 **Interfaces:**
 - Produces: `WebhooksApi.enqueue(self, *, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None`; `SqlWebhooksApi(session)` inserts one `WebhookDelivery` (status `pending`, `next_attempt_at` = DB `now()`) for each webhook in `org_id` that is active and whose `events` array contains `event`, then flushes; `get_webhooks_api(session: SessionDep) -> WebhooksApi`. Repository: `SqlWebhookRepository.list_active_for_event(org_id, event) -> list[Webhook]` (use the Postgres array `contains` operator), `SqlDeliveryRepository.add(delivery)`.

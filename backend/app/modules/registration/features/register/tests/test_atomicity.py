@@ -3,7 +3,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.modules.users.api.dependencies import SqlUsersApi
+from app.modules.users.api.impl import SqlUsersApi
 from app.persistence.session import commit_session, get_sessionmaker
 from tests.helpers.db import insert_user
 from tests.helpers.factories import make_password_credential

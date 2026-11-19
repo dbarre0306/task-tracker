@@ -4,7 +4,7 @@ import uuid
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.users.api.dependencies import SqlUsersApi
+from app.modules.users.api.impl import SqlUsersApi
 from app.modules.users.api.types import UserInfo
 from app.modules.users.domain.user import User
 from app.persistence.session import commit_session, get_sessionmaker

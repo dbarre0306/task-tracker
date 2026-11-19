@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.audit.api import AuditApi
-from app.modules.audit.api.dependencies import SqlAuditApi
+from app.modules.audit.api.impl import SqlAuditApi
 from app.modules.audit.domain.audit_entry import AuditEntry
 from tests.helpers.db import insert_organization, insert_user
 

@@ -95,7 +95,7 @@ def test_allows_cross_module_api_import_and_own_slice(tmp_path: Path) -> None:
         tmp_path,
         "registration/features/register/endpoint.py",
         "from app.modules.auth.api import AuthApi\n"
-        "from app.modules.auth.api.dependencies import get_auth_api\n"
+        "from app.modules.auth.api.impl import get_auth_api\n"
         "from app.modules.registration.features.register import handler\n",
     )
     assert find_violations(tmp_path) == []
@@ -116,7 +116,7 @@ def test_detects_cross_module_domain_import_statement(tmp_path: Path) -> None:
 
 
 def test_detects_from_package_import_of_private_subpackage(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/api/dependencies.py", "from app.modules.users import persistence\n")
+    _write(tmp_path, "auth/api/impl.py", "from app.modules.users import persistence\n")
     assert len(find_violations(tmp_path)) == 1
 
 
@@ -220,7 +220,7 @@ def test_allows_importing_own_module_root(tmp_path: Path) -> None:
 
 
 def find_dependency_imports(modules_root: Path) -> list[str]:
-    """An api's `dependencies` (FastAPI + persistence) may be imported only by endpoint.py and
+    """An api's `impl` (FastAPI + persistence) may be imported only by endpoint.py and
     unit_of_work.py, by the api's own package, and by tests. Handlers and ports use the api's
     types and protocol instead, so they stay framework-free."""
     violations: list[str] = []
@@ -236,7 +236,7 @@ def find_dependency_imports(modules_root: Path) -> list[str]:
                 segs[:2] == ["app", "modules"]
                 and len(segs) >= 5
                 and segs[3] == "api"
-                and segs[4] == "dependencies"
+                and segs[4] == "impl"
                 and not (parts[0] == segs[2] and parts[1] == "api")
             ):
                 offending.add(".".join(segs[:5]))
@@ -244,25 +244,25 @@ def find_dependency_imports(modules_root: Path) -> list[str]:
     return violations
 
 
-def test_real_tree_imports_api_dependencies_only_where_allowed() -> None:
+def test_real_tree_imports_api_impl_only_where_allowed() -> None:
     assert find_dependency_imports(MODULES) == []
 
 
-def test_detects_handler_importing_api_dependencies(tmp_path: Path) -> None:
+def test_detects_handler_importing_api_impl(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "auth/features/login/handler.py",
-        "from app.modules.users.api.dependencies import get_users_api\n",
+        "from app.modules.users.api.impl import get_users_api\n",
     )
     assert len(find_dependency_imports(tmp_path)) == 1
 
 
-def test_allows_endpoint_unit_of_work_and_tests_to_import_api_dependencies(
+def test_allows_endpoint_unit_of_work_and_tests_to_import_api_impl(
     tmp_path: Path,
 ) -> None:
-    line = "from app.modules.users.api.dependencies import get_users_api\n"
+    line = "from app.modules.users.api.impl import get_users_api\n"
     _write(tmp_path, "auth/features/login/endpoint.py", line)
     _write(tmp_path, "auth/persistence/unit_of_work.py", line)
     _write(tmp_path, "auth/features/login/tests/test_x.py", line)
-    _write(tmp_path, "users/api/__init__.py", "from app.modules.users.api.dependencies import x\n")
+    _write(tmp_path, "users/api/__init__.py", "from app.modules.users.api.impl import x\n")
     assert find_dependency_imports(tmp_path) == []
