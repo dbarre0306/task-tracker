@@ -3,23 +3,27 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.api.protocol import AuthApi
-from app.modules.auth.domain.password_credential import PasswordCredential
-from app.modules.auth.persistence.repositories.password_credentials import (
-    SqlPasswordCredentialRepository,
+from app.modules.auth.features.create_password_credential.handler import (
+    CreatePasswordCredential,
+    CreatePasswordCredentialHandler,
 )
+from app.modules.auth.persistence.unit_of_work import build_uow
 from app.persistence.session import SessionDep
-from app.shared.security import hash_password
 
 
 class SqlAuthApi:
+    """Thin facade over the auth use cases, running them in the request's session."""
+
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._credentials = SqlPasswordCredentialRepository(session)
+        self._create_password_credential = CreatePasswordCredentialHandler(build_uow(session))
 
     async def create_password_credential(
         self, user_id: uuid.UUID, email: str, password: str
     ) -> None:
-        self._credentials.add(PasswordCredential(user_id, email, hash_password(password)))
+        await self._create_password_credential.handle(
+            CreatePasswordCredential(user_id, email, password)
+        )
         await self._session.flush()
 
 

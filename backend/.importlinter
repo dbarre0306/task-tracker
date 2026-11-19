@@ -67,6 +67,9 @@ forbidden_modules =
 ignore_imports =
     # The session test drives real error envelopes through the app's exception handlers.
     app.modules.users.persistence.tests.test_session -> app.shared.http.errors
+    # A unit of work reaches another module only through that module's api facade, which in turn
+    # runs the module's own use cases (features). That one hop is the sanctioned bridge.
+    app.modules.*.persistence.unit_of_work -> app.modules.*.api.dependencies
 
 [importlinter:contract:shared-not-modules]
 name = Shared does not depend on modules

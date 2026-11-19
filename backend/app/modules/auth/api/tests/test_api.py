@@ -6,6 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.auth.api import AuthApi
 from app.modules.auth.api.dependencies import SqlAuthApi, get_auth_api
 from app.modules.auth.domain.password_credential import PasswordCredential
+from app.modules.auth.persistence.repositories.password_credentials import (
+    SqlPasswordCredentialRepository,
+)
 from app.modules.users.api import UsersApi
 from app.modules.users.api.dependencies import get_users_api
 from app.persistence.session import commit_session, get_sessionmaker
@@ -15,7 +18,7 @@ pytestmark = pytest.mark.db
 
 
 async def _credential_for(db_session: AsyncSession, email: str) -> PasswordCredential | None:
-    return await SqlAuthApi(db_session)._credentials.get_by_email(email)  # noqa: SLF001
+    return await SqlPasswordCredentialRepository(db_session).get_by_email(email)
 
 
 async def test_create_password_credential_stores_argon2_hash_and_flushes(
@@ -33,7 +36,7 @@ async def test_create_password_credential_stores_argon2_hash_and_flushes(
     assert stored.password_hash != "s3cretpass"
     assert stored.password_hash.startswith("$argon2")
     async with get_sessionmaker()() as other:
-        assert await SqlAuthApi(other)._credentials.get_by_email(user.email) is None  # noqa: SLF001
+        assert await SqlPasswordCredentialRepository(other).get_by_email(user.email) is None
 
 
 async def test_apis_in_one_request_share_one_session(migrated_db: None) -> None:
