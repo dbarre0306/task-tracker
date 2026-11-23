@@ -93,7 +93,7 @@ def test_detects_cross_module_features_import(tmp_path: Path) -> None:
 def test_allows_cross_module_api_import_and_own_slice(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "registration/features/register/endpoint.py",
+        "registration/features/register/rpc_endpoint.py",
         "from app.modules.auth.api import AuthApi\n"
         "from app.modules.auth.api.impl import get_auth_api\n"
         "from app.modules.registration.features.register import handler\n",
@@ -157,7 +157,7 @@ def test_detects_relative_import_of_sibling_slice(tmp_path: Path) -> None:
 def test_allows_relative_import_within_own_slice(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "auth/features/login/endpoint.py",
+        "auth/features/login/rpc_endpoint.py",
         "from . import handler\nfrom .schemas import X\n",
     )
     assert find_violations(tmp_path) == []
@@ -220,13 +220,17 @@ def test_allows_importing_own_module_root(tmp_path: Path) -> None:
 
 
 def find_dependency_imports(modules_root: Path) -> list[str]:
-    """An api's `impl` (FastAPI + persistence) may be imported only by endpoint.py and
+    """An api's `impl` (FastAPI + persistence) may be imported only by rpc_endpoint.py and
     unit_of_work.py, by the api's own package, and by tests. Handlers and ports use the api's
     types and protocol instead, so they stay framework-free."""
     violations: list[str] = []
     for path in modules_root.rglob("*.py"):
         parts = path.relative_to(modules_root).parts
-        if len(parts) < 2 or "tests" in parts or path.name in {"endpoint.py", "unit_of_work.py"}:
+        if (
+            len(parts) < 2
+            or "tests" in parts
+            or path.name in {"rpc_endpoint.py", "endpoint.py", "unit_of_work.py"}
+        ):
             continue
         package = ["app", "modules", *parts[:-1]]
         offending: set[str] = set()
@@ -261,7 +265,7 @@ def test_allows_endpoint_unit_of_work_and_tests_to_import_api_impl(
     tmp_path: Path,
 ) -> None:
     line = "from app.modules.users.api.impl import get_users_api\n"
-    _write(tmp_path, "auth/features/login/endpoint.py", line)
+    _write(tmp_path, "auth/features/login/rpc_endpoint.py", line)
     _write(tmp_path, "auth/persistence/unit_of_work.py", line)
     _write(tmp_path, "auth/features/login/tests/test_x.py", line)
     _write(tmp_path, "users/api/__init__.py", "from app.modules.users.api.impl import x\n")
