@@ -3,8 +3,9 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from app.modules.users.api.impl import SqlUsersApi
+from app.modules.users.features.get_user_by_email.local_endpoint import get_user_by_email
 from app.persistence.session import commit_session, get_sessionmaker
+from app.persistence.unit_of_work import UnitOfWork
 from tests.helpers.db import insert_user
 from tests.helpers.factories import make_password_credential
 
@@ -28,7 +29,7 @@ async def test_register_conflict_on_credential_email_rolls_back_user(
     assert r.status_code == 409
     assert r.json()["error"] == "email_taken"
     async with get_sessionmaker()() as session:
-        assert await SqlUsersApi(session).get_by_email(taken) is None
+        assert await get_user_by_email(UnitOfWork(session), taken) is None
 
 
 async def test_register_then_login_round_trip(db_client: AsyncClient) -> None:

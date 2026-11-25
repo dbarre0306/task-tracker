@@ -1,7 +1,9 @@
 from app.modules.health.features.readiness import handler
+from app.modules.health.features.readiness.unit_of_work import ReadinessUnitOfWork
+from tests.helpers.uow import fake_uow
 
 
-class FakeUoW:
+class FakeHealth:
     def __init__(self, error: Exception | None = None) -> None:
         self._error = error
 
@@ -11,8 +13,9 @@ class FakeUoW:
 
 
 async def test_ready_when_db_answers() -> None:
-    assert await handler.handle(FakeUoW()) is True
+    assert await handler.handle(fake_uow(ReadinessUnitOfWork, health=FakeHealth())) is True
 
 
 async def test_not_ready_when_db_fails() -> None:
-    assert await handler.handle(FakeUoW(ConnectionError("down"))) is False
+    uow = fake_uow(ReadinessUnitOfWork, health=FakeHealth(ConnectionError("down")))
+    assert await handler.handle(uow) is False

@@ -4,10 +4,8 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
-from app.modules.users.api.impl import SqlUsersApi
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
 from app.shared.domain.permissions import Role
@@ -20,11 +18,6 @@ async def insert_user(session: AsyncSession, email: str | None = None, **overrid
     session.add(user)
     await session.flush()
     return user
-
-
-def auth_uow(session: AsyncSession) -> AuthSqlUnitOfWork:
-    """An auth unit of work wired like the app wires it (users through the users api)."""
-    return AuthSqlUnitOfWork(session, SqlUsersApi(session))
 
 
 async def insert_organization(session: AsyncSession, **overrides: object) -> Organization:

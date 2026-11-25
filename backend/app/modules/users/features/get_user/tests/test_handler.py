@@ -2,6 +2,8 @@ import uuid
 
 from app.modules.users.domain.user import User
 from app.modules.users.features.get_user.handler import GetUser, GetUserHandler
+from app.modules.users.features.get_user.unit_of_work import GetUserUnitOfWork
+from tests.helpers.uow import fake_uow
 
 
 class FakeUsers:
@@ -12,18 +14,15 @@ class FakeUsers:
         return self._users.get(user_id)
 
 
-class FakeUoW:
-    def __init__(self, users: list[User]) -> None:
-        self.users = FakeUsers(users)
+def _handler(*users: User) -> GetUserHandler:
+    return GetUserHandler(fake_uow(GetUserUnitOfWork, users=FakeUsers(list(users))))
 
 
 async def test_returns_the_user() -> None:
     user = User("a@x.com", "A")
 
-    found = await GetUserHandler(FakeUoW([user])).handle(GetUser(user.id))
-
-    assert found is user
+    assert await _handler(user).handle(GetUser(user.id)) is user
 
 
 async def test_returns_none_when_missing() -> None:
-    assert await GetUserHandler(FakeUoW([])).handle(GetUser(uuid.uuid4())) is None
+    assert await _handler().handle(GetUser(uuid.uuid4())) is None

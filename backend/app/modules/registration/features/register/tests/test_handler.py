@@ -4,55 +4,61 @@ import pytest
 
 from app.modules.registration.features.register import handler
 from app.modules.registration.features.register.handler import Register
-from app.modules.users.api import UserInfo
+from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork
+from app.modules.users.features.get_user.local_endpoint import UserDTO
+from app.persistence.unit_of_work import UnitOfWork
 from app.shared.domain.errors import DomainValidationError
+from tests.helpers.uow import fake_uow
 
 
-class FakeUsers:
+class FakeLocalEndpoints:
+    """Stands in for the users and auth local endpoints the handler calls."""
+
     def __init__(self) -> None:
-        self.items: dict[str, UserInfo] = {}
+        self.users: dict[str, UserDTO] = {}
         self.calls: list[str] = []
+        self.credentials: list[tuple[uuid.UUID, str, str]] = []
 
-    async def get_by_email(self, email: str) -> UserInfo | None:
-        return self.items.get(email)
+    async def get_user_by_email(self, uow: UnitOfWork, email: str) -> UserDTO | None:
+        return self.users.get(email)
 
-    async def create(self, email: str, full_name: str) -> UserInfo:
+    async def create_user(self, uow: UnitOfWork, email: str, full_name: str) -> UserDTO:
         self.calls.append("create_user")
-        user = UserInfo(uuid.uuid4(), email, full_name, True)
-        self.items[email] = user
+        user = UserDTO(id=uuid.uuid4(), email=email, full_name=full_name, is_active=True)
+        self.users[email] = user
         return user
 
-
-class FakeAuth:
-    def __init__(self, calls: list[str]) -> None:
-        self.calls = calls
-        self.created: list[tuple[uuid.UUID, str, str]] = []
-
     async def create_password_credential(
-        self, user_id: uuid.UUID, email: str, password: str
+        self, uow: UnitOfWork, user_id: uuid.UUID, email: str, password: str
     ) -> None:
         self.calls.append("create_credential")
-        self.created.append((user_id, email, password))
+        self.credentials.append((user_id, email, password))
 
 
-class FakeUoW:
-    def __init__(self) -> None:
-        self.users = FakeUsers()
-        self.auth = FakeAuth(self.users.calls)
+@pytest.fixture
+def endpoints(monkeypatch: pytest.MonkeyPatch) -> FakeLocalEndpoints:
+    fake = FakeLocalEndpoints()
+    monkeypatch.setattr(handler, "get_user_by_email", fake.get_user_by_email)
+    monkeypatch.setattr(handler, "create_user", fake.create_user)
+    monkeypatch.setattr(handler, "create_password_credential", fake.create_password_credential)
+    return fake
 
 
-async def test_creates_user_then_credential_with_normalized_email_and_plain_password() -> None:
-    uow = FakeUoW()
-    user = await handler.handle(Register("Alice@X.com", "s3cretpass", "Alice"), uow)
+async def test_creates_user_then_credential_with_normalized_email_and_plain_password(
+    endpoints: FakeLocalEndpoints,
+) -> None:
+    user = await handler.handle(
+        Register("Alice@X.com", "s3cretpass", "Alice"), fake_uow(RegisterUnitOfWork)
+    )
     assert user.email == "alice@x.com"
-    assert uow.users.calls == ["create_user", "create_credential"]
-    assert uow.auth.created == [(user.id, "alice@x.com", "s3cretpass")]
+    assert endpoints.calls == ["create_user", "create_credential"]
+    assert endpoints.credentials == [(user.id, "alice@x.com", "s3cretpass")]
 
 
-async def test_duplicate_email_raises_email_taken() -> None:
-    uow = FakeUoW()
+async def test_duplicate_email_raises_email_taken(endpoints: FakeLocalEndpoints) -> None:
+    uow = fake_uow(RegisterUnitOfWork)
     await handler.handle(Register("alice@x.com", "s3cretpass", "Alice"), uow)
     with pytest.raises(DomainValidationError) as exc:
         await handler.handle(Register("ALICE@x.com", "otherpass1", "Other"), uow)
     assert exc.value.code == "email_taken"
-    assert len(uow.auth.created) == 1
+    assert len(endpoints.credentials) == 1

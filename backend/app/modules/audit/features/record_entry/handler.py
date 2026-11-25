@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.modules.audit.domain.audit_entry import AuditEntry
-from app.modules.audit.features.record_entry.ports import RecordEntryUoW
+from app.modules.audit.features.record_entry.unit_of_work import RecordEntryUnitOfWork
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class RecordEntry:
 
 
 class RecordEntryHandler:
-    def __init__(self, uow: RecordEntryUoW) -> None:
+    def __init__(self, uow: RecordEntryUnitOfWork) -> None:
         self._uow = uow
 
     async def handle(self, cmd: RecordEntry) -> None:

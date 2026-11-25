@@ -1,7 +1,7 @@
 """Module and slice boundaries that import-linter wildcards can't express cleanly.
 
-Any file under `<modules_root>/<module>/` may import another module only through that module's
-`api` package, and a file inside `features/<slice>/` may not import a sibling slice. Import
+Any file under `<modules_root>/<module>/` may import another module only through a feature's
+`local_endpoint.py`, and a file inside `features/<slice>/` may not import a sibling slice. Import
 direction between modules is enforced separately by import-linter's `layers` contract.
 """
 
@@ -53,8 +53,11 @@ def find_violations(modules_root: Path) -> list[str]:
                 continue
             other, sub = segs[2], segs[3]
             if other != module:
-                if sub != "api":  # another module: only its api is importable
-                    offending.add(".".join(segs[:4]))
+                if sub == "features" and len(segs) <= 5:
+                    continue  # a bare `features` / slice package: what's under it is checked
+                if not (sub == "features" and segs[5] == "local_endpoint"):
+                    # only a feature's local_endpoint is importable
+                    offending.add(".".join(segs[: 6 if sub == "features" else 4]))
             elif slice_name is not None and sub == "features" and len(segs) >= 5:
                 if segs[4] != slice_name:  # sibling slice of the same module
                     offending.add(".".join(segs[:5]))
@@ -90,15 +93,29 @@ def test_detects_cross_module_features_import(tmp_path: Path) -> None:
     assert len(find_violations(tmp_path)) == 1
 
 
-def test_allows_cross_module_api_import_and_own_slice(tmp_path: Path) -> None:
+def test_allows_cross_module_local_endpoint_import_and_own_slice(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "registration/features/register/rpc_endpoint.py",
-        "from app.modules.auth.api import AuthApi\n"
-        "from app.modules.auth.api.impl import get_auth_api\n"
-        "from app.modules.registration.features.register import handler\n",
+        "registration/features/register/handler.py",
+        "from app.modules.auth.features.create_password_credential.local_endpoint import x\n"
+        "from app.modules.users.features.get_user import local_endpoint\n"
+        "from app.modules.registration.features.register import schemas\n",
     )
     assert find_violations(tmp_path) == []
+
+
+def test_detects_cross_module_handler_import(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.features.get_user.handler import GetUserHandler\n",
+    )
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_detects_cross_module_api_import(tmp_path: Path) -> None:
+    _write(tmp_path, "auth/features/login/handler.py", "from app.modules.users.api import X\n")
+    assert len(find_violations(tmp_path)) == 1
 
 
 def test_detects_cross_module_persistence_import(tmp_path: Path) -> None:
@@ -111,12 +128,14 @@ def test_detects_cross_module_persistence_import(tmp_path: Path) -> None:
 
 
 def test_detects_cross_module_domain_import_statement(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.users.domain.user\n")
+    _write(tmp_path, "auth/persistence/repositories/x.py", "import app.modules.users.domain.user\n")
     assert len(find_violations(tmp_path)) == 1
 
 
 def test_detects_from_package_import_of_private_subpackage(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/api/impl.py", "from app.modules.users import persistence\n")
+    _write(
+        tmp_path, "auth/features/login/handler.py", "from app.modules.users import persistence\n"
+    )
     assert len(find_violations(tmp_path)) == 1
 
 
@@ -133,7 +152,7 @@ def test_allows_own_module_internals_and_top_level_test_helpers(tmp_path: Path) 
     _write(
         tmp_path,
         "auth/persistence/tests/test_x.py",
-        "from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork\n"
+        "from app.modules.auth.persistence.repositories.refresh_tokens import X\n"
         "from app.bootstrap import start_mappers\n"
         "from tests.helpers.db import insert_user\n",
     )
@@ -195,78 +214,29 @@ def test_detects_module_missing_from_importlinter(tmp_path: Path) -> None:
 
 
 def test_detects_module_root_import_statement(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.users\n")
+    _write(tmp_path, "auth/persistence/repositories/x.py", "import app.modules.users\n")
     assert len(find_violations(tmp_path)) == 1
 
 
 def test_detects_from_modules_import_other_module(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules import users\n")
+    _write(tmp_path, "auth/persistence/repositories/x.py", "from app.modules import users\n")
     assert len(find_violations(tmp_path)) == 1
 
 
 def test_detects_star_import_from_other_module(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules.users import *\n")
+    _write(tmp_path, "auth/persistence/repositories/x.py", "from app.modules.users import *\n")
     assert len(find_violations(tmp_path)) == 1
 
 
-def test_allows_from_other_module_import_api(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "from app.modules.users import api\n")
+def test_allows_from_other_module_import_features_package(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.features import get_user\n",
+    )
     assert find_violations(tmp_path) == []
 
 
 def test_allows_importing_own_module_root(tmp_path: Path) -> None:
-    _write(tmp_path, "auth/persistence/unit_of_work.py", "import app.modules.auth\n")
+    _write(tmp_path, "auth/persistence/repositories/x.py", "import app.modules.auth\n")
     assert find_violations(tmp_path) == []
-
-
-def find_dependency_imports(modules_root: Path) -> list[str]:
-    """An api's `impl` (FastAPI + persistence) may be imported only by rpc_endpoint.py and
-    unit_of_work.py, by the api's own package, and by tests. Handlers and ports use the api's
-    types and protocol instead, so they stay framework-free."""
-    violations: list[str] = []
-    for path in modules_root.rglob("*.py"):
-        parts = path.relative_to(modules_root).parts
-        if (
-            len(parts) < 2
-            or "tests" in parts
-            or path.name in {"rpc_endpoint.py", "endpoint.py", "unit_of_work.py"}
-        ):
-            continue
-        package = ["app", "modules", *parts[:-1]]
-        offending: set[str] = set()
-        for imported in _imported_modules(ast.parse(path.read_text()), package):
-            segs = imported.split(".")
-            if (
-                segs[:2] == ["app", "modules"]
-                and len(segs) >= 5
-                and segs[3] == "api"
-                and segs[4] == "impl"
-                and not (parts[0] == segs[2] and parts[1] == "api")
-            ):
-                offending.add(".".join(segs[:5]))
-        violations += [f"{path.relative_to(modules_root)} imports {m}" for m in sorted(offending)]
-    return violations
-
-
-def test_real_tree_imports_api_impl_only_where_allowed() -> None:
-    assert find_dependency_imports(MODULES) == []
-
-
-def test_detects_handler_importing_api_impl(tmp_path: Path) -> None:
-    _write(
-        tmp_path,
-        "auth/features/login/handler.py",
-        "from app.modules.users.api.impl import get_users_api\n",
-    )
-    assert len(find_dependency_imports(tmp_path)) == 1
-
-
-def test_allows_endpoint_unit_of_work_and_tests_to_import_api_impl(
-    tmp_path: Path,
-) -> None:
-    line = "from app.modules.users.api.impl import get_users_api\n"
-    _write(tmp_path, "auth/features/login/rpc_endpoint.py", line)
-    _write(tmp_path, "auth/persistence/unit_of_work.py", line)
-    _write(tmp_path, "auth/features/login/tests/test_x.py", line)
-    _write(tmp_path, "users/api/__init__.py", "from app.modules.users.api.impl import x\n")
-    assert find_dependency_imports(tmp_path) == []

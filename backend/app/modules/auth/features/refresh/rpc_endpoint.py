@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.modules.auth.features.refresh import handler
 from app.modules.auth.features.refresh.schemas import AuthRefreshRequest, AuthRefreshResponse
-from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork, get_uow
+from app.modules.auth.features.refresh.unit_of_work import RefreshUnitOfWork, get_uow
 from app.shared.domain.errors import AuthError
 from app.shared.http.cookies import REFRESH_COOKIE_NAME, clear_refresh_cookie, set_refresh_cookie
 from app.shared.http.errors import envelope, status_for
@@ -20,7 +20,7 @@ async def auth_refresh(
     request: Request,
     response: Response,
     body: AuthRefreshRequest,
-    uow: AuthSqlUnitOfWork = Depends(get_uow),
+    uow: RefreshUnitOfWork = Depends(get_uow),
 ) -> AuthRefreshResponse | JSONResponse:
     settings = get_settings()
     timings = handler.AuthTimings(

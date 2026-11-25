@@ -5,8 +5,9 @@ import pytest
 from httpx import AsyncClient
 
 from app.config import get_settings
-from app.modules.users.persistence.unit_of_work import UsersSqlUnitOfWork
+from app.modules.users.persistence.repository import SqlUserRepository
 from app.persistence.session import commit_session, get_sessionmaker
+from app.persistence.unit_of_work import UnitOfWork
 from app.shared.security import create_access_token
 from tests.helpers.factories import make_user
 
@@ -48,10 +49,10 @@ async def test_me_unknown_user_401(db_client: AsyncClient) -> None:
 
 async def test_me_inactive_user_401(db_client: AsyncClient) -> None:
     async with get_sessionmaker()() as session:
-        uow = UsersSqlUnitOfWork(session)
+        uow = UnitOfWork(session)
         user = make_user(is_active=False)
-        uow.users.add(user)
-        await commit_session(uow.session)
+        uow.repo(SqlUserRepository).add(user)
+        await commit_session(session)
         uid = user.id
     r = await db_client.get("/api/users.me", headers=_bearer(uid))
     assert r.status_code == 401

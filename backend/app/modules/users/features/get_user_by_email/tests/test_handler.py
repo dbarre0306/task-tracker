@@ -3,6 +3,8 @@ from app.modules.users.features.get_user_by_email.handler import (
     GetUserByEmail,
     GetUserByEmailHandler,
 )
+from app.modules.users.features.get_user_by_email.unit_of_work import GetUserByEmailUnitOfWork
+from tests.helpers.uow import fake_uow
 
 
 class FakeUsers:
@@ -13,20 +15,15 @@ class FakeUsers:
         return self._users.get(email)
 
 
-class FakeUoW:
-    def __init__(self, users: list[User]) -> None:
-        self.users = FakeUsers(users)
+def _handler(*users: User) -> GetUserByEmailHandler:
+    return GetUserByEmailHandler(fake_uow(GetUserByEmailUnitOfWork, users=FakeUsers(list(users))))
 
 
 async def test_returns_the_user() -> None:
     user = User("a@x.com", "A")
 
-    found = await GetUserByEmailHandler(FakeUoW([user])).handle(GetUserByEmail("a@x.com"))
-
-    assert found is user
+    assert await _handler(user).handle(GetUserByEmail("a@x.com")) is user
 
 
 async def test_returns_none_when_missing() -> None:
-    handler = GetUserByEmailHandler(FakeUoW([]))
-
-    assert await handler.handle(GetUserByEmail("nobody@x.com")) is None
+    assert await _handler().handle(GetUserByEmail("nobody@x.com")) is None

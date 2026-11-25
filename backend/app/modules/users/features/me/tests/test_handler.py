@@ -4,8 +4,10 @@ import pytest
 
 from app.modules.users.domain.user import User
 from app.modules.users.features.me.handler import handle
+from app.modules.users.features.me.unit_of_work import MeUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import AuthError
+from tests.helpers.uow import fake_uow
 
 USER_ID = uuid.uuid4()
 
@@ -18,9 +20,8 @@ class FakeUsers:
         return self.items.get(user_id)
 
 
-class FakeUoW:
-    def __init__(self, *users: User) -> None:
-        self.users = FakeUsers(*users)
+def FakeUoW(*users: User) -> MeUnitOfWork:  # noqa: N802
+    return fake_uow(MeUnitOfWork, users=FakeUsers(*users))
 
 
 def _user(is_active: bool = True) -> User:

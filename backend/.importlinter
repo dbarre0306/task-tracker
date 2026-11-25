@@ -12,6 +12,7 @@ source_modules =
     app.modules.orgs.domain
     app.modules.audit.domain
     app.modules.webhooks.domain
+    app.modules.health.domain
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -22,7 +23,6 @@ forbidden_modules =
     app.persistence
     app.modules.users.persistence
     app.modules.auth.persistence
-    app.modules.registration.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
     app.modules.audit.persistence
@@ -52,7 +52,6 @@ type = forbidden
 source_modules =
     app.modules.users.persistence
     app.modules.auth.persistence
-    app.modules.registration.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
     app.modules.audit.persistence
@@ -67,9 +66,6 @@ forbidden_modules =
 ignore_imports =
     # The session test drives real error envelopes through the app's exception handlers.
     app.modules.users.persistence.tests.test_session -> app.shared.http.errors
-    # A unit of work reaches another module only through that module's api facade, which in turn
-    # runs the module's own use cases (features). That one hop is the sanctioned bridge.
-    app.modules.*.persistence.unit_of_work -> app.modules.*.api.impl
 
 [importlinter:contract:shared-not-modules]
 name = Shared does not depend on modules
@@ -79,20 +75,14 @@ source_modules =
 forbidden_modules =
     app.modules
 
-[importlinter:contract:pure-handlers-and-ports]
-name = Handlers and ports are framework-free
+[importlinter:contract:pure-handlers]
+name = Handlers know only protocols and their feature's unit of work, never persistence
 type = forbidden
+# Direct imports only: the feature's unit_of_work.py (which names the Sql repositories) is the
+# one place that may reach persistence.
+allow_indirect_imports = True
 source_modules =
-    app.modules.users.features.*.handler
-    app.modules.users.features.*.ports
-    app.modules.auth.features.*.handler
-    app.modules.auth.features.*.ports
-    app.modules.registration.features.*.handler
-    app.modules.registration.features.*.ports
-    app.modules.health.features.*.handler
-    app.modules.health.features.*.ports
-    app.modules.audit.features.*.handler
-    app.modules.audit.features.*.ports
+    app.modules.*.features.*.handler
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -100,11 +90,37 @@ forbidden_modules =
     app.persistence
     app.modules.users.persistence
     app.modules.auth.persistence
-    app.modules.registration.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
     app.modules.audit.persistence
     app.modules.webhooks.persistence
+    app.shared.http
+
+[importlinter:contract:local-endpoints-are-framework-free]
+name = Local endpoints take a unit of work and DTOs, never FastAPI or SQLAlchemy
+type = forbidden
+# Direct imports only: a handler legitimately reaches sqlalchemy through its repository.
+allow_indirect_imports = True
+source_modules =
+    app.modules.*.features.*.local_endpoint
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    app.persistence.session
+    app.shared.http
+
+[importlinter:contract:users-shared-is-pure]
+name = users.shared holds framework-free DTOs only
+type = forbidden
+source_modules =
+    app.modules.users.shared
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    app.persistence
+    app.modules.users.persistence
+    app.modules.users.features
+    app.shared.http
 
 [importlinter:contract:module-layers]
 name = Modules depend only downward: registration | orgs -> auth | audit | webhooks -> users
@@ -140,30 +156,8 @@ source_modules =
 forbidden_modules =
     app.modules.health
 
-[importlinter:contract:api-types-and-protocols-are-pure]
-name = Module api types and protocols are framework-free
-type = forbidden
-source_modules =
-    app.modules.users.api.types
-    app.modules.users.api.protocol
-    app.modules.auth.api.protocol
-    app.modules.audit.api.protocol
-    app.modules.webhooks.api.protocol
-forbidden_modules =
-    fastapi
-    sqlalchemy
-    pydantic
-    app.persistence
-    app.modules.users.persistence
-    app.modules.auth.persistence
-    app.modules.registration.persistence
-    app.modules.health.persistence
-    app.modules.orgs.persistence
-    app.modules.audit.persistence
-    app.modules.webhooks.persistence
-
 [importlinter:contract:users-internals-private]
-name = Other modules may import only users's api
+name = Other modules may import only users' local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -177,9 +171,13 @@ forbidden_modules =
     app.modules.users.domain
     app.modules.users.features
     app.modules.users.persistence
+    app.modules.users.shared
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:auth-internals-private]
-name = Other modules may import only auth's api
+name = Other modules may import only auth's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -193,9 +191,12 @@ forbidden_modules =
     app.modules.auth.domain
     app.modules.auth.features
     app.modules.auth.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:registration-internals-private]
-name = Other modules may import only registration's api
+name = Other modules may import only registration's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -207,10 +208,12 @@ source_modules =
     app.modules.webhooks
 forbidden_modules =
     app.modules.registration.features
-    app.modules.registration.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:health-internals-private]
-name = Other modules may import only health's api
+name = Other modules may import only health's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -221,11 +224,15 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
 forbidden_modules =
+    app.modules.health.domain
     app.modules.health.features
     app.modules.health.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:orgs-internals-private]
-name = Other modules may import only orgs's api
+name = Other modules may import only orgs's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -238,9 +245,12 @@ source_modules =
 forbidden_modules =
     app.modules.orgs.domain
     app.modules.orgs.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:audit-internals-private]
-name = Other modules may import only audit's api
+name = Other modules may import only audit's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -254,9 +264,12 @@ forbidden_modules =
     app.modules.audit.domain
     app.modules.audit.features
     app.modules.audit.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:webhooks-internals-private]
-name = Other modules may import only webhooks's api
+name = Other modules may import only webhooks's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -269,9 +282,12 @@ source_modules =
 forbidden_modules =
     app.modules.webhooks.domain
     app.modules.webhooks.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
 
 [importlinter:contract:orgs-independent-of-auth-and-registration]
-name = Orgs depends only on users, audit and webhooks (via their apis)
+name = Orgs depends only on users, audit and webhooks (via their local endpoints)
 type = forbidden
 source_modules =
     app.modules.orgs

@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from app.modules.auth.domain.refresh_token import RefreshToken
-from app.modules.auth.features.login.ports import LoginUoW
-from app.modules.users.api import UserInfo
+from app.modules.auth.features.login.unit_of_work import LoginUnitOfWork
+from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user
 from app.shared.domain.errors import AuthError
 from app.shared.domain.values import Email
 from app.shared.security import (
@@ -31,7 +31,7 @@ class Login:
 
 @dataclass(frozen=True)
 class LoginResult:
-    user: UserInfo
+    user: UserDTO
     access_token: str
     refresh_token: str
 
@@ -41,10 +41,10 @@ def _invalid() -> AuthError:
 
 
 async def handle(
-    cmd: Login, uow: LoginUoW, now: datetime, settings_values: AuthTimings
+    cmd: Login, uow: LoginUnitOfWork, now: datetime, settings_values: AuthTimings
 ) -> LoginResult:
     email = Email.parse(cmd.email)
-    credential = await uow.password_credentials.get_by_email(email.value)
+    credential = await uow.credentials.get_by_email(email.value)
     if credential is None:
         # Result is discarded: hashing is slow, so skipping it for unknown emails
         # would let timing reveal which emails are registered (user enumeration).
@@ -54,7 +54,7 @@ async def handle(
         raise _invalid()
     if not verify_password(cmd.password, credential.password_hash):
         raise _invalid()
-    user = await uow.users.get(credential.user_id)
+    user = await get_user(uow, credential.user_id)
     if user is None or not user.is_active:
         raise _invalid()
 

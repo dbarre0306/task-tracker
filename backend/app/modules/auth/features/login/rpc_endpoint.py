@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from app.config import get_settings
 from app.modules.auth.features.login import handler
 from app.modules.auth.features.login.schemas import AuthLoginRequest, AuthLoginResponse
-from app.modules.auth.persistence.unit_of_work import AuthSqlUnitOfWork, get_uow
+from app.modules.auth.features.login.unit_of_work import LoginUnitOfWork, get_uow
 from app.shared.http.cookies import set_refresh_cookie
 from app.shared.http.rate_limit import limiter
 from app.shared.http.rpc import rpc_method
@@ -20,7 +20,7 @@ async def auth_login(
     request: Request,
     response: Response,
     body: AuthLoginRequest,
-    uow: AuthSqlUnitOfWork = Depends(get_uow),
+    uow: LoginUnitOfWork = Depends(get_uow),
 ) -> AuthLoginResponse:
     settings = get_settings()
     timings = handler.AuthTimings(

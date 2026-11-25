@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.logout.handler import Logout, handle
+from app.modules.auth.features.logout.unit_of_work import LogoutUnitOfWork
 from app.shared.security import hash_refresh_token
+from tests.helpers.uow import fake_uow
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -21,9 +23,8 @@ class FakeTokens:
                 t.revoked_at = now
 
 
-class FakeUoW:
-    def __init__(self, *tokens: RefreshToken) -> None:
-        self.refresh_tokens = FakeTokens(*tokens)
+def FakeUoW(*tokens: RefreshToken) -> LogoutUnitOfWork:  # noqa: N802
+    return fake_uow(LogoutUnitOfWork, refresh_tokens=FakeTokens(*tokens))
 
 
 def _tok(raw: str, family: str) -> RefreshToken:

@@ -1,12 +1,16 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.refresh import handler
 from app.modules.auth.features.refresh.handler import AuthTimings, Refresh
-from app.modules.users.api import UserInfo
+from app.modules.auth.features.refresh.unit_of_work import RefreshUnitOfWork
+from app.modules.users.features.get_user.local_endpoint import UserDTO
+from app.persistence.unit_of_work import UnitOfWork
 from app.shared.domain.errors import AuthError
 from app.shared.security import decode_access_token, hash_refresh_token
 
@@ -16,14 +20,6 @@ SECRET = "test-secret-that-is-at-least-32-bytes-long"
 TIMINGS = AuthTimings(SECRET, timedelta(minutes=15), timedelta(days=7))
 RAW = "raw-token-value"
 EARLIER = NOW - timedelta(hours=1)
-
-
-class FakeUsers:
-    def __init__(self, *users: UserInfo) -> None:
-        self.items = {u.id: u for u in users}
-
-    async def get(self, user_id: uuid.UUID) -> UserInfo | None:
-        return self.items.get(user_id)
 
 
 class FakeTokens:
@@ -39,10 +35,27 @@ class FakeTokens:
         self.items[token.token_hash] = token
 
 
-class FakeUoW:
-    def __init__(self, token: RefreshToken | None, user: UserInfo | None) -> None:
-        self.users = FakeUsers(*([user] if user else []))
-        self.refresh_tokens = FakeTokens(*([token] if token else []))
+class FakeUoW(RefreshUnitOfWork):
+    """Fake token repository behind the real unit of work type; `user` backs the faked
+    users local endpoint (see `_fake_users_endpoint`)."""
+
+    def __init__(self, token: RefreshToken | None, user: UserDTO | None) -> None:
+        super().__init__(cast(AsyncSession, None))
+        self.user = user
+        self.tokens = FakeTokens(*([token] if token else []))
+
+    @property
+    def refresh_tokens(self) -> Any:
+        return self.tokens
+
+
+@pytest.fixture(autouse=True)
+def _fake_users_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def get_user(uow: UnitOfWork, user_id: uuid.UUID) -> UserDTO | None:
+        user = cast(FakeUoW, uow).user
+        return user if user is not None and user.id == user_id else None
+
+    monkeypatch.setattr(handler, "get_user", get_user)
 
 
 def _token(**kw: object) -> RefreshToken:
@@ -56,8 +69,8 @@ def _token(**kw: object) -> RefreshToken:
     return RefreshToken(**fields)  # type: ignore[arg-type]
 
 
-def _user(active: bool = True) -> UserInfo:
-    return UserInfo(USER_ID, "a@x.com", "Alice", active)
+def _user(active: bool = True) -> UserDTO:
+    return UserDTO(id=USER_ID, email="a@x.com", full_name="Alice", is_active=active)
 
 
 async def test_success_rotates_and_keeps_absolute_expiry() -> None:
@@ -66,7 +79,7 @@ async def test_success_rotates_and_keeps_absolute_expiry() -> None:
     result = await handler.handle(Refresh(RAW), uow, NOW, TIMINGS)
     assert decode_access_token(result.access_token, NOW, SECRET) == USER_ID
     assert old.used_at == NOW
-    [new] = uow.refresh_tokens.added
+    [new] = uow.tokens.added
     assert new.family_id == "fam"
     assert new.user_id == USER_ID
     assert new.expires_at == old.expires_at
@@ -77,11 +90,11 @@ async def test_success_rotates_and_keeps_absolute_expiry() -> None:
 async def test_reuse_of_rotated_token_is_invalid_and_touches_nothing_else() -> None:
     uow = FakeUoW(_token(), _user())
     result = await handler.handle(Refresh(RAW), uow, NOW, TIMINGS)
-    [successor] = uow.refresh_tokens.added
+    [successor] = uow.tokens.added
     with pytest.raises(AuthError) as exc:
         await handler.handle(Refresh(RAW), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_auth"
-    assert len(uow.refresh_tokens.added) == 1
+    assert len(uow.tokens.added) == 1
     assert successor.used_at is None
     assert successor.revoked_at is None
     await handler.handle(Refresh(result.refresh_token), uow, NOW, TIMINGS)
@@ -117,12 +130,12 @@ async def test_unknown_and_expired_are_not_reuse() -> None:
     ],
 )
 async def test_invalid_cases(
-    token: RefreshToken | None, user: UserInfo | None, raw: str | None
+    token: RefreshToken | None, user: UserDTO | None, raw: str | None
 ) -> None:
     uow = FakeUoW(token, user)
     with pytest.raises(AuthError) as exc:
         await handler.handle(Refresh(raw), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_auth"
-    assert uow.refresh_tokens.added == []
+    assert uow.tokens.added == []
     if token is not None:
         assert token.used_at in (None, EARLIER)
