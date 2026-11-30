@@ -5,7 +5,7 @@ from httpx import AsyncClient
 
 from tests.helpers.http import register_and_login
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_orgs")]
 
 
 def _slug() -> str:

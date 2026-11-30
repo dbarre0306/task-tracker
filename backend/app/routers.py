@@ -9,6 +9,7 @@ from app.modules.health.features.api_test.rpc_endpoint import router as api_test
 from app.modules.health.features.liveness.endpoint import router as liveness
 from app.modules.health.features.readiness.endpoint import router as readiness
 from app.modules.orgs.features.create_org.rpc_endpoint import router as orgs_create
+from app.modules.orgs.features.list_my_orgs.rpc_endpoint import router as orgs_list
 from app.modules.registration.features.register.rpc_endpoint import router as auth_register
 from app.modules.users.features.me.rpc_endpoint import router as users_me
 
@@ -22,4 +23,5 @@ ROUTERS: list[APIRouter] = [
     auth_logout,
     users_me,
     orgs_create,
+    orgs_list,
 ]

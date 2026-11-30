@@ -7,9 +7,9 @@ from sqlalchemy import text
 from app.persistence.session import commit_session, get_sessionmaker
 
 
-@pytest.fixture(autouse=True)
-async def _purge_committed_orgs(db_client: AsyncClient) -> AsyncIterator[None]:
-    """These requests commit for real; other DB tests expect empty org-related tables."""
+@pytest.fixture
+async def purge_committed_orgs(db_client: AsyncClient) -> AsyncIterator[None]:
+    """For tests whose requests commit for real: other DB tests expect these tables empty."""
     yield
     async with get_sessionmaker()() as session:
         for table in ("audit_log", "memberships", "organizations"):

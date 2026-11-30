@@ -10,7 +10,7 @@ from app.persistence.session import get_sessionmaker
 from app.shared.domain.errors import DomainValidationError
 from tests.helpers.http import register_and_login
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_orgs")]
 
 
 async def _count(sql: str, **params: object) -> int:
