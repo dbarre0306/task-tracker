@@ -9,6 +9,7 @@ from app.shared.domain.errors import DomainValidationError, VersionConflict
 KNOWN_CONSTRAINTS: dict[str, tuple[str, str]] = {
     "uq_users_email": ("email_taken", "Email already registered."),
     "uq_password_credentials_email": ("email_taken", "Email already registered."),
+    "uq_organizations_slug": ("slug_taken", "Slug already in use."),
 }
 
 

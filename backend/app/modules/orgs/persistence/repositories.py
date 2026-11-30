@@ -4,8 +4,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orgs.domain.membership import Membership
+from app.modules.orgs.domain.org_with_role import OrgWithRole
 from app.modules.orgs.domain.organization import Organization
 from app.modules.orgs.persistence.tables import memberships, organizations
+from app.persistence.keyset import after, decode_cursor, encode_cursor
+from app.shared.domain.errors import DomainValidationError
 
 
 class SqlOrganizationRepository:
@@ -32,3 +35,36 @@ class SqlMembershipRepository:
             memberships.c.user_id == user_id, memberships.c.org_id == org_id
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_for_user(
+        self, user_id: uuid.UUID, *, limit: int, cursor: str | None
+    ) -> tuple[list[OrgWithRole], str]:
+        stmt = (
+            select(Organization, memberships.c.role)
+            .join(memberships, memberships.c.org_id == organizations.c.id)
+            .where(memberships.c.user_id == user_id)
+            .order_by(organizations.c.name, organizations.c.id)
+            .limit(limit + 1)
+        )
+        if cursor:
+            name, org_id = _parse_cursor(cursor)
+            stmt = stmt.where(
+                after([organizations.c.name, organizations.c.id], [name, org_id], [False, False])
+            )
+        rows = (await self._session.execute(stmt)).all()
+        page = [OrgWithRole(org, role) for org, role in rows[:limit]]
+        if len(rows) <= limit:
+            return page, ""
+        last = page[-1].org
+        return page, encode_cursor([last.name, str(last.id)])
+
+
+def _parse_cursor(cursor: str) -> tuple[str, uuid.UUID]:
+    values = decode_cursor(cursor)
+    try:
+        name, raw_id = values
+        if not isinstance(name, str):
+            raise ValueError("name")
+        return name, uuid.UUID(raw_id)
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise DomainValidationError("invalid_cursor", "Cursor is not valid.") from exc
