@@ -97,6 +97,40 @@ async def test_an_owner_can_be_demoted_when_another_owner_remains(
     ]
 
 
+@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+async def test_only_owners_may_change_roles(db_client: AsyncClient, role: Role) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, role)
+
+    promote_self = await _change(db_client, other, org_id, other.id, "owner")
+    demote_owner = await _change(db_client, other, org_id, owner.id, "viewer")
+
+    for r in (promote_self, demote_owner):
+        assert r.status_code == 403
+        assert r.json()["error"] == "permission_denied"
+        assert "member" not in r.json()
+    assert await _roles(db_client, owner, org_id) == [
+        (str(owner.id), "owner"),
+        (str(other.id), role.value),
+    ]
+
+
+async def test_non_member_and_unknown_org_are_identical_404s(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    outsider = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+
+    foreign = await _change(db_client, outsider, org_id, owner.id, "viewer")
+    unknown = await _change(db_client, outsider, str(uuid.uuid4()), owner.id, "viewer")
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert foreign.json() == unknown.json()
+    assert foreign.json()["error"] == "not_found"
+    assert await _roles(db_client, owner, org_id) == [(str(owner.id), "owner")]
+
+
 async def test_user_who_is_not_a_member_is_404(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     stranger = await register_and_login(db_client)
