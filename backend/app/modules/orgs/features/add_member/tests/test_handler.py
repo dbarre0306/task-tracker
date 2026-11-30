@@ -1,0 +1,59 @@
+import uuid
+
+from app.modules.orgs.domain.membership import Membership
+from app.modules.orgs.domain.org_member import OrgMember
+from app.modules.orgs.features.add_member import handler
+from app.modules.orgs.features.add_member.handler import AddMember
+from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
+from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
+from app.shared.domain.errors import NotFound
+from app.shared.domain.permissions import Role
+from tests.helpers.uow import fake_uow
+
+
+class FakeMemberships:
+    def __init__(self) -> None:
+        self.added: list[Membership] = []
+
+    async def add(self, membership: Membership) -> None:
+        self.added.append(membership)
+
+
+def _fake_get_user_by_email(*dtos: UserDTO):  # type: ignore[no-untyped-def]
+    async def get_user_by_email(email: str) -> UserDTO | None:
+        return next((d for d in dtos if d.email == email), None)
+
+    return get_user_by_email
+
+
+def _ann() -> UserDTO:
+    return UserDTO(id=uuid.uuid4(), email="ann@x.com", full_name="Ann", is_active=True)
+
+
+async def test_adds_the_user_with_the_chosen_role() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    memberships = FakeMemberships()
+    uow = fake_uow(
+        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+    )
+
+    member = await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), uow)
+
+    assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER)
+    [added] = memberships.added
+    assert (added.user_id, added.org_id, added.role) == (ann.id, org_id, Role.VIEWER)
+
+
+async def test_unknown_email_adds_nobody() -> None:
+    memberships = FakeMemberships()
+    uow = fake_uow(
+        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email()
+    )
+
+    try:
+        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), uow)
+    except NotFound:
+        pass
+    else:
+        raise AssertionError("expected NotFound")
+    assert memberships.added == []

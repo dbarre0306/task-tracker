@@ -36,6 +36,16 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.authRegisterRequest,
       }),
     }),
+    orgsAddMember: build.mutation<
+      OrgsAddMemberApiResponse,
+      OrgsAddMemberApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/orgs.addMember`,
+        method: "POST",
+        body: queryArg.orgsAddMemberRequest,
+      }),
+    }),
     orgsCreate: build.mutation<OrgsCreateApiResponse, OrgsCreateApiArg>({
       query: (queryArg) => ({
         url: `/api/orgs.create`,
@@ -108,6 +118,11 @@ export type AuthRegisterApiResponse =
   /** status 200 Successful Response */ AuthRegisterResponse;
 export type AuthRegisterApiArg = {
   authRegisterRequest: AuthRegisterRequest;
+};
+export type OrgsAddMemberApiResponse =
+  /** status 200 Successful Response */ OrgsAddMemberResponse;
+export type OrgsAddMemberApiArg = {
+  orgsAddMemberRequest: OrgsAddMemberRequest;
 };
 export type OrgsCreateApiResponse =
   /** status 200 Successful Response */ OrgsCreateResponse;
@@ -189,6 +204,21 @@ export type AuthRegisterRequest = {
   password: string;
 };
 export type Role = "owner" | "member" | "viewer";
+export type MemberOut = {
+  email: string;
+  full_name: string;
+  role: Role;
+  user_id: string;
+};
+export type OrgsAddMemberResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type OrgsAddMemberRequest = {
+  email: string;
+  org_id: string;
+  role: Role;
+};
 export type OrgOut = {
   id: string;
   name: string;
@@ -220,12 +250,6 @@ export type OrgsListResponse = {
   orgs: OrgOut[];
   response_metadata: ResponseMetadata;
 };
-export type MemberOut = {
-  email: string;
-  full_name: string;
-  role: Role;
-  user_id: string;
-};
 export type OrgsListMembersResponse = {
   members: MemberOut[];
   ok?: true;
@@ -246,6 +270,7 @@ export const {
   useAuthLogoutMutation,
   useAuthRefreshMutation,
   useAuthRegisterMutation,
+  useOrgsAddMemberMutation,
   useOrgsCreateMutation,
   useOrgsInfoQuery,
   useOrgsListQuery,
