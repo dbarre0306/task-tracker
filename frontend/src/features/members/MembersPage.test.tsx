@@ -71,4 +71,22 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load members/i)
   })
+
+  it.each(['member', 'viewer'])(
+    'tells a %s the page is not available, without loading',
+    async (role) => {
+      let loaded = false
+      server.use(
+        orgs([{ ...acme, role }]),
+        http.get('/api/orgs.listMembers', () => {
+          loaded = true
+          return HttpResponse.json({ ok: true, members: [] })
+        }),
+      )
+      renderApp(['/orgs/acme/members'])
+      expect(await screen.findByText(/not available/i)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(loaded).toBe(false)
+    },
+  )
 })

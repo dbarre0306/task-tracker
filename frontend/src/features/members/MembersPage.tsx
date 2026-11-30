@@ -1,5 +1,6 @@
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useOrgsListQuery, useOrgsListMembersQuery } from '@/api/enhanced'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 
@@ -8,7 +9,13 @@ export function MembersPage() {
   const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
   const org = data?.orgs.find((o) => o.slug === orgSlug)
 
-  if (org) return <MembersTable orgId={org.id} orgName={org.name} />
+  if (org) {
+    return org.role === 'owner' ? (
+      <MembersTable orgId={org.id} orgName={org.name} />
+    ) : (
+      <NotAvailable orgSlug={org.slug} />
+    )
+  }
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
@@ -18,6 +25,16 @@ export function MembersPage() {
     )
   }
   return <NotFoundPage />
+}
+
+function NotAvailable({ orgSlug }: { orgSlug: string }) {
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Members not available</h1>
+      <p className="text-muted-foreground">Only organization owners can manage members.</p>
+      <Button render={<Link to={`/orgs/${orgSlug}`} />}>Back to organization</Button>
+    </section>
+  )
 }
 
 function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {

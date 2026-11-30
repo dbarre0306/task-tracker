@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { useOrgsListQuery } from '@/api/enhanced'
 import { useAppDispatch } from '@/app/store'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { setCurrentOrgSlug } from '@/ui/uiSlice'
@@ -24,6 +25,11 @@ export function OrgPage() {
         <p className="text-muted-foreground">
           {org.slug} · your role: {org.role}
         </p>
+        {org.role === 'owner' && (
+          <Button variant="outline" render={<Link to={`/orgs/${org.slug}/members`} />}>
+            Members
+          </Button>
+        )}
       </section>
     )
   }

@@ -70,4 +70,18 @@ describe('OrgPage', () => {
     expect(screen.queryByText(/page not found/i)).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Acme' })).toBeInTheDocument()
   })
+
+  it('links owners to the members page', async () => {
+    server.use(list([acme]))
+    renderApp(['/orgs/acme'])
+    const link = await screen.findByRole('link', { name: 'Members' })
+    expect(link).toHaveAttribute('href', '/orgs/acme/members')
+  })
+
+  it.each(['member', 'viewer'])('hides the members link from a %s', async (role) => {
+    server.use(list([{ ...acme, role }]))
+    renderApp(['/orgs/acme'])
+    await screen.findByRole('heading', { name: 'Acme' })
+    expect(screen.queryByRole('link', { name: 'Members' })).not.toBeInTheDocument()
+  })
 })
