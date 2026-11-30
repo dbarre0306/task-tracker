@@ -25,6 +25,8 @@ const grace = {
   role: 'viewer',
 }
 
+const coOwner = { ...grace, role: 'owner' }
+
 const orgs = (list: unknown[]) =>
   http.get('/api/orgs.list', () =>
     HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
@@ -182,7 +184,9 @@ describe('MembersPage', () => {
   it('explains a refused role change and leaves the table unchanged', async () => {
     server.use(
       orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, coOwner] }),
+      ),
       http.post('/api/orgs.changeMemberRole', () =>
         HttpResponse.json(
           { ok: false, error: 'last_owner', message: 'x', details: null },
@@ -255,7 +259,9 @@ describe('MembersPage', () => {
   it('explains a refused removal and keeps the member', async () => {
     server.use(
       orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, coOwner] }),
+      ),
       http.post('/api/orgs.removeMember', () =>
         HttpResponse.json(
           { ok: false, error: 'last_owner', message: 'x', details: null },
@@ -273,5 +279,39 @@ describe('MembersPage', () => {
 
     expect(await screen.findByText(/at least one owner/i)).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /Ada Lovelace/ })).toBeInTheDocument()
+  })
+
+  it('disables demoting and removing the only owner, and says why', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, grace] }),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+
+    const select = await screen.findByRole('combobox', { name: /role for ada lovelace/i })
+    const remove = screen.getByRole('button', { name: /remove ada lovelace/i })
+    expect(select).toBeDisabled()
+    expect(remove).toBeDisabled()
+    expect(select).toHaveAccessibleDescription(/only owner/i)
+    expect(remove).toHaveAccessibleDescription(/only owner/i)
+    // Other members stay editable.
+    expect(screen.getByRole('combobox', { name: /role for grace hopper/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /remove grace hopper/i })).toBeEnabled()
+  })
+
+  it('enables the owner controls when there is more than one owner', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, coOwner] }),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+
+    expect(await screen.findByRole('combobox', { name: /role for ada lovelace/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /remove ada lovelace/i })).toBeEnabled()
+    expect(screen.queryByText(/only owner/i)).not.toBeInTheDocument()
   })
 })
