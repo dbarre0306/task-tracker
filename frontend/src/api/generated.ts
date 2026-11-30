@@ -46,6 +46,16 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.orgsAddMemberRequest,
       }),
     }),
+    orgsChangeMemberRole: build.mutation<
+      OrgsChangeMemberRoleApiResponse,
+      OrgsChangeMemberRoleApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/orgs.changeMemberRole`,
+        method: "POST",
+        body: queryArg.orgsChangeMemberRoleRequest,
+      }),
+    }),
     orgsCreate: build.mutation<OrgsCreateApiResponse, OrgsCreateApiArg>({
       query: (queryArg) => ({
         url: `/api/orgs.create`,
@@ -123,6 +133,11 @@ export type OrgsAddMemberApiResponse =
   /** status 200 Successful Response */ OrgsAddMemberResponse;
 export type OrgsAddMemberApiArg = {
   orgsAddMemberRequest: OrgsAddMemberRequest;
+};
+export type OrgsChangeMemberRoleApiResponse =
+  /** status 200 Successful Response */ OrgsChangeMemberRoleResponse;
+export type OrgsChangeMemberRoleApiArg = {
+  orgsChangeMemberRoleRequest: OrgsChangeMemberRoleRequest;
 };
 export type OrgsCreateApiResponse =
   /** status 200 Successful Response */ OrgsCreateResponse;
@@ -219,6 +234,15 @@ export type OrgsAddMemberRequest = {
   org_id: string;
   role: Role;
 };
+export type OrgsChangeMemberRoleResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type OrgsChangeMemberRoleRequest = {
+  org_id: string;
+  role: Role;
+  user_id: string;
+};
 export type OrgOut = {
   id: string;
   name: string;
@@ -271,6 +295,7 @@ export const {
   useAuthRefreshMutation,
   useAuthRegisterMutation,
   useOrgsAddMemberMutation,
+  useOrgsChangeMemberRoleMutation,
   useOrgsCreateMutation,
   useOrgsInfoQuery,
   useOrgsListQuery,

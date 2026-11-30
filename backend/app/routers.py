@@ -9,6 +9,9 @@ from app.modules.health.features.api_test.rpc_endpoint import router as api_test
 from app.modules.health.features.liveness.endpoint import router as liveness
 from app.modules.health.features.readiness.endpoint import router as readiness
 from app.modules.orgs.features.add_member.rpc_endpoint import router as orgs_add_member
+from app.modules.orgs.features.change_member_role.rpc_endpoint import (
+    router as orgs_change_member_role,
+)
 from app.modules.orgs.features.create_org.rpc_endpoint import router as orgs_create
 from app.modules.orgs.features.get_org.rpc_endpoint import router as orgs_info
 from app.modules.orgs.features.list_members.rpc_endpoint import router as orgs_list_members
@@ -30,4 +33,5 @@ ROUTERS: list[APIRouter] = [
     orgs_info,
     orgs_list_members,
     orgs_add_member,
+    orgs_change_member_role,
 ]
