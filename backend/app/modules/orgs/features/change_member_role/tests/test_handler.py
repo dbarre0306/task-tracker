@@ -8,7 +8,7 @@ from app.modules.orgs.features.change_member_role import handler
 from app.modules.orgs.features.change_member_role.handler import ChangeMemberRole
 from app.modules.orgs.features.change_member_role.unit_of_work import ChangeMemberRoleUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
 
@@ -19,6 +19,9 @@ class FakeMemberships:
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
         return next((m for m in self.rows if (m.user_id, m.org_id) == (user_id, org_id)), None)
+
+    async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
+        return [m for m in self.rows if m.org_id == org_id and m.role == Role.OWNER]
 
 
 def _ann() -> UserDTO:
@@ -57,3 +60,46 @@ async def test_non_member_is_not_found() -> None:
 
     with pytest.raises(NotFound):
         await handler.handle(ChangeMemberRole(uuid.uuid4(), ann.id, Role.OWNER), uow)
+
+
+async def test_the_only_owner_cannot_be_demoted() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    membership = Membership(ann.id, org_id, Role.OWNER)
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        memberships=FakeMemberships(membership),
+        get_user=_fake_get_user(ann),
+    )
+
+    with pytest.raises(DomainValidationError) as exc:
+        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), uow)
+
+    assert exc.value.code == "last_owner"
+    assert membership.role == Role.OWNER
+
+
+async def test_an_owner_can_be_demoted_while_another_owner_remains() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    membership = Membership(ann.id, org_id, Role.OWNER)
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        memberships=FakeMemberships(membership, Membership(uuid.uuid4(), org_id, Role.OWNER)),
+        get_user=_fake_get_user(ann),
+    )
+
+    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), uow)
+
+    assert membership.role == Role.VIEWER
+
+
+async def test_the_only_owner_may_be_set_to_owner_again() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        memberships=FakeMemberships(Membership(ann.id, org_id, Role.OWNER)),
+        get_user=_fake_get_user(ann),
+    )
+
+    member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.OWNER), uow)
+
+    assert member.role == Role.OWNER

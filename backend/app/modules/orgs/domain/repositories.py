@@ -33,3 +33,11 @@ class MembershipRepository(Protocol):
     async def list_for_org(self, org_id: uuid.UUID) -> list[Membership]:
         """All memberships of the org, earliest joined first."""
         ...
+
+    async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
+        """The org's owner memberships, row-locked until the transaction ends.
+
+        Lock this before changing or removing an owner so two requests cannot both pass the
+        "not the last owner" check and leave the org without one.
+        """
+        ...

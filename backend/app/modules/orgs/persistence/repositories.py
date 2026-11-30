@@ -9,6 +9,7 @@ from app.modules.orgs.domain.organization import Organization
 from app.modules.orgs.persistence.tables import memberships, organizations
 from app.persistence.keyset import after, decode_cursor, encode_cursor
 from app.shared.domain.errors import DomainValidationError
+from app.shared.domain.permissions import Role
 
 
 class SqlOrganizationRepository:
@@ -43,6 +44,15 @@ class SqlMembershipRepository:
             select(Membership)
             .where(memberships.c.org_id == org_id)
             .order_by(memberships.c.created_at, memberships.c.id)
+        )
+        return list((await self._session.execute(stmt)).scalars())
+
+    async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
+        stmt = (
+            select(Membership)
+            .where(memberships.c.org_id == org_id, memberships.c.role == Role.OWNER)
+            .order_by(memberships.c.id)
+            .with_for_update()
         )
         return list((await self._session.execute(stmt)).scalars())
 
