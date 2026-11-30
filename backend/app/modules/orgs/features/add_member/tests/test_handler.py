@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 import pytest
 
@@ -8,9 +9,22 @@ from app.modules.orgs.features.add_member import handler
 from app.modules.orgs.features.add_member.handler import AddMember
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
+from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
+
+ACTOR = Actor(uuid.uuid4())
+
+
+class Recorder:
+    """Stands in for the unit of work's `record_entry`."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    async def __call__(self, **kwargs: Any) -> None:
+        self.calls.append(kwargs)
 
 
 class FakeMemberships:
@@ -39,10 +53,13 @@ async def test_adds_the_user_with_the_chosen_role() -> None:
     org_id, ann = uuid.uuid4(), _ann()
     memberships = FakeMemberships()
     uow = fake_uow(
-        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+        AddMemberUnitOfWork,
+        record_entry=Recorder(),
+        memberships=memberships,
+        get_user_by_email=_fake_get_user_by_email(ann),
     )
 
-    member = await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), uow)
+    member = await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
 
     assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER)
     [added] = memberships.added
@@ -52,11 +69,14 @@ async def test_adds_the_user_with_the_chosen_role() -> None:
 async def test_unknown_email_adds_nobody() -> None:
     memberships = FakeMemberships()
     uow = fake_uow(
-        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email()
+        AddMemberUnitOfWork,
+        record_entry=Recorder(),
+        memberships=memberships,
+        get_user_by_email=_fake_get_user_by_email(),
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), uow)
+        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), ACTOR, uow)
 
     assert exc.value.code == "user_not_found"
     assert memberships.added == []
@@ -66,12 +86,15 @@ async def test_existing_member_is_rejected_and_keeps_their_role() -> None:
     org_id, ann = uuid.uuid4(), _ann()
     memberships = FakeMemberships()
     uow = fake_uow(
-        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+        AddMemberUnitOfWork,
+        record_entry=Recorder(),
+        memberships=memberships,
+        get_user_by_email=_fake_get_user_by_email(ann),
     )
-    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), uow)
+    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(org_id, "ann@x.com", Role.OWNER), uow)
+        await handler.handle(AddMember(org_id, "ann@x.com", Role.OWNER), ACTOR, uow)
 
     assert exc.value.code == "already_member"
     [only] = memberships.added
@@ -82,10 +105,53 @@ async def test_member_of_another_org_can_be_added() -> None:
     ann = _ann()
     memberships = FakeMemberships()
     uow = fake_uow(
-        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+        AddMemberUnitOfWork,
+        record_entry=Recorder(),
+        memberships=memberships,
+        get_user_by_email=_fake_get_user_by_email(ann),
     )
-    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), uow)
+    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), ACTOR, uow)
 
-    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), uow)
+    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), ACTOR, uow)
 
     assert len(memberships.added) == 2
+
+
+async def test_records_who_added_whom_with_which_role() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    memberships, recorder = FakeMemberships(), Recorder()
+    uow = fake_uow(
+        AddMemberUnitOfWork,
+        record_entry=recorder,
+        memberships=memberships,
+        get_user_by_email=_fake_get_user_by_email(ann),
+    )
+
+    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
+
+    [added] = memberships.added
+    assert recorder.calls == [
+        {
+            "org_id": org_id,
+            "actor_id": ACTOR.user_id,
+            "action": "org.member_added",
+            "entity_type": "membership",
+            "entity_id": added.id,
+            "changes": {"user_id": str(ann.id), "after": {"role": "viewer"}},
+        }
+    ]
+
+
+async def test_rejected_add_records_nothing() -> None:
+    recorder = Recorder()
+    uow = fake_uow(
+        AddMemberUnitOfWork,
+        record_entry=recorder,
+        memberships=FakeMemberships(),
+        get_user_by_email=_fake_get_user_by_email(),
+    )
+
+    with pytest.raises(DomainValidationError):
+        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), ACTOR, uow)
+
+    assert recorder.calls == []

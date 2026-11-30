@@ -27,7 +27,7 @@ async def orgs_change_member_role(
 ) -> OrgsChangeMemberRoleResponse:
     await authorize(uow, actor, Action.ORG_MANAGE, org_id=body.org_id)
     cmd = handler.ChangeMemberRole(body.org_id, body.user_id, body.role)
-    member = await handler.handle(cmd, uow)
+    member = await handler.handle(cmd, actor, uow)
     return OrgsChangeMemberRoleResponse(
         member=MemberOut(
             user_id=member.user_id,

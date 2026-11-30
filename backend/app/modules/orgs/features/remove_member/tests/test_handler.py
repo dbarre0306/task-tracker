@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 import pytest
 
@@ -6,9 +7,22 @@ from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.features.remove_member import handler
 from app.modules.orgs.features.remove_member.handler import RemoveMember
 from app.modules.orgs.features.remove_member.unit_of_work import RemoveMemberUnitOfWork
+from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
+
+ACTOR = Actor(uuid.uuid4())
+
+
+class Recorder:
+    """Stands in for the unit of work's `record_entry`."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    async def __call__(self, **kwargs: Any) -> None:
+        self.calls.append(kwargs)
 
 
 class FakeMemberships:
@@ -29,9 +43,9 @@ async def test_removes_the_membership() -> None:
     org_id, user_id = uuid.uuid4(), uuid.uuid4()
     other = Membership(uuid.uuid4(), org_id, Role.OWNER)
     memberships = FakeMemberships(Membership(user_id, org_id, Role.MEMBER), other)
-    uow = fake_uow(RemoveMemberUnitOfWork, memberships=memberships)
+    uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
-    await handler.handle(RemoveMember(org_id, user_id), uow)
+    await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
 
     assert memberships.rows == [other]
 
@@ -39,10 +53,10 @@ async def test_removes_the_membership() -> None:
 async def test_non_member_is_not_found() -> None:
     user_id = uuid.uuid4()
     memberships = FakeMemberships(Membership(user_id, uuid.uuid4(), Role.MEMBER))
-    uow = fake_uow(RemoveMemberUnitOfWork, memberships=memberships)
+    uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
     with pytest.raises(NotFound):
-        await handler.handle(RemoveMember(uuid.uuid4(), user_id), uow)
+        await handler.handle(RemoveMember(uuid.uuid4(), user_id), ACTOR, uow)
 
     assert len(memberships.rows) == 1
 
@@ -52,10 +66,10 @@ async def test_the_only_owner_cannot_be_removed() -> None:
     memberships = FakeMemberships(
         Membership(user_id, org_id, Role.OWNER), Membership(uuid.uuid4(), org_id, Role.MEMBER)
     )
-    uow = fake_uow(RemoveMemberUnitOfWork, memberships=memberships)
+    uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(RemoveMember(org_id, user_id), uow)
+        await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
 
     assert exc.value.code == "last_owner"
     assert len(memberships.rows) == 2
@@ -65,8 +79,43 @@ async def test_an_owner_can_be_removed_while_another_owner_remains() -> None:
     org_id, user_id = uuid.uuid4(), uuid.uuid4()
     remaining = Membership(uuid.uuid4(), org_id, Role.OWNER)
     memberships = FakeMemberships(Membership(user_id, org_id, Role.OWNER), remaining)
-    uow = fake_uow(RemoveMemberUnitOfWork, memberships=memberships)
+    uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
-    await handler.handle(RemoveMember(org_id, user_id), uow)
+    await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
 
     assert memberships.rows == [remaining]
+
+
+async def test_records_who_removed_whom_and_their_role() -> None:
+    org_id, user_id, recorder = uuid.uuid4(), uuid.uuid4(), Recorder()
+    membership = Membership(user_id, org_id, Role.VIEWER)
+    uow = fake_uow(
+        RemoveMemberUnitOfWork, record_entry=recorder, memberships=FakeMemberships(membership)
+    )
+
+    await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
+
+    assert recorder.calls == [
+        {
+            "org_id": org_id,
+            "actor_id": ACTOR.user_id,
+            "action": "org.member_removed",
+            "entity_type": "membership",
+            "entity_id": membership.id,
+            "changes": {"user_id": str(user_id), "before": {"role": "viewer"}},
+        }
+    ]
+
+
+async def test_rejected_removal_records_nothing() -> None:
+    org_id, user_id, recorder = uuid.uuid4(), uuid.uuid4(), Recorder()
+    uow = fake_uow(
+        RemoveMemberUnitOfWork,
+        record_entry=recorder,
+        memberships=FakeMemberships(Membership(user_id, org_id, Role.OWNER)),
+    )
+
+    with pytest.raises(DomainValidationError):
+        await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
+
+    assert recorder.calls == []

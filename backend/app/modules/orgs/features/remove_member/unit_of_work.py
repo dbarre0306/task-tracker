@@ -1,3 +1,7 @@
+import uuid
+from typing import Any
+
+from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.orgs.domain.repositories import MembershipRepository
 from app.modules.orgs.persistence.repositories import SqlMembershipRepository
 from app.persistence.unit_of_work import UnitOfWork, uow_dependency
@@ -7,6 +11,26 @@ class RemoveMemberUnitOfWork(UnitOfWork):
     @property
     def memberships(self) -> MembershipRepository:
         return self.repo(SqlMembershipRepository)
+
+    async def record_entry(
+        self,
+        *,
+        org_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        action: str,
+        entity_type: str,
+        entity_id: uuid.UUID,
+        changes: dict[str, Any],
+    ) -> None:
+        await record_entry(
+            self,
+            org_id=org_id,
+            actor_id=actor_id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            changes=changes,
+        )
 
 
 get_uow = uow_dependency(RemoveMemberUnitOfWork)

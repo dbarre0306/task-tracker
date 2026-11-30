@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import text
 
 from app.modules.orgs.persistence.repositories import SqlMembershipRepository
 from app.persistence.session import commit_session, get_sessionmaker
@@ -39,6 +40,19 @@ async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
             make_membership(user.id, uuid.UUID(org_id), role)
         )
         await commit_session(session)
+
+
+async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]:
+    """The org's membership audit entries as (action, actor_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, changes FROM audit_log"
+                " WHERE org_id = :o AND action LIKE 'org.member_%' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), changes) for a, actor, changes in rows]
 
 
 @pytest.mark.parametrize("role", ["owner", "member", "viewer"])
@@ -155,3 +169,22 @@ async def test_unknown_role_is_422(db_client: AsyncClient) -> None:
     org_id = await _create(db_client, owner, "Acme", "acme")
     r = await _add(db_client, owner, org_id, "a@example.com", "boss")
     assert r.status_code == 422
+
+
+async def test_adding_is_audited_and_a_rejected_add_is_not(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    newcomer = await register_and_login(db_client)
+    org_id = await _create(db_client, owner, "Acme", "acme")
+    email = await _email_of(db_client, newcomer)
+
+    await _add(db_client, owner, org_id, email, "viewer")
+    duplicate = await _add(db_client, owner, org_id, email, "owner")
+
+    assert duplicate.status_code == 409
+    assert await _member_audit(org_id) == [
+        (
+            "org.member_added",
+            str(owner.id),
+            {"user_id": str(newcomer.id), "after": {"role": "viewer"}},
+        )
+    ]

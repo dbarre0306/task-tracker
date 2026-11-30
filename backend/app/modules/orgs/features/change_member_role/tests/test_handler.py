@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 import pytest
 
@@ -8,9 +9,22 @@ from app.modules.orgs.features.change_member_role import handler
 from app.modules.orgs.features.change_member_role.handler import ChangeMemberRole
 from app.modules.orgs.features.change_member_role.unit_of_work import ChangeMemberRoleUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
+from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
+
+ACTOR = Actor(uuid.uuid4())
+
+
+class Recorder:
+    """Stands in for the unit of work's `record_entry`."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    async def __call__(self, **kwargs: Any) -> None:
+        self.calls.append(kwargs)
 
 
 class FakeMemberships:
@@ -40,11 +54,12 @@ async def test_changes_the_role_and_returns_the_member() -> None:
     membership = Membership(ann.id, org_id, Role.MEMBER)
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
+        record_entry=Recorder(),
         memberships=FakeMemberships(membership),
         get_user=_fake_get_user(ann),
     )
 
-    member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), uow)
+    member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
     assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER)
     assert membership.role == Role.VIEWER
@@ -54,12 +69,13 @@ async def test_non_member_is_not_found() -> None:
     ann = _ann()
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
+        record_entry=Recorder(),
         memberships=FakeMemberships(Membership(ann.id, uuid.uuid4(), Role.MEMBER)),
         get_user=_fake_get_user(ann),
     )
 
     with pytest.raises(NotFound):
-        await handler.handle(ChangeMemberRole(uuid.uuid4(), ann.id, Role.OWNER), uow)
+        await handler.handle(ChangeMemberRole(uuid.uuid4(), ann.id, Role.OWNER), ACTOR, uow)
 
 
 async def test_the_only_owner_cannot_be_demoted() -> None:
@@ -67,12 +83,13 @@ async def test_the_only_owner_cannot_be_demoted() -> None:
     membership = Membership(ann.id, org_id, Role.OWNER)
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
+        record_entry=Recorder(),
         memberships=FakeMemberships(membership),
         get_user=_fake_get_user(ann),
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), uow)
+        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
 
     assert exc.value.code == "last_owner"
     assert membership.role == Role.OWNER
@@ -83,11 +100,12 @@ async def test_an_owner_can_be_demoted_while_another_owner_remains() -> None:
     membership = Membership(ann.id, org_id, Role.OWNER)
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
+        record_entry=Recorder(),
         memberships=FakeMemberships(membership, Membership(uuid.uuid4(), org_id, Role.OWNER)),
         get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), uow)
+    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
     assert membership.role == Role.VIEWER
 
@@ -96,10 +114,68 @@ async def test_the_only_owner_may_be_set_to_owner_again() -> None:
     org_id, ann = uuid.uuid4(), _ann()
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
+        record_entry=Recorder(),
         memberships=FakeMemberships(Membership(ann.id, org_id, Role.OWNER)),
         get_user=_fake_get_user(ann),
     )
 
-    member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.OWNER), uow)
+    member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.OWNER), ACTOR, uow)
 
     assert member.role == Role.OWNER
+
+
+async def test_records_the_role_before_and_after() -> None:
+    org_id, ann, recorder = uuid.uuid4(), _ann(), Recorder()
+    membership = Membership(ann.id, org_id, Role.MEMBER)
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        record_entry=recorder,
+        memberships=FakeMemberships(membership),
+        get_user=_fake_get_user(ann),
+    )
+
+    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), ACTOR, uow)
+
+    assert recorder.calls == [
+        {
+            "org_id": org_id,
+            "actor_id": ACTOR.user_id,
+            "action": "org.member_role_changed",
+            "entity_type": "membership",
+            "entity_id": membership.id,
+            "changes": {
+                "user_id": str(ann.id),
+                "before": {"role": "member"},
+                "after": {"role": "viewer"},
+            },
+        }
+    ]
+
+
+async def test_setting_the_same_role_records_nothing() -> None:
+    org_id, ann, recorder = uuid.uuid4(), _ann(), Recorder()
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        record_entry=recorder,
+        memberships=FakeMemberships(Membership(ann.id, org_id, Role.MEMBER)),
+        get_user=_fake_get_user(ann),
+    )
+
+    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
+
+    assert recorder.calls == []
+
+
+async def test_rejected_demotion_records_nothing() -> None:
+    org_id, ann, recorder = uuid.uuid4(), _ann(), Recorder()
+    uow = fake_uow(
+        ChangeMemberRoleUnitOfWork,
+        record_entry=recorder,
+        memberships=FakeMemberships(Membership(ann.id, org_id, Role.OWNER)),
+        get_user=_fake_get_user(ann),
+    )
+
+    with pytest.raises(DomainValidationError):
+        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
+
+    assert recorder.calls == []

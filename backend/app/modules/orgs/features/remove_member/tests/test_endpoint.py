@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import text
 
 from app.modules.orgs.persistence.repositories import SqlMembershipRepository
 from app.persistence.session import commit_session, get_sessionmaker
@@ -96,6 +97,19 @@ async def test_an_owner_can_be_removed_when_another_owner_remains(
     assert await _member_ids(db_client, other, org_id) == [str(other.id)]
 
 
+async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]:
+    """The org's membership audit entries as (action, actor_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, changes FROM audit_log"
+                " WHERE org_id = :o AND action LIKE 'org.member_%' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), changes) for a, actor, changes in rows]
+
+
 @pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
 async def test_only_owners_may_remove_members(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
@@ -132,3 +146,22 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
         json={"org_id": str(uuid.uuid4()), "user_id": str(uuid.uuid4())},
     )
     assert r.status_code == 401
+
+
+async def test_removal_is_audited_and_a_refused_removal_is_not(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, Role.VIEWER)
+
+    await _remove(db_client, owner, org_id, other.id)
+    refused = await _remove(db_client, owner, org_id, owner.id)
+
+    assert refused.status_code == 409
+    assert await _member_audit(org_id) == [
+        (
+            "org.member_removed",
+            str(owner.id),
+            {"user_id": str(other.id), "before": {"role": "viewer"}},
+        )
+    ]

@@ -25,5 +25,5 @@ async def orgs_remove_member(
     actor: Actor = Depends(current_actor),
 ) -> OrgsRemoveMemberResponse:
     await authorize(uow, actor, Action.ORG_MANAGE, org_id=body.org_id)
-    await handler.handle(handler.RemoveMember(body.org_id, body.user_id), uow)
+    await handler.handle(handler.RemoveMember(body.org_id, body.user_id), actor, uow)
     return OrgsRemoveMemberResponse()

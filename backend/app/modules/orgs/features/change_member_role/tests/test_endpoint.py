@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import text
 
 from app.modules.orgs.persistence.repositories import SqlMembershipRepository
 from app.persistence.session import commit_session, get_sessionmaker
@@ -41,6 +42,19 @@ async def _change(
 async def _roles(c: AsyncClient, actor: AuthedUser, org_id: str) -> list[tuple[str, str]]:
     r = await c.get("/api/orgs.listMembers", params={"org_id": org_id}, headers=actor.headers)
     return [(m["user_id"], m["role"]) for m in r.json()["members"]]
+
+
+async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]:
+    """The org's membership audit entries as (action, actor_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, changes FROM audit_log"
+                " WHERE org_id = :o AND action LIKE 'org.member_%' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), changes) for a, actor, changes in rows]
 
 
 @pytest.mark.parametrize("old", [Role.OWNER, Role.MEMBER, Role.VIEWER])
@@ -156,3 +170,27 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
         json={"org_id": str(uuid.uuid4()), "user_id": str(uuid.uuid4()), "role": "member"},
     )
     assert r.status_code == 401
+
+
+async def test_role_change_is_audited_with_before_and_after(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, Role.MEMBER)
+
+    await _change(db_client, owner, org_id, other.id, "viewer")
+    await _change(db_client, owner, org_id, other.id, "viewer")  # no change, no entry
+    refused = await _change(db_client, owner, org_id, owner.id, "member")
+
+    assert refused.status_code == 409
+    assert await _member_audit(org_id) == [
+        (
+            "org.member_role_changed",
+            str(owner.id),
+            {
+                "user_id": str(other.id),
+                "before": {"role": "member"},
+                "after": {"role": "viewer"},
+            },
+        )
+    ]
