@@ -1,34 +1,11 @@
 import uuid
-from collections.abc import AsyncIterator
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
 
-from app.persistence.session import commit_session, get_sessionmaker
+from tests.helpers.http import register_and_login
 
 pytestmark = pytest.mark.db
-
-
-@pytest.fixture(autouse=True)
-async def _purge_committed_orgs(db_client: AsyncClient) -> AsyncIterator[None]:
-    """These requests commit for real; other DB tests expect empty org-related tables."""
-    yield
-    async with get_sessionmaker()() as session:
-        for table in ("audit_log", "memberships", "organizations"):
-            await session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
-        await commit_session(session)
-
-
-async def _auth(c: AsyncClient) -> dict[str, str]:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await c.post(
-        "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
-    )
-    assert r.status_code == 200
-    r = await c.post("/api/auth.login", json={"email": email, "password": "s3cretpass"})
-    assert r.status_code == 200
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
 def _slug() -> str:
@@ -36,7 +13,7 @@ def _slug() -> str:
 
 
 async def test_create_returns_org_with_owner_role(db_client: AsyncClient) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     slug = _slug()
     r = await db_client.post(
         "/api/orgs.create", json={"name": "Acme Inc", "slug": slug}, headers=headers
@@ -51,7 +28,7 @@ async def test_create_returns_org_with_owner_role(db_client: AsyncClient) -> Non
 
 
 async def test_create_trims_name(db_client: AsyncClient) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     r = await db_client.post(
         "/api/orgs.create", json={"name": "  Acme  ", "slug": _slug()}, headers=headers
     )
@@ -60,7 +37,7 @@ async def test_create_trims_name(db_client: AsyncClient) -> None:
 
 
 async def test_duplicate_slug_is_409_slug_taken(db_client: AsyncClient) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     slug = _slug()
     first = await db_client.post(
         "/api/orgs.create", json={"name": "One", "slug": slug}, headers=headers
@@ -79,7 +56,7 @@ async def test_duplicate_slug_is_409_slug_taken(db_client: AsyncClient) -> None:
     ["ab", "a" * 41, "Acme", "has_underscore", "-lead", "trail-", "dou--ble", "has space", ""],
 )
 async def test_bad_slug_is_422(db_client: AsyncClient, slug: str) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     r = await db_client.post(
         "/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=headers
     )
@@ -89,7 +66,7 @@ async def test_bad_slug_is_422(db_client: AsyncClient, slug: str) -> None:
 
 @pytest.mark.parametrize("name", ["", "   ", "x" * 81])
 async def test_bad_name_is_422(db_client: AsyncClient, name: str) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     r = await db_client.post(
         "/api/orgs.create", json={"name": name, "slug": _slug()}, headers=headers
     )
@@ -98,7 +75,7 @@ async def test_bad_name_is_422(db_client: AsyncClient, name: str) -> None:
 
 
 async def test_unknown_field_is_422(db_client: AsyncClient) -> None:
-    headers = await _auth(db_client)
+    headers = (await register_and_login(db_client)).headers
     r = await db_client.post(
         "/api/orgs.create", json={"name": "Acme", "slug": _slug(), "x": 1}, headers=headers
     )
