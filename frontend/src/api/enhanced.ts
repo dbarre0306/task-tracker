@@ -1,8 +1,14 @@
 import { generatedApi } from './generated'
 
 // Cache tags (providesTags / invalidatesTags) and optimistic updates are layered on here as
-// stories add endpoints. Nothing to enhance for the skeleton's api.test.
-export const api = generatedApi.enhanceEndpoints({})
+// stories add endpoints.
+export const api = generatedApi.enhanceEndpoints({
+  endpoints: {
+    orgsList: { providesTags: ['Orgs'] },
+    orgsInfo: { providesTags: ['Orgs'] },
+    orgsCreate: { invalidatesTags: ['Orgs'] },
+  },
+})
 
 export const {
   useApiTestQuery,
@@ -10,4 +16,7 @@ export const {
   useAuthLoginMutation,
   useAuthLogoutMutation,
   useUsersMeQuery,
+  useOrgsListQuery,
+  useOrgsInfoQuery,
+  useOrgsCreateMutation,
 } = api
