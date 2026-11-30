@@ -98,6 +98,30 @@ async def test_unknown_email_is_a_clear_error_and_adds_nobody(db_client: AsyncCl
     assert [m["user_id"] for m in listed.json()["members"]] == [str(owner.id)]
 
 
+@pytest.mark.parametrize("role", ["owner", "member", "viewer"])
+async def test_adding_an_existing_member_is_a_clear_error_and_changes_nothing(
+    db_client: AsyncClient, role: str
+) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner, "Acme", "acme")
+    await _join(org_id, other, Role.VIEWER)
+
+    r = await _add(db_client, owner, org_id, await _email_of(db_client, other), role)
+    owner_again = await _add(db_client, owner, org_id, await _email_of(db_client, owner), role)
+
+    assert r.status_code == owner_again.status_code == 409
+    assert r.json()["error"] == owner_again.json()["error"] == "already_member"
+    assert r.json()["message"] == "That user is already a member."
+    listed = await db_client.get(
+        "/api/orgs.listMembers", params={"org_id": org_id}, headers=owner.headers
+    )
+    assert [(m["user_id"], m["role"]) for m in listed.json()["members"]] == [
+        (str(owner.id), "owner"),
+        (str(other.id), "viewer"),
+    ]
+
+
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.addMember",

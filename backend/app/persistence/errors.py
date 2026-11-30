@@ -10,6 +10,7 @@ KNOWN_CONSTRAINTS: dict[str, tuple[str, str]] = {
     "uq_users_email": ("email_taken", "Email already registered."),
     "uq_password_credentials_email": ("email_taken", "Email already registered."),
     "uq_organizations_slug": ("slug_taken", "Slug already in use."),
+    "uq_memberships_user_id_org_id": ("already_member", "That user is already a member."),
 }
 
 

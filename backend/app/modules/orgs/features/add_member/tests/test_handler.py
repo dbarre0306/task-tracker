@@ -20,6 +20,9 @@ class FakeMemberships:
     async def add(self, membership: Membership) -> None:
         self.added.append(membership)
 
+    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
+        return next((m for m in self.added if (m.user_id, m.org_id) == (user_id, org_id)), None)
+
 
 def _fake_get_user_by_email(*dtos: UserDTO):  # type: ignore[no-untyped-def]
     async def get_user_by_email(email: str) -> UserDTO | None:
@@ -57,3 +60,32 @@ async def test_unknown_email_adds_nobody() -> None:
 
     assert exc.value.code == "user_not_found"
     assert memberships.added == []
+
+
+async def test_existing_member_is_rejected_and_keeps_their_role() -> None:
+    org_id, ann = uuid.uuid4(), _ann()
+    memberships = FakeMemberships()
+    uow = fake_uow(
+        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+    )
+    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), uow)
+
+    with pytest.raises(DomainValidationError) as exc:
+        await handler.handle(AddMember(org_id, "ann@x.com", Role.OWNER), uow)
+
+    assert exc.value.code == "already_member"
+    [only] = memberships.added
+    assert only.role == Role.VIEWER
+
+
+async def test_member_of_another_org_can_be_added() -> None:
+    ann = _ann()
+    memberships = FakeMemberships()
+    uow = fake_uow(
+        AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email(ann)
+    )
+    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), uow)
+
+    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), uow)
+
+    assert len(memberships.added) == 2

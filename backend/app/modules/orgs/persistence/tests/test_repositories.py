@@ -155,6 +155,22 @@ async def test_duplicate_slug_translates_to_slug_taken(db_session: AsyncSession)
     assert translated.code == "slug_taken"
 
 
+async def test_duplicate_membership_translates_to_already_member(
+    db_session: AsyncSession,
+) -> None:
+    user = await insert_user(db_session)
+    org = await insert_organization(db_session)
+    await insert_membership(db_session, user.id, org.id)
+
+    with pytest.raises(IntegrityError) as exc:
+        await insert_membership(db_session, user.id, org.id, Role.VIEWER)
+
+    translated = translate(exc.value)
+    assert isinstance(translated, DomainValidationError)
+    assert translated.code == "already_member"
+    assert translated.message == "That user is already a member."
+
+
 async def test_membership_list_for_org_is_scoped_and_ordered_by_join_time(
     db_session: AsyncSession,
 ) -> None:
