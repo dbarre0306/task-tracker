@@ -17,7 +17,4 @@ async def users_me(
     actor: Actor = Depends(current_actor),
 ) -> UsersMeResponse:
     user = await handler.handle(actor, uow)
-    # S1 has no projects yet; S2 fills memberships.
-    return UsersMeResponse(
-        user=UserOut(id=user.id, email=user.email, full_name=user.full_name), memberships=[]
-    )
+    return UsersMeResponse(user=UserOut(id=user.id, email=user.email, full_name=user.full_name))

@@ -29,7 +29,7 @@ describe('baseQueryWithReauth', () => {
         const h = request.headers.get('authorization')
         seen.push(h)
         if (h === 'Bearer old') return expired()
-        return HttpResponse.json({ ok: true, user, memberships: [] })
+        return HttpResponse.json({ ok: true, user })
       }),
       http.post('/api/auth.refresh', () => {
         refreshCalls++
@@ -53,7 +53,7 @@ describe('baseQueryWithReauth', () => {
       }),
       http.get('/api/users.me', ({ request }) => {
         if (request.headers.get('authorization') === 'Bearer old') return expired()
-        return HttpResponse.json({ ok: true, user, memberships: [] })
+        return HttpResponse.json({ ok: true, user })
       }),
       http.post('/api/auth.refresh', async () => {
         refreshCalls++

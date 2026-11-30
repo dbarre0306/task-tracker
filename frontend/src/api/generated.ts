@@ -204,9 +204,7 @@ export type OrgsListResponse = {
   orgs: OrgOut[];
   response_metadata: ResponseMetadata;
 };
-export type MembershipOut = {};
 export type UsersMeResponse = {
-  memberships: MembershipOut[];
   ok?: true;
   user: UserOut;
 };

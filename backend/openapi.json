@@ -212,12 +212,6 @@
         "title": "LivenessResponse",
         "type": "object"
       },
-      "MembershipOut": {
-        "description": "Placeholder; S2 adds project membership fields.",
-        "properties": {},
-        "title": "MembershipOut",
-        "type": "object"
-      },
       "OrgInfo": {
         "properties": {
           "id": {
@@ -415,13 +409,6 @@
       },
       "UsersMeResponse": {
         "properties": {
-          "memberships": {
-            "items": {
-              "$ref": "#/components/schemas/MembershipOut"
-            },
-            "title": "Memberships",
-            "type": "array"
-          },
           "ok": {
             "const": true,
             "default": true,
@@ -433,8 +420,7 @@
           }
         },
         "required": [
-          "user",
-          "memberships"
+          "user"
         ],
         "title": "UsersMeResponse",
         "type": "object"

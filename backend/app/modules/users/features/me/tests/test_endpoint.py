@@ -21,7 +21,7 @@ def _bearer(user_id: uuid.UUID) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def test_me_returns_user_and_empty_memberships(db_client: AsyncClient) -> None:
+async def test_me_returns_only_the_user(db_client: AsyncClient) -> None:
     email = f"{uuid.uuid4().hex}@example.com"
     r = await db_client.post(
         "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
@@ -32,7 +32,7 @@ async def test_me_returns_user_and_empty_memberships(db_client: AsyncClient) -> 
     body = r.json()
     assert body["ok"] is True
     assert body["user"] == {"id": uid, "email": email, "full_name": "Al"}
-    assert body["memberships"] == []
+    assert "memberships" not in body
 
 
 async def test_me_without_bearer_401(db_client: AsyncClient) -> None:
