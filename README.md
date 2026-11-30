@@ -45,6 +45,26 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
   `COOKIE_SECURE=true` adds the
   `Secure` flag to the refresh cookie; set it in production (HTTPS). Also set a real `JWT_SECRET`.
 
+## Organizations and members
+
+Users belong to organizations (`orgs.create`, `orgs.list`, `orgs.info`) with one role per
+membership: `owner`, `member` or `viewer`. Owners manage the team:
+
+- **Methods.** `orgs.listMembers` (a `GET`), `orgs.addMember` (by email, for someone who already has
+  an account, with the role to give), `orgs.changeMemberRole` and `orgs.removeMember`.
+- **Owners only.** Members and viewers get `permission_denied` from all four.
+- **Clear errors.** Adding an unknown email fails with `user_not_found`, and adding someone who is
+  already a member with `already_member`. Demoting or removing the only owner fails with
+  `last_owner`, so an organization always keeps at least one owner.
+- **Audit trail.** Each change records who did what to whom (`org.member_added`,
+  `org.member_role_changed`, `org.member_removed`), including the role before and after for a role
+  change.
+- **Members page.** Owners get a Members button on the organization page, which opens
+  `/orgs/<slug>/members`: a table of name, email and role, with a form to add a person, a role
+  dropdown on each row and a Remove button that asks for confirmation. Controls for the only owner
+  are disabled with an explanation. Members and viewers see no button, and visiting the URL shows
+  them that the page is not available.
+
 ## Layout
 
 - `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `audit`, `webhooks`,
