@@ -33,6 +33,10 @@ class SqlMembershipRepository:
         self._session.add(membership)
         await self._session.flush()
 
+    async def remove(self, membership: Membership) -> None:
+        await self._session.delete(membership)
+        await self._session.flush()
+
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
         stmt = select(Membership).where(
             memberships.c.user_id == user_id, memberships.c.org_id == org_id

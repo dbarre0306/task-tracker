@@ -16,6 +16,7 @@ from app.modules.orgs.features.create_org.rpc_endpoint import router as orgs_cre
 from app.modules.orgs.features.get_org.rpc_endpoint import router as orgs_info
 from app.modules.orgs.features.list_members.rpc_endpoint import router as orgs_list_members
 from app.modules.orgs.features.list_my_orgs.rpc_endpoint import router as orgs_list
+from app.modules.orgs.features.remove_member.rpc_endpoint import router as orgs_remove_member
 from app.modules.registration.features.register.rpc_endpoint import router as auth_register
 from app.modules.users.features.me.rpc_endpoint import router as users_me
 
@@ -34,4 +35,5 @@ ROUTERS: list[APIRouter] = [
     orgs_list_members,
     orgs_add_member,
     orgs_change_member_role,
+    orgs_remove_member,
 ]

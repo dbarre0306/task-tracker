@@ -21,6 +21,10 @@ class MembershipRepository(Protocol):
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None: ...
 
+    async def remove(self, membership: Membership) -> None:
+        """Delete the membership, ending the user's access to the org."""
+        ...
+
     async def list_for_user(
         self, user_id: uuid.UUID, *, limit: int, cursor: str | None
     ) -> tuple[list[OrgWithRole], str]:
