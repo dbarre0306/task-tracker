@@ -36,6 +36,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.authRegisterRequest,
       }),
     }),
+    orgsCreate: build.mutation<OrgsCreateApiResponse, OrgsCreateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/orgs.create`,
+        method: "POST",
+        body: queryArg.orgsCreateRequest,
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -73,6 +80,11 @@ export type AuthRegisterApiResponse =
   /** status 200 Successful Response */ AuthRegisterResponse;
 export type AuthRegisterApiArg = {
   authRegisterRequest: AuthRegisterRequest;
+};
+export type OrgsCreateApiResponse =
+  /** status 200 Successful Response */ OrgsCreateResponse;
+export type OrgsCreateApiArg = {
+  orgsCreateRequest: OrgsCreateRequest;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -132,6 +144,21 @@ export type AuthRegisterRequest = {
   full_name: string;
   password: string;
 };
+export type Role = "owner" | "member" | "viewer";
+export type OrgOut = {
+  id: string;
+  name: string;
+  role: Role;
+  slug: string;
+};
+export type OrgsCreateResponse = {
+  ok?: true;
+  org: OrgOut;
+};
+export type OrgsCreateRequest = {
+  name: string;
+  slug: string;
+};
 export type MembershipOut = {};
 export type UsersMeResponse = {
   memberships: MembershipOut[];
@@ -150,6 +177,7 @@ export const {
   useAuthLogoutMutation,
   useAuthRefreshMutation,
   useAuthRegisterMutation,
+  useOrgsCreateMutation,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,
