@@ -49,7 +49,7 @@ describe('MembersPage', () => {
     ).toEqual(['Name', 'Email', 'Role'])
     const row = within(await within(table).findByRole('row', { name: /Grace Hopper/ }))
     expect(row.getByText('grace@navy.mil')).toBeInTheDocument()
-    expect(row.getByText('viewer')).toBeInTheDocument()
+    expect(row.getByRole('combobox', { name: /role for grace hopper/i })).toHaveValue('viewer')
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
 
@@ -153,5 +153,50 @@ describe('MembersPage', () => {
     expect(email).toHaveAccessibleDescription(error.textContent ?? '')
     expect(email).toHaveValue('grace@navy.mil')
     expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
+  it("changes a member's role from the table and shows the new role", async () => {
+    let role = 'viewer'
+    let body: unknown
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, { ...grace, role }] }),
+      ),
+      http.post('/api/orgs.changeMemberRole', async ({ request }) => {
+        body = await request.json()
+        role = 'member'
+        return HttpResponse.json({ ok: true, member: { ...grace, role } })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
+    await u.selectOptions(select, 'member')
+
+    await waitFor(() => expect(select).toHaveValue('member'))
+    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'member' })
+  })
+
+  it('explains a refused role change and leaves the table unchanged', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.changeMemberRole', () =>
+        HttpResponse.json(
+          { ok: false, error: 'last_owner', message: 'x', details: null },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: /role for ada lovelace/i })
+    await u.selectOptions(select, 'member')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i)
+    expect(select).toHaveValue('owner')
   })
 })

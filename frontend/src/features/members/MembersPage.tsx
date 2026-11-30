@@ -1,9 +1,17 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { useOrgsListQuery, useOrgsListMembersQuery } from '@/api/enhanced'
+import {
+  useOrgsChangeMemberRoleMutation,
+  useOrgsListMembersQuery,
+  useOrgsListQuery,
+} from '@/api/enhanced'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { apiError } from '@/api/errors'
+import type { Role } from '@/api/generated'
 import { AddMemberForm } from './AddMemberForm'
+import { ROLES } from './schemas'
 
 export function MembersPage() {
   const { orgSlug } = useParams()
@@ -40,6 +48,19 @@ function NotAvailable({ orgSlug }: { orgSlug: string }) {
 
 function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
   const { data, isLoading, isError } = useOrgsListMembersQuery({ orgId })
+  const [changeRole] = useOrgsChangeMemberRoleMutation()
+  const [roleError, setRoleError] = useState<string | null>(null)
+
+  const onRoleChange = async (userId: string, role: Role) => {
+    setRoleError(null)
+    try {
+      await changeRole({
+        orgsChangeMemberRoleRequest: { org_id: orgId, user_id: userId, role },
+      }).unwrap()
+    } catch (err) {
+      setRoleError(roleChangeMessage(apiError(err).code))
+    }
+  }
 
   return (
     <section className="space-y-4">
@@ -49,6 +70,11 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
       {isError && (
         <p role="alert" className="text-destructive">
           Could not load members.
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="text-sm text-destructive">
+          {roleError}
         </p>
       )}
       {data && (
@@ -65,7 +91,20 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
               <tr key={m.user_id} className="border-b">
                 <td className="py-2">{m.full_name}</td>
                 <td className="py-2">{m.email}</td>
-                <td className="py-2">{m.role}</td>
+                <td className="py-2">
+                  <select
+                    aria-label={`Role for ${m.full_name}`}
+                    value={m.role}
+                    onChange={(e) => void onRoleChange(m.user_id, e.target.value as Role)}
+                    className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm"
+                  >
+                    {ROLES.map((role) => (
+                      <option key={role} value={role}>
+                        {role}
+                      </option>
+                    ))}
+                  </select>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -73,4 +112,9 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
       )}
     </section>
   )
+}
+
+function roleChangeMessage(code: string | undefined): string {
+  if (code === 'last_owner') return 'An organization needs at least one owner.'
+  return 'Could not change the role. Please try again.'
 }
