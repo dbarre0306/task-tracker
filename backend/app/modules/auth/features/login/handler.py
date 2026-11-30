@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.login.unit_of_work import LoginUnitOfWork
-from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user
+from app.modules.users.features.get_user.local_endpoint import UserDTO
 from app.shared.domain.errors import AuthError
 from app.shared.domain.values import Email
 from app.shared.security import (
@@ -54,7 +54,7 @@ async def handle(
         raise _invalid()
     if not verify_password(cmd.password, credential.password_hash):
         raise _invalid()
-    user = await get_user(uow, credential.user_id)
+    user = await uow.get_user(credential.user_id)
     if user is None or not user.is_active:
         raise _invalid()
 

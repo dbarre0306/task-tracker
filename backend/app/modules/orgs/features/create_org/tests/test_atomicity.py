@@ -5,7 +5,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from app.modules.orgs.features.create_org import handler
+from app.modules.orgs.features.create_org import unit_of_work
 from app.persistence.session import get_sessionmaker
 from app.shared.domain.errors import DomainValidationError
 from tests.helpers.http import register_and_login
@@ -27,7 +27,7 @@ async def test_audit_failure_rolls_back_org_and_membership(
     async def failing_record_entry(*args: object, **kwargs: object) -> None:
         raise DomainValidationError("audit_failed", "x")
 
-    monkeypatch.setattr(handler, "record_entry", failing_record_entry)
+    monkeypatch.setattr(unit_of_work, "record_entry", failing_record_entry)
     r = await db_client.post(
         "/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers
     )

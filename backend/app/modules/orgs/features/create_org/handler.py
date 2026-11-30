@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.org_with_role import OrgWithRole
 from app.modules.orgs.domain.organization import Organization
@@ -20,8 +19,7 @@ async def handle(cmd: CreateOrg, actor: Actor, uow: CreateOrgUnitOfWork) -> OrgW
     org = Organization(name=cmd.name, slug=cmd.slug)
     await uow.organizations.add(org)
     await uow.memberships.add(Membership(user_id=actor.user_id, org_id=org.id, role=Role.OWNER))
-    await record_entry(
-        uow,
+    await uow.record_entry(
         org_id=org.id,
         actor_id=actor.user_id,
         action="org.created",

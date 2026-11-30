@@ -3,6 +3,9 @@
 Any file under `<modules_root>/<module>/` may import another module only through a feature's
 `local_endpoint.py`, and a file inside `features/<slice>/` may not import a sibling slice. Import
 direction between modules is enforced separately by import-linter's `layers` contract.
+
+A slice's `handler.py` reaches other modules only through its unit of work, which wraps the local
+endpoints; it may import just their DTO types (names ending in `DTO`) for annotations.
 """
 
 import ast
@@ -58,6 +61,8 @@ def find_violations(modules_root: Path) -> list[str]:
                 if not (sub == "features" and segs[5] == "local_endpoint"):
                     # only a feature's local_endpoint is importable
                     offending.add(".".join(segs[: 6 if sub == "features" else 4]))
+                elif path.name == "handler.py" and len(segs) == 7 and not segs[6].endswith("DTO"):
+                    offending.add(imported)  # handlers call other modules via their unit of work
             elif slice_name is not None and sub == "features" and len(segs) >= 5:
                 if segs[4] != slice_name:  # sibling slice of the same module
                     offending.add(".".join(segs[:5]))
@@ -96,10 +101,35 @@ def test_detects_cross_module_features_import(tmp_path: Path) -> None:
 def test_allows_cross_module_local_endpoint_import_and_own_slice(tmp_path: Path) -> None:
     _write(
         tmp_path,
-        "registration/features/register/handler.py",
+        "registration/features/register/unit_of_work.py",
         "from app.modules.auth.features.create_password_credential.local_endpoint import x\n"
         "from app.modules.users.features.get_user import local_endpoint\n"
         "from app.modules.registration.features.register import schemas\n",
+    )
+    assert find_violations(tmp_path) == []
+
+
+def test_detects_handler_importing_a_local_endpoint_function(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.features.get_user.local_endpoint import get_user\n",
+    )
+    assert len(find_violations(tmp_path)) == 1
+
+
+def test_allows_handler_importing_a_dto_and_unit_of_work_importing_a_local_endpoint(
+    tmp_path: Path,
+) -> None:
+    _write(
+        tmp_path,
+        "auth/features/login/handler.py",
+        "from app.modules.users.features.get_user.local_endpoint import UserDTO\n",
+    )
+    _write(
+        tmp_path,
+        "auth/features/login/unit_of_work.py",
+        "from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user\n",
     )
     assert find_violations(tmp_path) == []
 

@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 
 from app.modules.auth.domain.refresh_token import RefreshToken
 from app.modules.auth.features.refresh.unit_of_work import RefreshUnitOfWork
-from app.modules.users.features.get_user.local_endpoint import get_user
 from app.shared.domain.errors import AuthError
 from app.shared.security import create_access_token, hash_refresh_token, new_refresh_token
 
@@ -49,7 +48,7 @@ async def handle(
         raise TokenAlreadyUsed("invalid_auth", "Invalid or expired session.")
     if not token.is_usable(now):
         raise _invalid()
-    user = await get_user(uow, token.user_id)
+    user = await uow.get_user(token.user_id)
     if user is None or not user.is_active:
         raise _invalid()
 

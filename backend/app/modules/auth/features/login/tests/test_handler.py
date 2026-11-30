@@ -9,7 +9,6 @@ from app.modules.auth.features.login import handler
 from app.modules.auth.features.login.handler import AuthTimings, Login
 from app.modules.auth.features.login.unit_of_work import LoginUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
-from app.persistence.unit_of_work import UnitOfWork
 from app.shared.domain.errors import AuthError
 from app.shared.security import DUMMY_HASH, decode_access_token, hash_password, hash_refresh_token
 from tests.helpers.uow import fake_uow
@@ -40,24 +39,25 @@ def _user(active: bool = True) -> UserDTO:
     return UserDTO(id=USER_ID, email="alice@x.com", full_name="Alice", is_active=active)
 
 
-def _setup(monkeypatch: pytest.MonkeyPatch, *users: UserDTO) -> tuple[LoginUnitOfWork, FakeTokens]:
-    """A unit of work with fake repositories, and the users local endpoint faked to match."""
+def _setup(*users: UserDTO) -> tuple[LoginUnitOfWork, FakeTokens]:
+    """A unit of work with fake repositories, and the users lookup faked to match."""
     by_id = {u.id: u for u in users}
 
-    async def get_user(uow: UnitOfWork, user_id: uuid.UUID) -> UserDTO | None:
+    async def get_user(user_id: uuid.UUID) -> UserDTO | None:
         return by_id.get(user_id)
 
-    monkeypatch.setattr(handler, "get_user", get_user)
     tokens = FakeTokens()
     credentials = FakeCredentials(
         *(PasswordCredential(u.id, u.email, hash_password("s3cretpass")) for u in users)
     )
-    uow = fake_uow(LoginUnitOfWork, credentials=credentials, refresh_tokens=tokens)
+    uow = fake_uow(
+        LoginUnitOfWork, credentials=credentials, refresh_tokens=tokens, get_user=get_user
+    )
     return uow, tokens
 
 
-async def test_success_stores_refresh_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    uow, tokens = _setup(monkeypatch, _user())
+async def test_success_stores_refresh_token() -> None:
+    uow, tokens = _setup(_user())
     result = await handler.handle(Login("Alice@x.com", "s3cretpass"), uow, NOW, TIMINGS)
     assert decode_access_token(result.access_token, NOW, SECRET) == USER_ID
     assert result.user == _user()
@@ -68,8 +68,8 @@ async def test_success_stores_refresh_token(monkeypatch: pytest.MonkeyPatch) -> 
     assert stored.family_id
 
 
-async def test_family_id_new_per_login(monkeypatch: pytest.MonkeyPatch) -> None:
-    uow, tokens = _setup(monkeypatch, _user())
+async def test_family_id_new_per_login() -> None:
+    uow, tokens = _setup(_user())
     await handler.handle(Login("alice@x.com", "s3cretpass"), uow, NOW, TIMINGS)
     await handler.handle(Login("alice@x.com", "s3cretpass"), uow, NOW, TIMINGS)
     a, b = tokens.added
@@ -84,10 +84,8 @@ async def test_family_id_new_per_login(monkeypatch: pytest.MonkeyPatch) -> None:
         ([_user(active=False)], "s3cretpass"),
     ],
 )
-async def test_invalid_credentials(
-    monkeypatch: pytest.MonkeyPatch, users: list[UserDTO], password: str
-) -> None:
-    uow, tokens = _setup(monkeypatch, *users)
+async def test_invalid_credentials(users: list[UserDTO], password: str) -> None:
+    uow, tokens = _setup(*users)
     with pytest.raises(AuthError) as exc:
         await handler.handle(Login("alice@x.com", password), uow, NOW, TIMINGS)
     assert exc.value.code == "invalid_credentials"
@@ -103,7 +101,7 @@ async def test_unknown_email_still_verifies_against_dummy_hash(
         calls.append(hashed)
         return False
 
-    uow, _ = _setup(monkeypatch)
+    uow, _ = _setup()
     monkeypatch.setattr(handler, "verify_password", spy)
     with pytest.raises(AuthError):
         await handler.handle(Login("nobody@x.com", "whatever1"), uow, NOW, TIMINGS)

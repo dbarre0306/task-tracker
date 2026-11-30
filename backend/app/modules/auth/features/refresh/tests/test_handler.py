@@ -10,7 +10,6 @@ from app.modules.auth.features.refresh import handler
 from app.modules.auth.features.refresh.handler import AuthTimings, Refresh
 from app.modules.auth.features.refresh.unit_of_work import RefreshUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
-from app.persistence.unit_of_work import UnitOfWork
 from app.shared.domain.errors import AuthError
 from app.shared.security import decode_access_token, hash_refresh_token
 
@@ -36,8 +35,7 @@ class FakeTokens:
 
 
 class FakeUoW(RefreshUnitOfWork):
-    """Fake token repository behind the real unit of work type; `user` backs the faked
-    users local endpoint (see `_fake_users_endpoint`)."""
+    """Fake token repository and users lookup behind the real unit of work type."""
 
     def __init__(self, token: RefreshToken | None, user: UserDTO | None) -> None:
         super().__init__(cast(AsyncSession, None))
@@ -48,14 +46,8 @@ class FakeUoW(RefreshUnitOfWork):
     def refresh_tokens(self) -> Any:
         return self.tokens
 
-
-@pytest.fixture(autouse=True)
-def _fake_users_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def get_user(uow: UnitOfWork, user_id: uuid.UUID) -> UserDTO | None:
-        user = cast(FakeUoW, uow).user
-        return user if user is not None and user.id == user_id else None
-
-    monkeypatch.setattr(handler, "get_user", get_user)
+    async def get_user(self, user_id: uuid.UUID) -> UserDTO | None:
+        return self.user if self.user is not None and self.user.id == user_id else None
 
 
 def _token(**kw: object) -> RefreshToken:
