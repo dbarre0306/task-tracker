@@ -4,13 +4,15 @@ import {
   useOrgsChangeMemberRoleMutation,
   useOrgsListMembersQuery,
   useOrgsListQuery,
+  useOrgsRemoveMemberMutation,
 } from '@/api/enhanced'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { apiError } from '@/api/errors'
-import type { Role } from '@/api/generated'
+import type { MemberOut, Role } from '@/api/generated'
 import { AddMemberForm } from './AddMemberForm'
+import { RemoveMemberDialog } from './RemoveMemberDialog'
 import { ROLES } from './schemas'
 
 export function MembersPage() {
@@ -49,16 +51,30 @@ function NotAvailable({ orgSlug }: { orgSlug: string }) {
 function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
   const { data, isLoading, isError } = useOrgsListMembersQuery({ orgId })
   const [changeRole] = useOrgsChangeMemberRoleMutation()
-  const [roleError, setRoleError] = useState<string | null>(null)
+  const [removeMember] = useOrgsRemoveMemberMutation()
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [pendingRemoval, setPendingRemoval] = useState<MemberOut | null>(null)
 
   const onRoleChange = async (userId: string, role: Role) => {
-    setRoleError(null)
+    setActionError(null)
     try {
       await changeRole({
         orgsChangeMemberRoleRequest: { org_id: orgId, user_id: userId, role },
       }).unwrap()
     } catch (err) {
-      setRoleError(roleChangeMessage(apiError(err).code))
+      setActionError(memberActionMessage(apiError(err).code))
+    }
+  }
+
+  const confirmRemoval = async () => {
+    if (!pendingRemoval) return
+    const { user_id: userId } = pendingRemoval
+    setPendingRemoval(null)
+    setActionError(null)
+    try {
+      await removeMember({ orgsRemoveMemberRequest: { org_id: orgId, user_id: userId } }).unwrap()
+    } catch (err) {
+      setActionError(memberActionMessage(apiError(err).code))
     }
   }
 
@@ -72,9 +88,9 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
           Could not load members.
         </p>
       )}
-      {roleError && (
+      {actionError && (
         <p role="alert" className="text-sm text-destructive">
-          {roleError}
+          {actionError}
         </p>
       )}
       {data && (
@@ -84,6 +100,9 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
               <th className="py-2 font-medium">Name</th>
               <th className="py-2 font-medium">Email</th>
               <th className="py-2 font-medium">Role</th>
+              <th className="py-2">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -105,16 +124,32 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
                     ))}
                   </select>
                 </td>
+                <td className="py-2 text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove ${m.full_name}`}
+                    onClick={() => setPendingRemoval(m)}
+                  >
+                    Remove
+                  </Button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <RemoveMemberDialog
+        memberName={pendingRemoval?.full_name ?? null}
+        orgName={orgName}
+        onConfirm={() => void confirmRemoval()}
+        onCancel={() => setPendingRemoval(null)}
+      />
     </section>
   )
 }
 
-function roleChangeMessage(code: string | undefined): string {
+function memberActionMessage(code: string | undefined): string {
   if (code === 'last_owner') return 'An organization needs at least one owner.'
-  return 'Could not change the role. Please try again.'
+  return 'Could not update the member. Please try again.'
 }

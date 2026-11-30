@@ -46,7 +46,7 @@ describe('MembersPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Name', 'Email', 'Role'])
+    ).toEqual(['Name', 'Email', 'Role', 'Actions'])
     const row = within(await within(table).findByRole('row', { name: /Grace Hopper/ }))
     expect(row.getByText('grace@navy.mil')).toBeInTheDocument()
     expect(row.getByRole('combobox', { name: /role for grace hopper/i })).toHaveValue('viewer')
@@ -198,5 +198,80 @@ describe('MembersPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i)
     expect(select).toHaveValue('owner')
+  })
+
+  it('asks for confirmation before removing, and cancelling changes nothing', async () => {
+    let removed = false
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, grace] }),
+      ),
+      http.post('/api/orgs.removeMember', () => {
+        removed = true
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/remove grace hopper from acme/i)
+    await u.click(within(dialog).getByRole('button', { name: /cancel/i }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(removed).toBe(false)
+    expect(screen.getByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
+  })
+
+  it('removes the member from the table once confirmed', async () => {
+    const members = [ada, grace]
+    let body: unknown
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members })),
+      http.post('/api/orgs.removeMember', async ({ request }) => {
+        body = await request.json()
+        members.pop()
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
+    await u.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /^remove$/i }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('row', { name: /Grace Hopper/ })).not.toBeInTheDocument(),
+    )
+    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('explains a refused removal and keeps the member', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.removeMember', () =>
+        HttpResponse.json(
+          { ok: false, error: 'last_owner', message: 'x', details: null },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: /remove ada lovelace/i }))
+    await u.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /^remove$/i }),
+    )
+
+    expect(await screen.findByText(/at least one owner/i)).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Ada Lovelace/ })).toBeInTheDocument()
   })
 })
