@@ -17,7 +17,7 @@ class FakeOrganizations:
     def __init__(self) -> None:
         self.added: list[Organization] = []
 
-    def add(self, org: Organization) -> None:
+    async def add(self, org: Organization) -> None:
         self.added.append(org)
 
     async def get(self, org_id: uuid.UUID) -> Organization | None:
@@ -28,31 +28,27 @@ class FakeMemberships:
     def __init__(self) -> None:
         self.added: list[Membership] = []
 
-    def add(self, membership: Membership) -> None:
+    async def add(self, membership: Membership) -> None:
         self.added.append(membership)
 
 
 class Recorder:
-    """Stands in for `record_entry`, noting how often the unit of work had flushed by then."""
+    """Stands in for `record_entry`, noting what had been added by the time it ran."""
 
-    def __init__(self) -> None:
+    def __init__(self, organizations: FakeOrganizations, memberships: FakeMemberships) -> None:
         self.calls: list[dict[str, Any]] = []
+        self._organizations = organizations
+        self._memberships = memberships
 
     async def __call__(self, uow: Any, **kwargs: Any) -> None:
-        self.calls.append({"uow": uow, "flushes": uow.flushes, **kwargs})
-
-
-class FlushCounting(CreateOrgUnitOfWork):
-    flushes = 0
-
-    async def flush(self) -> None:
-        self.flushes += 1
+        added = (len(self._organizations.added), len(self._memberships.added))
+        self.calls.append({"uow": uow, "added": added, **kwargs})
 
 
 def _setup(monkeypatch: pytest.MonkeyPatch) -> tuple[Any, FakeOrganizations, FakeMemberships, Any]:
     organizations, memberships = FakeOrganizations(), FakeMemberships()
-    uow = fake_uow(FlushCounting, organizations=organizations, memberships=memberships)
-    recorder = Recorder()
+    uow = fake_uow(CreateOrgUnitOfWork, organizations=organizations, memberships=memberships)
+    recorder = Recorder(organizations, memberships)
     monkeypatch.setattr(handler, "record_entry", recorder)
     return uow, organizations, memberships, recorder
 
@@ -72,7 +68,9 @@ async def test_creates_org_and_owner_membership(monkeypatch: pytest.MonkeyPatch)
     assert result.role is Role.OWNER
 
 
-async def test_records_audit_entry_after_flushing(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_records_audit_entry_after_org_and_membership_are_added(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     uow, organizations, _, recorder = _setup(monkeypatch)
     actor = Actor(uuid.uuid4())
 
@@ -80,7 +78,7 @@ async def test_records_audit_entry_after_flushing(monkeypatch: pytest.MonkeyPatc
 
     (call,) = recorder.calls
     (org,) = organizations.added
-    assert call["flushes"] == 1
+    assert call["added"] == (1, 1)
     assert call["uow"] is uow
     assert call["org_id"] == org.id
     assert call["actor_id"] == actor.user_id

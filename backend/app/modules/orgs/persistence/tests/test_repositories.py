@@ -22,8 +22,7 @@ async def test_organization_add_then_get(db_session: AsyncSession) -> None:
     repo = SqlOrganizationRepository(db_session)
     org = make_organization(name="Acme", slug="acme")
 
-    repo.add(org)
-    await db_session.flush()
+    await repo.add(org)
     db_session.expunge(org)
 
     stored = await repo.get(org.id)
@@ -41,8 +40,7 @@ async def test_membership_add_then_get(db_session: AsyncSession) -> None:
     repo = SqlMembershipRepository(db_session)
     membership = make_membership(user.id, org.id, Role.MEMBER)
 
-    repo.add(membership)
-    await db_session.flush()
+    await repo.add(membership)
     db_session.expunge(membership)
 
     stored = await repo.get(user.id, org.id)

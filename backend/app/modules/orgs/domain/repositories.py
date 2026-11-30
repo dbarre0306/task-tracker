@@ -7,13 +7,17 @@ from app.modules.orgs.domain.organization import Organization
 
 
 class OrganizationRepository(Protocol):
-    def add(self, org: Organization) -> None: ...
+    async def add(self, org: Organization) -> None:
+        """Persist the org so rows that refer to it can follow."""
+        ...
 
     async def get(self, org_id: uuid.UUID) -> Organization | None: ...
 
 
 class MembershipRepository(Protocol):
-    def add(self, membership: Membership) -> None: ...
+    async def add(self, membership: Membership) -> None:
+        """Persist the membership so rows that refer to it can follow."""
+        ...
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None: ...
 

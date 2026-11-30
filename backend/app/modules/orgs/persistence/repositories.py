@@ -15,8 +15,9 @@ class SqlOrganizationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def add(self, org: Organization) -> None:
+    async def add(self, org: Organization) -> None:
         self._session.add(org)
+        await self._session.flush()
 
     async def get(self, org_id: uuid.UUID) -> Organization | None:
         stmt = select(Organization).where(organizations.c.id == org_id)
@@ -27,8 +28,9 @@ class SqlMembershipRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def add(self, membership: Membership) -> None:
+    async def add(self, membership: Membership) -> None:
         self._session.add(membership)
+        await self._session.flush()
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
         stmt = select(Membership).where(
