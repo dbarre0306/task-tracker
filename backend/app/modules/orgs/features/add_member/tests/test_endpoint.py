@@ -80,6 +80,26 @@ async def test_only_owners_may_add(db_client: AsyncClient, role: Role) -> None:
 
     assert r.status_code == 403
     assert r.json()["error"] == "permission_denied"
+    assert "member" not in r.json()
+    listed = await db_client.get(
+        "/api/orgs.listMembers", params={"org_id": org_id}, headers=owner.headers
+    )
+    assert [m["user_id"] for m in listed.json()["members"]] == [str(owner.id), str(other.id)]
+
+
+async def test_non_member_and_unknown_org_are_identical_404s(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    outsider = await register_and_login(db_client)
+    newcomer = await register_and_login(db_client)
+    org_id = await _create(db_client, owner, "Acme", "acme")
+    email = await _email_of(db_client, newcomer)
+
+    foreign = await _add(db_client, outsider, org_id, email)
+    unknown = await _add(db_client, outsider, str(uuid.uuid4()), email)
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert foreign.json() == unknown.json()
+    assert foreign.json()["error"] == "not_found"
 
 
 async def test_unknown_email_is_a_clear_error_and_adds_nobody(db_client: AsyncClient) -> None:
