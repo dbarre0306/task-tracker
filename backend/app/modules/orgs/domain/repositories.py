@@ -29,3 +29,7 @@ class MembershipRepository(Protocol):
         Returns the page and an opaque cursor for the next one, `""` on the last page.
         """
         ...
+
+    async def list_for_org(self, org_id: uuid.UUID) -> list[Membership]:
+        """All memberships of the org, earliest joined first."""
+        ...

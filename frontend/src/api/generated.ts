@@ -60,6 +60,17 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    orgsListMembers: build.query<
+      OrgsListMembersApiResponse,
+      OrgsListMembersApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/orgs.listMembers`,
+        params: {
+          org_id: queryArg.orgId,
+        },
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -113,6 +124,11 @@ export type OrgsListApiResponse =
 export type OrgsListApiArg = {
   cursor?: string;
   limit?: number;
+};
+export type OrgsListMembersApiResponse =
+  /** status 200 Successful Response */ OrgsListMembersResponse;
+export type OrgsListMembersApiArg = {
+  orgId: string;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -204,6 +220,16 @@ export type OrgsListResponse = {
   orgs: OrgOut[];
   response_metadata: ResponseMetadata;
 };
+export type MemberOut = {
+  email: string;
+  full_name: string;
+  role: Role;
+  user_id: string;
+};
+export type OrgsListMembersResponse = {
+  members: MemberOut[];
+  ok?: true;
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -223,6 +249,7 @@ export const {
   useOrgsCreateMutation,
   useOrgsInfoQuery,
   useOrgsListQuery,
+  useOrgsListMembersQuery,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,

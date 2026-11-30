@@ -14,6 +14,10 @@ class SqlUserRepository:
     async def get(self, user_id: uuid.UUID) -> User | None:
         return await self._session.get(User, user_id)
 
+    async def get_many(self, user_ids: list[uuid.UUID]) -> list[User]:
+        result = await self._session.execute(select(User).where(users.c.id.in_(user_ids)))
+        return list(result.scalars())
+
     async def get_by_email(self, email: str) -> User | None:
         result = await self._session.execute(select(User).where(users.c.email == email))
         return result.scalar_one_or_none()

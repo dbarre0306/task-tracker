@@ -40,3 +40,17 @@ async def test_duplicate_email_raises_email_taken(uow: UnitOfWork, session: Asyn
     with pytest.raises(DomainValidationError) as exc:
         await commit_session(session)
     assert exc.value.code == "email_taken"
+
+
+async def test_get_many_returns_only_the_requested_users(
+    uow: UnitOfWork, session: AsyncSession
+) -> None:
+    wanted, other = make_user(), make_user()
+    repo = uow.repo(SqlUserRepository)
+    repo.add(wanted)
+    repo.add(other)
+    await commit_session(session)
+
+    found = await repo.get_many([wanted.id, uuid.uuid4()])
+
+    assert [u.id for u in found] == [wanted.id]
