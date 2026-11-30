@@ -17,6 +17,7 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<AddMemberValues>({
     resolver: zodResolver(addMemberSchema),
@@ -33,7 +34,11 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
       toast.success(`Added ${member.full_name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (status === 429 || code === 'ratelimited') {
+      if (code === 'user_not_found') {
+        setError('email', { message: 'No account exists for that email address' })
+      } else if (code === 'already_member') {
+        setError('email', { message: 'That person is already a member' })
+      } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {
         setFormError('Something went wrong. Please try again.')

@@ -131,4 +131,27 @@ describe('MembersPage', () => {
     expect(await screen.findByText(/email is required/i)).toBeInTheDocument()
     expect(called).toBe(false)
   })
+
+  it.each([
+    ['user_not_found', /no account.*email/i],
+    ['already_member', /already a member/i],
+  ])('shows %s next to the email field and keeps the input', async (code, message) => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.addMember', () =>
+        HttpResponse.json({ ok: false, error: code, message: 'x', details: null }, { status: 409 }),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+    const email = await screen.findByLabelText('Email')
+    await u.type(email, 'grace@navy.mil')
+    await u.click(screen.getByRole('button', { name: /add member/i }))
+
+    const error = await screen.findByText(message)
+    expect(email).toHaveAccessibleDescription(error.textContent ?? '')
+    expect(email).toHaveValue('grace@navy.mil')
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
 })
