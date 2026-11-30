@@ -29,7 +29,7 @@ async def _list(c: AsyncClient, user: AuthedUser, org_id: str) -> Response:
     return await c.get("/api/orgs.listMembers", params={"org_id": org_id}, headers=user.headers)
 
 
-async def test_lists_the_members_of_the_org(db_client: AsyncClient) -> None:
+async def test_owner_lists_the_members_of_the_org(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     colleague = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
@@ -47,6 +47,20 @@ async def test_lists_the_members_of_the_org(db_client: AsyncClient) -> None:
     assert set(body["members"][0]) == {"user_id", "email", "full_name", "role"}
     assert body["members"][0]["full_name"] == "Al"
     assert "@example.com" in body["members"][0]["email"]
+
+
+@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+async def test_only_owners_may_list(db_client: AsyncClient, role: Role) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner, "Acme", "acme")
+    await _join(org_id, other, role)
+
+    r = await _list(db_client, other, org_id)
+
+    assert r.status_code == 403
+    assert r.json()["error"] == "permission_denied"
+    assert "members" not in r.json()
 
 
 async def test_other_orgs_members_are_not_listed(db_client: AsyncClient) -> None:

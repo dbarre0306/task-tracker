@@ -24,7 +24,7 @@ async def orgs_list_members(
     uow: ListMembersUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> OrgsListMembersResponse:
-    await authorize(uow, actor, Action.ORG_READ, org_id=params.org_id)
+    await authorize(uow, actor, Action.ORG_MANAGE, org_id=params.org_id)
     members = await handler.handle(handler.ListMembers(params.org_id), uow)
     return OrgsListMembersResponse(
         members=[
