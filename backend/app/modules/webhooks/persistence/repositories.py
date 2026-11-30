@@ -29,5 +29,6 @@ class SqlDeliveryRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def add(self, delivery: WebhookDelivery) -> None:
+    async def add(self, delivery: WebhookDelivery) -> None:
         self._session.add(delivery)
+        await self._session.flush()

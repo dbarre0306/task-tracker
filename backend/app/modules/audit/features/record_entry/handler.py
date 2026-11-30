@@ -21,7 +21,7 @@ class RecordEntryHandler:
         self._uow = uow
 
     async def handle(self, cmd: RecordEntry) -> None:
-        self._uow.entries.add(
+        await self._uow.entries.add(
             AuditEntry(
                 cmd.org_id, cmd.actor_id, cmd.action, cmd.entity_type, cmd.entity_id, cmd.changes
             )

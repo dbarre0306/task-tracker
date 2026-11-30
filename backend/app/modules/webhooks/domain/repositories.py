@@ -10,4 +10,6 @@ class WebhookRepository(Protocol):
 
 
 class DeliveryRepository(Protocol):
-    def add(self, delivery: WebhookDelivery) -> None: ...
+    async def add(self, delivery: WebhookDelivery) -> None:
+        """Persist the delivery so rows that refer to it can follow."""
+        ...

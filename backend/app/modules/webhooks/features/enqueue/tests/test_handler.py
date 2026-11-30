@@ -19,7 +19,7 @@ class FakeDeliveries:
     def __init__(self) -> None:
         self.added: list[WebhookDelivery] = []
 
-    def add(self, delivery: WebhookDelivery) -> None:
+    async def add(self, delivery: WebhookDelivery) -> None:
         self.added.append(delivery)
 
 

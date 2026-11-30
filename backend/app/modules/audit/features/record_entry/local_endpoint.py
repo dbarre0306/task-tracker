@@ -16,8 +16,7 @@ async def record_entry(
     entity_id: uuid.UUID,
     changes: dict[str, Any],
 ) -> None:
-    """Add an audit entry in the caller's transaction; flushes, never commits."""
+    """Add an audit entry in the caller's transaction."""
     await RecordEntryHandler(uow.derive(RecordEntryUnitOfWork)).handle(
         RecordEntry(org_id, actor_id, action, entity_type, entity_id, changes)
     )
-    await uow.flush()

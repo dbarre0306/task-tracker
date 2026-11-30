@@ -10,7 +10,7 @@ class FakeEntries:
     def __init__(self) -> None:
         self.added: list[AuditEntry] = []
 
-    def add(self, entry: AuditEntry) -> None:
+    async def add(self, entry: AuditEntry) -> None:
         self.added.append(entry)
 
 
