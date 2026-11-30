@@ -16,7 +16,9 @@ export function UserMenu() {
   if (!user) return null
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" />}>{user.full_name}</DropdownMenuTrigger>
+      <DropdownMenuTrigger render={<Button variant="ghost" />}>
+        {user.full_name}
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => void logout()}>Log out</DropdownMenuItem>
       </DropdownMenuContent>
