@@ -68,6 +68,34 @@ async def test_user_who_is_not_a_member_is_404(db_client: AsyncClient) -> None:
     assert await _member_ids(db_client, owner, org_id) == [str(owner.id)]
 
 
+async def test_the_only_owner_cannot_be_removed(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, Role.MEMBER)
+
+    r = await _remove(db_client, owner, org_id, owner.id)
+
+    assert r.status_code == 409
+    assert r.json()["error"] == "last_owner"
+    assert r.json()["message"] == "An organization needs at least one owner."
+    assert await _member_ids(db_client, owner, org_id) == [str(owner.id), str(other.id)]
+
+
+async def test_an_owner_can_be_removed_when_another_owner_remains(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, Role.OWNER)
+
+    r = await _remove(db_client, other, org_id, owner.id)
+
+    assert r.status_code == 200
+    assert await _member_ids(db_client, other, org_id) == [str(other.id)]
+
+
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.removeMember",
