@@ -96,6 +96,36 @@ async def test_an_owner_can_be_removed_when_another_owner_remains(
     assert await _member_ids(db_client, other, org_id) == [str(other.id)]
 
 
+@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+async def test_only_owners_may_remove_members(db_client: AsyncClient, role: Role) -> None:
+    owner = await register_and_login(db_client)
+    other = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+    await _join(org_id, other, role)
+
+    remove_self = await _remove(db_client, other, org_id, other.id)
+    remove_owner = await _remove(db_client, other, org_id, owner.id)
+
+    for r in (remove_self, remove_owner):
+        assert r.status_code == 403
+        assert r.json()["error"] == "permission_denied"
+    assert await _member_ids(db_client, owner, org_id) == [str(owner.id), str(other.id)]
+
+
+async def test_non_member_and_unknown_org_are_identical_404s(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    outsider = await register_and_login(db_client)
+    org_id = await _create(db_client, owner)
+
+    foreign = await _remove(db_client, outsider, org_id, owner.id)
+    unknown = await _remove(db_client, outsider, str(uuid.uuid4()), owner.id)
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert foreign.json() == unknown.json()
+    assert foreign.json()["error"] == "not_found"
+    assert await _member_ids(db_client, owner, org_id) == [str(owner.id)]
+
+
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.removeMember",
