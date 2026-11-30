@@ -1,0 +1,74 @@
+import { screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { renderApp } from '@/test/render'
+import { server } from '@/test/server'
+
+const acme = {
+  id: '00000000-0000-4000-8000-000000000010',
+  name: 'Acme',
+  slug: 'acme',
+  role: 'owner',
+}
+
+const ada = {
+  user_id: '00000000-0000-4000-8000-000000000001',
+  full_name: 'Ada Lovelace',
+  email: 'a@b.co',
+  role: 'owner',
+}
+const grace = {
+  user_id: '00000000-0000-4000-8000-000000000002',
+  full_name: 'Grace Hopper',
+  email: 'grace@navy.mil',
+  role: 'viewer',
+}
+
+const orgs = (list: unknown[]) =>
+  http.get('/api/orgs.list', () =>
+    HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
+  )
+
+describe('MembersPage', () => {
+  it('lists the members of the org with name, email and role', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('org_id')).toBe(acme.id)
+        return HttpResponse.json({ ok: true, members: [ada, grace] })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+
+    const table = await screen.findByRole('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Name', 'Email', 'Role'])
+    const row = within(await within(table).findByRole('row', { name: /Grace Hopper/ }))
+    expect(row.getByText('grace@navy.mil')).toBeInTheDocument()
+    expect(row.getByText('viewer')).toBeInTheDocument()
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+  })
+
+  it('shows not-found for an org the user does not belong to', async () => {
+    server.use(orgs([acme]))
+    renderApp(['/orgs/nope/members'])
+    expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
+  })
+
+  it('shows an error when the members cannot be loaded', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json(
+          { ok: false, error: 'internal_error', message: 'boom', details: {} },
+          { status: 500 },
+        ),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load members/i)
+  })
+})

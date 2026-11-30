@@ -7,6 +7,7 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
+import { MembersPage } from '@/features/members/MembersPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
+      { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

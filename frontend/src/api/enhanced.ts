@@ -19,4 +19,5 @@ export const {
   useOrgsListQuery,
   useOrgsInfoQuery,
   useOrgsCreateMutation,
+  useOrgsListMembersQuery,
 } = api
