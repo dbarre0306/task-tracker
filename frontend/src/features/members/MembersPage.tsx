@@ -3,6 +3,7 @@ import { useOrgsListQuery, useOrgsListMembersQuery } from '@/api/enhanced'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { AddMemberForm } from './AddMemberForm'
 
 export function MembersPage() {
   const { orgSlug } = useParams()
@@ -43,6 +44,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold tracking-tight">Members of {orgName}</h1>
+      <AddMemberForm orgId={orgId} />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">

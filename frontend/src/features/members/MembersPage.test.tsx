@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '@/test/render'
@@ -89,4 +90,45 @@ describe('MembersPage', () => {
       expect(loaded).toBe(false)
     },
   )
+
+  it('adds a member by email with the chosen role and shows them in the table', async () => {
+    const members = [ada]
+    let body: unknown
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members })),
+      http.post('/api/orgs.addMember', async ({ request }) => {
+        body = await request.json()
+        members.push(grace)
+        return HttpResponse.json({ ok: true, member: grace })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    await u.type(await screen.findByLabelText('Email'), 'grace@navy.mil')
+    await u.selectOptions(screen.getByLabelText('Role'), 'viewer')
+    await u.click(screen.getByRole('button', { name: /add member/i }))
+
+    expect(await screen.findByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
+    expect(body).toEqual({ org_id: acme.id, email: 'grace@navy.mil', role: 'viewer' })
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveValue(''))
+  })
+
+  it('does not call the API when the email is empty', async () => {
+    let called = false
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.addMember', () => {
+        called = true
+        return HttpResponse.json({ ok: true, member: grace })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
+    expect(await screen.findByText(/email is required/i)).toBeInTheDocument()
+    expect(called).toBe(false)
+  })
 })
