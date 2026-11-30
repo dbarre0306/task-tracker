@@ -32,6 +32,7 @@ forbidden_modules =
     app.modules.registration.features
     app.modules.health.features
     app.modules.webhooks.features
+    app.modules.orgs.features
     app.shared.http
 
 [importlinter:contract:persistence-isolated]
@@ -64,6 +65,7 @@ forbidden_modules =
     app.modules.health.features
     app.modules.audit.features
     app.modules.webhooks.features
+    app.modules.orgs.features
     app.shared.http
 ignore_imports =
     # The session test drives real error envelopes through the app's exception handlers.
@@ -246,6 +248,7 @@ source_modules =
     app.modules.webhooks
 forbidden_modules =
     app.modules.orgs.domain
+    app.modules.orgs.features
     app.modules.orgs.persistence
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
