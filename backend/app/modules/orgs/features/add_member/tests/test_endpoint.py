@@ -82,6 +82,22 @@ async def test_only_owners_may_add(db_client: AsyncClient, role: Role) -> None:
     assert r.json()["error"] == "permission_denied"
 
 
+async def test_unknown_email_is_a_clear_error_and_adds_nobody(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create(db_client, owner, "Acme", "acme")
+
+    r = await _add(db_client, owner, org_id, "nobody@example.com")
+
+    assert r.status_code == 409
+    body = r.json()
+    assert body["error"] == "user_not_found"
+    assert body["message"] == "No user has that email address."
+    listed = await db_client.get(
+        "/api/orgs.listMembers", params={"org_id": org_id}, headers=owner.headers
+    )
+    assert [m["user_id"] for m in listed.json()["members"]] == [str(owner.id)]
+
+
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.addMember",

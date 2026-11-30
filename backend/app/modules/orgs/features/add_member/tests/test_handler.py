@@ -1,12 +1,14 @@
 import uuid
 
+import pytest
+
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.org_member import OrgMember
 from app.modules.orgs.features.add_member import handler
 from app.modules.orgs.features.add_member.handler import AddMember
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
 
@@ -50,10 +52,8 @@ async def test_unknown_email_adds_nobody() -> None:
         AddMemberUnitOfWork, memberships=memberships, get_user_by_email=_fake_get_user_by_email()
     )
 
-    try:
+    with pytest.raises(DomainValidationError) as exc:
         await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), uow)
-    except NotFound:
-        pass
-    else:
-        raise AssertionError("expected NotFound")
+
+    assert exc.value.code == "user_not_found"
     assert memberships.added == []
