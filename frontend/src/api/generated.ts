@@ -157,6 +157,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.tasksCreateRequest,
       }),
     }),
+    tasksDelete: build.mutation<TasksDeleteApiResponse, TasksDeleteApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.delete`,
+        method: "POST",
+        body: queryArg.tasksDeleteRequest,
+      }),
+    }),
     tasksGet: build.query<TasksGetApiResponse, TasksGetApiArg>({
       query: (queryArg) => ({
         url: `/api/tasks.get`,
@@ -290,6 +297,11 @@ export type TasksCreateApiResponse =
   /** status 200 Successful Response */ TasksCreateResponse;
 export type TasksCreateApiArg = {
   tasksCreateRequest: TasksCreateRequest;
+};
+export type TasksDeleteApiResponse =
+  /** status 200 Successful Response */ TasksDeleteResponse;
+export type TasksDeleteApiArg = {
+  tasksDeleteRequest: TasksDeleteRequest;
 };
 export type TasksGetApiResponse =
   /** status 200 Successful Response */ TasksGetResponse;
@@ -501,6 +513,12 @@ export type TasksCreateRequest = {
   project_id: string;
   title: string;
 };
+export type TasksDeleteResponse = {
+  ok?: true;
+};
+export type TasksDeleteRequest = {
+  task_id: string;
+};
 export type TasksGetResponse = {
   ok?: true;
   task: TaskOut;
@@ -543,6 +561,7 @@ export const {
   useProjectsListQuery,
   useProjectsRenameMutation,
   useTasksCreateMutation,
+  useTasksDeleteMutation,
   useTasksGetQuery,
   useTasksGetByKeyQuery,
   useTasksListQuery,
