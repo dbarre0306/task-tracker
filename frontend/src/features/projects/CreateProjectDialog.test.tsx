@@ -80,4 +80,68 @@ describe('CreateProjectDialog', () => {
     await u.click(screen.getByRole('button', { name: /^create$/i }))
     expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument()
   })
+
+  it('turns the letters typed into the key into capitals', async () => {
+    const { u } = setup()
+    const key = await screen.findByLabelText('Key')
+    await u.type(key, 'api')
+    expect(key).toHaveValue('API')
+  })
+
+  it('submits the capitalised key', async () => {
+    let body: { key?: string } = {}
+    server.use(
+      http.post('/api/projects.create', async ({ request }) => {
+        body = (await request.json()) as { key: string }
+        return HttpResponse.json({ ok: true, project })
+      }),
+    )
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Api')
+    await u.type(screen.getByLabelText('Key'), 'api')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(body.key).toBe('API')
+  })
+
+  it('keeps the cursor in place when a letter is typed in the middle of the key', async () => {
+    const { u } = setup()
+    const key = await screen.findByLabelText('Key')
+    await u.type(key, 'AI')
+    await u.type(key, 'p', { initialSelectionStart: 1, initialSelectionEnd: 1 })
+    await u.keyboard('x')
+    expect(key).toHaveValue('APXI')
+  })
+
+  it.each(['A', 'ABCDEFG', 'AP1', 'A-B', 'a b'])(
+    'explains the key rule for the invalid key %j without a request',
+    async (typed) => {
+      const spy = vi.fn()
+      server.use(
+        http.post('/api/projects.create', () => {
+          spy()
+          return HttpResponse.json({ ok: true })
+        }),
+      )
+      const { u } = setup()
+      await u.type(await screen.findByLabelText('Name'), 'Api')
+      await u.type(screen.getByLabelText('Key'), typed)
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      expect(await screen.findByText(/two to six capital letters, for example API/i)).toBeVisible()
+      expect(screen.getByLabelText('Key')).toHaveAttribute('aria-invalid', 'true')
+      expect(spy).not.toHaveBeenCalled()
+    },
+  )
+
+  it('clears the key message once the key is fixed', async () => {
+    const { u } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Api')
+    await u.type(screen.getByLabelText('Key'), 'A')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+    await screen.findByText(/two to six capital letters/i)
+    await u.type(screen.getByLabelText('Key'), 'b')
+    await waitFor(() =>
+      expect(screen.queryByText(/two to six capital letters/i)).not.toBeInTheDocument(),
+    )
+  })
 })

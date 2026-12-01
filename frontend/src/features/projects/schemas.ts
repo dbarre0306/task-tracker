@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
-// Mirrors the backend's projects.create name rule. The key's format rule comes with the
-// key-tidying task; for now only presence is checked and the server has the final say.
+// Mirrors the backend's projects.create rules (the server has the final say).
 export const NAME_MAX = 80
+export const KEY_PATTERN = /^[A-Z]{2,6}$/
+export const KEY_RULE = 'A project key must be two to six capital letters, for example API.'
 
 export const createProjectSchema = z.object({
   name: z
@@ -10,6 +11,6 @@ export const createProjectSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(NAME_MAX, `Name is at most ${NAME_MAX} characters`),
-  key: z.string().trim().min(1, 'Key is required'),
+  key: z.string().min(1, 'Key is required').regex(KEY_PATTERN, KEY_RULE),
 })
 export type CreateProjectValues = z.infer<typeof createProjectSchema>

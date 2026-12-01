@@ -40,13 +40,22 @@ export function CreateProjectDialog({ open, orgId, onOpenChange }: Props) {
 function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [createProject, { isLoading }] = useProjectsCreateMutation()
   const [formError, setFormError] = useState<string | null>(null)
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<CreateProjectValues>({
+  const { register, handleSubmit, setValue, formState } = useForm<CreateProjectValues>({
     resolver: zodResolver(createProjectSchema),
     defaultValues: { name: '', key: '' },
+  })
+
+  const { errors, isSubmitted } = formState
+
+  // Capitalise as the user types; anything that is not a letter is left for validation to flag.
+  const keyField = register('key', {
+    onChange: (e: { target: HTMLInputElement }) => {
+      const { value, selectionStart, selectionEnd } = e.target
+      const upper = value.toUpperCase()
+      if (upper === value) return
+      setValue('key', upper, { shouldValidate: isSubmitted })
+      e.target.setSelectionRange(selectionStart, selectionEnd)
+    },
   })
 
   const onSubmit = async (values: CreateProjectValues) => {
@@ -86,7 +95,7 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
         label="Key"
         autoComplete="off"
         error={errors.key?.message}
-        {...register('key')}
+        {...keyField}
       />
       <DialogFooter>
         <Button type="submit" disabled={isLoading}>
