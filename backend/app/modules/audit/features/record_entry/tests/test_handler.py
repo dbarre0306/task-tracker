@@ -1,7 +1,7 @@
 import uuid
 
 from app.modules.audit.domain.audit_entry import AuditEntry
-from app.modules.audit.features.record_entry.handler import RecordEntry, RecordEntryHandler
+from app.modules.audit.features.record_entry.handler import RecordEntry, handle
 from app.modules.audit.features.record_entry.unit_of_work import RecordEntryUnitOfWork
 from tests.helpers.uow import fake_uow
 
@@ -20,8 +20,8 @@ async def test_adds_one_entry_with_the_command_fields() -> None:
     entries = FakeEntries()
     uow = fake_uow(RecordEntryUnitOfWork, entries=entries)
 
-    await RecordEntryHandler(uow).handle(
-        RecordEntry(org_id, actor_id, "org.created", "organization", entity_id, changes)
+    await handle(
+        RecordEntry(org_id, actor_id, "org.created", "organization", entity_id, changes), uow
     )
 
     (entry,) = entries.added

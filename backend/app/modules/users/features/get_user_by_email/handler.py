@@ -9,9 +9,5 @@ class GetUserByEmail:
     email: str
 
 
-class GetUserByEmailHandler:
-    def __init__(self, uow: GetUserByEmailUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: GetUserByEmail) -> User | None:
-        return await self._uow.users.get_by_email(cmd.email)
+async def handle(cmd: GetUserByEmail, uow: GetUserByEmailUnitOfWork) -> User | None:
+    return await uow.users.get_by_email(cmd.email)

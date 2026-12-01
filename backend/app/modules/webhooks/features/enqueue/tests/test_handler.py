@@ -2,7 +2,7 @@ import uuid
 
 from app.modules.webhooks.domain.webhook import Webhook
 from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, WebhookDelivery
-from app.modules.webhooks.features.enqueue.handler import Enqueue, EnqueueHandler
+from app.modules.webhooks.features.enqueue.handler import Enqueue, handle
 from app.modules.webhooks.features.enqueue.unit_of_work import EnqueueUnitOfWork
 from tests.helpers.uow import fake_uow
 
@@ -30,7 +30,7 @@ async def test_adds_a_pending_delivery_per_webhook() -> None:
     deliveries = FakeDeliveries()
     uow = fake_uow(EnqueueUnitOfWork, webhooks=FakeWebhooks(first, second), deliveries=deliveries)
 
-    await EnqueueHandler(uow).handle(Enqueue(org_id, "task.created", {"id": "t1"}))
+    await handle(Enqueue(org_id, "task.created", {"id": "t1"}), uow)
 
     assert [d.webhook_id for d in deliveries.added] == [first.id, second.id]
     for delivery in deliveries.added:
@@ -42,6 +42,6 @@ async def test_no_matching_webhooks_adds_nothing() -> None:
     deliveries = FakeDeliveries()
     uow = fake_uow(EnqueueUnitOfWork, webhooks=FakeWebhooks(), deliveries=deliveries)
 
-    await EnqueueHandler(uow).handle(Enqueue(uuid.uuid4(), "task.created", {}))
+    await handle(Enqueue(uuid.uuid4(), "task.created", {}), uow)
 
     assert deliveries.added == []

@@ -10,9 +10,5 @@ class GetUser:
     user_id: uuid.UUID
 
 
-class GetUserHandler:
-    def __init__(self, uow: GetUserUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: GetUser) -> User | None:
-        return await self._uow.users.get(cmd.user_id)
+async def handle(cmd: GetUser, uow: GetUserUnitOfWork) -> User | None:
+    return await uow.users.get(cmd.user_id)

@@ -10,12 +10,8 @@ class GetUsers:
     user_ids: list[uuid.UUID]
 
 
-class GetUsersHandler:
-    def __init__(self, uow: GetUsersUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: GetUsers) -> list[User]:
-        """The users that exist among `cmd.user_ids`; unknown ids are skipped."""
-        if not cmd.user_ids:
-            return []
-        return await self._uow.users.get_many(cmd.user_ids)
+async def handle(cmd: GetUsers, uow: GetUsersUnitOfWork) -> list[User]:
+    """The users that exist among `cmd.user_ids`; unknown ids are skipped."""
+    if not cmd.user_ids:
+        return []
+    return await uow.users.get_many(cmd.user_ids)

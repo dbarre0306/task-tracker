@@ -3,7 +3,7 @@ import uuid
 from app.modules.auth.domain.password_credential import PasswordCredential
 from app.modules.auth.features.create_password_credential.handler import (
     CreatePasswordCredential,
-    CreatePasswordCredentialHandler,
+    handle,
 )
 from app.modules.auth.features.create_password_credential.unit_of_work import (
     CreatePasswordCredentialUnitOfWork,
@@ -24,9 +24,7 @@ async def test_stores_an_argon2_hash_never_the_password() -> None:
     uow = fake_uow(CreatePasswordCredentialUnitOfWork, credentials=credentials)
     user_id = uuid.uuid4()
 
-    await CreatePasswordCredentialHandler(uow).handle(
-        CreatePasswordCredential(user_id, "a@x.com", "s3cretpass")
-    )
+    await handle(CreatePasswordCredential(user_id, "a@x.com", "s3cretpass"), uow)
 
     (credential,) = credentials.added
     assert (credential.user_id, credential.email) == (user_id, "a@x.com")

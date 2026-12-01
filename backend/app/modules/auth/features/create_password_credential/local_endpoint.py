@@ -2,7 +2,7 @@ import uuid
 
 from app.modules.auth.features.create_password_credential.handler import (
     CreatePasswordCredential,
-    CreatePasswordCredentialHandler,
+    handle,
 )
 from app.modules.auth.features.create_password_credential.unit_of_work import (
     CreatePasswordCredentialUnitOfWork,
@@ -14,7 +14,8 @@ async def create_password_credential(
     uow: UnitOfWork, user_id: uuid.UUID, email: str, password: str
 ) -> None:
     """Hash `password` and add a credential in the caller's transaction; flushes, never commits."""
-    await CreatePasswordCredentialHandler(uow.derive(CreatePasswordCredentialUnitOfWork)).handle(
-        CreatePasswordCredential(user_id, email, password)
+    await handle(
+        CreatePasswordCredential(user_id, email, password),
+        uow.derive(CreatePasswordCredentialUnitOfWork),
     )
     await uow.flush()

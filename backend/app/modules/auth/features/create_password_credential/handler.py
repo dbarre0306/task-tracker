@@ -15,10 +15,6 @@ class CreatePasswordCredential:
     password: str
 
 
-class CreatePasswordCredentialHandler:
-    def __init__(self, uow: CreatePasswordCredentialUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: CreatePasswordCredential) -> None:
-        credential = PasswordCredential(cmd.user_id, cmd.email, hash_password(cmd.password))
-        self._uow.credentials.add(credential)
+async def handle(cmd: CreatePasswordCredential, uow: CreatePasswordCredentialUnitOfWork) -> None:
+    credential = PasswordCredential(cmd.user_id, cmd.email, hash_password(cmd.password))
+    uow.credentials.add(credential)

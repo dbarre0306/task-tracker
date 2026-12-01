@@ -16,13 +16,9 @@ class RecordEntry:
     changes: dict[str, Any]
 
 
-class RecordEntryHandler:
-    def __init__(self, uow: RecordEntryUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: RecordEntry) -> None:
-        await self._uow.entries.add(
-            AuditEntry(
-                cmd.org_id, cmd.actor_id, cmd.action, cmd.entity_type, cmd.entity_id, cmd.changes
-            )
+async def handle(cmd: RecordEntry, uow: RecordEntryUnitOfWork) -> None:
+    await uow.entries.add(
+        AuditEntry(
+            cmd.org_id, cmd.actor_id, cmd.action, cmd.entity_type, cmd.entity_id, cmd.changes
         )
+    )

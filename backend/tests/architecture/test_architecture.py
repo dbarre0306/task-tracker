@@ -138,7 +138,7 @@ def test_detects_cross_module_handler_import(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "auth/features/login/handler.py",
-        "from app.modules.users.features.get_user.handler import GetUserHandler\n",
+        "from app.modules.users.features.get_user.handler import handle\n",
     )
     assert len(find_violations(tmp_path)) == 1
 
@@ -210,6 +210,55 @@ def test_allows_relative_import_within_own_slice(tmp_path: Path) -> None:
         "from . import handler\nfrom .schemas import X\n",
     )
     assert find_violations(tmp_path) == []
+
+
+def handler_classes(modules_root: Path) -> list[str]:
+    """Classes in a slice's `handler.py` that act as the handler (named `*Handler` or defining
+    `handle`). A handler is the module-level `async def handle(cmd, ..., uow)`; commands and
+    results are plain dataclasses and don't count."""
+    found: list[str] = []
+    for path in sorted(modules_root.glob("*/features/*/handler.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            has_handle = any(
+                isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == "handle"
+                for n in node.body
+            )
+            if node.name.endswith("Handler") or has_handle:
+                found.append(f"{path.relative_to(modules_root)} defines class {node.name}")
+    return found
+
+
+def test_handlers_are_functions_not_classes() -> None:
+    assert handler_classes(MODULES) == []
+
+
+def test_detects_handler_class_named_handler(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "users/features/get_user/handler.py",
+        "class GetUserHandler:\n    def __init__(self, uow): ...\n",
+    )
+    assert len(handler_classes(tmp_path)) == 1
+
+
+def test_detects_handler_class_with_handle_method(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "users/features/get_user/handler.py",
+        "class Anything:\n    async def handle(self, cmd): ...\n",
+    )
+    assert len(handler_classes(tmp_path)) == 1
+
+
+def test_allows_handle_function_and_command_dataclasses(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "users/features/get_user/handler.py",
+        "class GetUser: ...\nclass GetUserResult: ...\nasync def handle(cmd, uow): ...\n",
+    )
+    assert handler_classes(tmp_path) == []
 
 
 LINTER = Path(__file__).resolve().parents[2] / ".importlinter"

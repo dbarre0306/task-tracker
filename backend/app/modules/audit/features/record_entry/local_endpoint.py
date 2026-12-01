@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from app.modules.audit.features.record_entry.handler import RecordEntry, RecordEntryHandler
+from app.modules.audit.features.record_entry.handler import RecordEntry, handle
 from app.modules.audit.features.record_entry.unit_of_work import RecordEntryUnitOfWork
 from app.persistence.unit_of_work import UnitOfWork
 
@@ -17,6 +17,7 @@ async def record_entry(
     changes: dict[str, Any],
 ) -> None:
     """Add an audit entry in the caller's transaction."""
-    await RecordEntryHandler(uow.derive(RecordEntryUnitOfWork)).handle(
-        RecordEntry(org_id, actor_id, action, entity_type, entity_id, changes)
+    await handle(
+        RecordEntry(org_id, actor_id, action, entity_type, entity_id, changes),
+        uow.derive(RecordEntryUnitOfWork),
     )

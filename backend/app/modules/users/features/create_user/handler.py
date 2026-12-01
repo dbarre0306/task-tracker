@@ -10,11 +10,7 @@ class CreateUser:
     full_name: str
 
 
-class CreateUserHandler:
-    def __init__(self, uow: CreateUserUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: CreateUser) -> User:
-        user = User(email=cmd.email, full_name=cmd.full_name)
-        self._uow.users.add(user)
-        return user
+async def handle(cmd: CreateUser, uow: CreateUserUnitOfWork) -> User:
+    user = User(email=cmd.email, full_name=cmd.full_name)
+    uow.users.add(user)
+    return user

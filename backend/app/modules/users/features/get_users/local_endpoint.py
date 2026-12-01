@@ -1,6 +1,6 @@
 import uuid
 
-from app.modules.users.features.get_users.handler import GetUsers, GetUsersHandler
+from app.modules.users.features.get_users.handler import GetUsers, handle
 from app.modules.users.features.get_users.unit_of_work import GetUsersUnitOfWork
 from app.modules.users.shared.dto import UserDTO
 from app.persistence.unit_of_work import UnitOfWork
@@ -13,5 +13,5 @@ async def get_users(uow: UnitOfWork, user_ids: list[uuid.UUID]) -> list[UserDTO]
 
     Call from another module with the caller's unit of work; never commits.
     """
-    users = await GetUsersHandler(uow.derive(GetUsersUnitOfWork)).handle(GetUsers(user_ids))
+    users = await handle(GetUsers(user_ids), uow.derive(GetUsersUnitOfWork))
     return [UserDTO.model_validate(u) for u in users]

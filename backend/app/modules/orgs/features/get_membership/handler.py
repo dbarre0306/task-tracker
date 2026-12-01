@@ -11,9 +11,5 @@ class GetMembership:
     org_id: uuid.UUID
 
 
-class GetMembershipHandler:
-    def __init__(self, uow: GetMembershipUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: GetMembership) -> Membership | None:
-        return await self._uow.memberships.get(cmd.user_id, cmd.org_id)
+async def handle(cmd: GetMembership, uow: GetMembershipUnitOfWork) -> Membership | None:
+    return await uow.memberships.get(cmd.user_id, cmd.org_id)

@@ -13,14 +13,10 @@ class Enqueue:
     payload: dict[str, Any]
 
 
-class EnqueueHandler:
-    def __init__(self, uow: EnqueueUnitOfWork) -> None:
-        self._uow = uow
-
-    async def handle(self, cmd: Enqueue) -> None:
-        """One pending delivery per active webhook in the org subscribed to the event."""
-        for hook in await self._uow.webhooks.active_for_event(cmd.org_id, cmd.event):
-            # next_attempt_at stays unset so the database's now() makes it due immediately.
-            await self._uow.deliveries.add(
-                WebhookDelivery(webhook_id=hook.id, event=cmd.event, payload=cmd.payload)
-            )
+async def handle(cmd: Enqueue, uow: EnqueueUnitOfWork) -> None:
+    """One pending delivery per active webhook in the org subscribed to the event."""
+    for hook in await uow.webhooks.active_for_event(cmd.org_id, cmd.event):
+        # next_attempt_at stays unset so the database's now() makes it due immediately.
+        await uow.deliveries.add(
+            WebhookDelivery(webhook_id=hook.id, event=cmd.event, payload=cmd.payload)
+        )
