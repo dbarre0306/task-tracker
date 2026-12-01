@@ -18,3 +18,4 @@ class Project:
         self.name = name
         self.created_at = created_at
         self.updated_at = updated_at
+        self.deleted_at: datetime | None = None
