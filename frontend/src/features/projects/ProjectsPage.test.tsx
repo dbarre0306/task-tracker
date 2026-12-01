@@ -146,6 +146,26 @@ describe('ProjectsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('explains the rename and delete icons with tooltips', async () => {
+    server.use(
+      orgs([{ ...acme, role: 'owner' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+
+    const rename = await screen.findByRole('button', { name: 'Rename Public API' })
+    expect(rename).not.toHaveTextContent(/\S/)
+    await u.hover(rename)
+    expect(await screen.findByText('Rename', {}, { timeout: 3000 })).toBeVisible()
+
+    await u.unhover(rename)
+    await u.hover(screen.getByRole('button', { name: 'Delete Public API' }))
+    expect(await screen.findByText('Delete', {}, { timeout: 3000 })).toBeVisible()
+  })
+
   it('keeps the list as it was when the rename is cancelled', async () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),

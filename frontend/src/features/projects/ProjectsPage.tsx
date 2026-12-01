@@ -1,3 +1,4 @@
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ProjectOut } from '@/api/generated'
@@ -8,6 +9,7 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateProjectDialog } from './CreateProjectDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { RenameProjectDialog } from './RenameProjectDialog'
+import { RowActionButton } from './RowActionButton'
 
 export function ProjectsPage() {
   const { orgSlug } = useParams()
@@ -120,23 +122,19 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
           <td className="py-2">{p.name}</td>
           {onRename && (
             <td className="py-2 text-right">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Rename ${p.name}`}
+              <RowActionButton
+                icon={Pencil}
+                tooltip="Rename"
+                label={`Rename ${p.name}`}
                 onClick={() => onRename(p)}
-              >
-                Rename
-              </Button>
+              />
               {onDelete && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete ${p.name}`}
+                <RowActionButton
+                  icon={Trash2}
+                  tooltip="Delete"
+                  label={`Delete ${p.name}`}
                   onClick={() => onDelete(p)}
-                >
-                  Delete
-                </Button>
+                />
               )}
             </td>
           )}
