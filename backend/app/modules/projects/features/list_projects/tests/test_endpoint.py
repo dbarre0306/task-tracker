@@ -168,3 +168,27 @@ async def test_missing_or_malformed_org_id_is_422(db_client: AsyncClient) -> Non
     missing = await db_client.get("/api/projects.list", headers=user.headers)
     malformed = await _list(db_client, user, "nope")
     assert missing.status_code == malformed.status_code == 422
+
+
+async def test_deleted_projects_drop_out_of_the_list_and_its_pages(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    for key in ("API", "OPS", "WEB"):
+        await _create(db_client, owner, org_id, key)
+    deleted = await db_client.post(
+        "/api/projects.delete", json={"org_id": org_id, "key": "OPS"}, headers=owner.headers
+    )
+    assert deleted.status_code == 200
+
+    first = (await _list(db_client, owner, org_id, limit=1)).json()
+    second = (
+        await _list(
+            db_client, owner, org_id, limit=1, cursor=first["response_metadata"]["next_cursor"]
+        )
+    ).json()
+
+    assert [p["key"] for p in first["projects"]] == ["API"]
+    assert [p["key"] for p in second["projects"]] == ["WEB"]
+    assert second["response_metadata"]["next_cursor"] == ""

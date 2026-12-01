@@ -112,3 +112,18 @@ async def test_missing_or_malformed_arguments_are_422(
     user = await register_and_login(db_client)
     r = await db_client.get("/api/projects.get", params=params, headers=user.headers)
     assert r.status_code == 422
+
+
+async def test_deleted_project_is_not_found(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _create(db_client, owner, org_id, "API")
+    deleted = await db_client.post(
+        "/api/projects.delete", json={"org_id": org_id, "key": "API"}, headers=owner.headers
+    )
+    assert deleted.status_code == 200
+
+    r = await _get(db_client, owner, org_id, "API")
+
+    assert r.status_code == 404
+    assert r.json()["error"] == "not_found"
