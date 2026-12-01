@@ -33,11 +33,11 @@ ORG = uuid.uuid4()
 
 
 async def test_member_returns_membership() -> None:
-    uow = FakeUoW({(USER.user_id, ORG): Role.MEMBER})
+    uow = FakeUoW({(USER.user_id, ORG): Role.CONTRIBUTOR})
 
     membership = await authorize(uow, USER, Action.TASK_WRITE, org_id=ORG)
 
-    assert membership.role is Role.MEMBER
+    assert membership.role is Role.CONTRIBUTOR
 
 
 async def test_non_member_is_not_found() -> None:

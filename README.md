@@ -48,11 +48,11 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
 ## Organizations and members
 
 Users belong to organizations (`orgs.create`, `orgs.list`, `orgs.info`) with one role per
-membership: `owner`, `member` or `viewer`. Owners manage the team:
+membership: `owner`, `contributor` or `viewer`. Owners manage the team:
 
 - **Methods.** `orgs.listMembers` (a `GET`), `orgs.addMember` (by email, for someone who already has
   an account, with the role to give), `orgs.changeMemberRole` and `orgs.removeMember`.
-- **Owners only.** Members and viewers get `permission_denied` from all four.
+- **Owners only.** Contributors and viewers get `permission_denied` from all four.
 - **Clear errors.** Adding an unknown email fails with `user_not_found`, and adding someone who is
   already a member with `already_member`. Demoting or removing the only owner fails with
   `last_owner`, so an organization always keeps at least one owner.
@@ -62,7 +62,7 @@ membership: `owner`, `member` or `viewer`. Owners manage the team:
 - **Members page.** Owners get a Members button on the organization page, which opens
   `/orgs/<slug>/members`: a table of name, email and role, with a form to add a person, a role
   dropdown on each row and a Remove button that asks for confirmation. Controls for the only owner
-  are disabled with an explanation. Members and viewers see no button, and visiting the URL shows
+  are disabled with an explanation. Contributors and viewers see no button, and visiting the URL shows
   them that the page is not available.
 
 ## Layout

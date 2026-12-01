@@ -20,7 +20,7 @@ def test_membership_defaults_wip_limit_to_3() -> None:
 
 
 def test_membership_allows_no_wip_limit() -> None:
-    membership = Membership(uuid.uuid4(), uuid.uuid4(), Role.MEMBER, wip_limit=None)
+    membership = Membership(uuid.uuid4(), uuid.uuid4(), Role.CONTRIBUTOR, wip_limit=None)
 
     assert membership.wip_limit is None
 

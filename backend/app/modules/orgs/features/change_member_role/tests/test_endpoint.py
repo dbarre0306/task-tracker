@@ -57,8 +57,8 @@ async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]
         return [(a, str(actor), changes) for a, actor, changes in rows]
 
 
-@pytest.mark.parametrize("old", [Role.OWNER, Role.MEMBER, Role.VIEWER])
-@pytest.mark.parametrize("new", ["owner", "member", "viewer"])
+@pytest.mark.parametrize("old", [Role.OWNER, Role.CONTRIBUTOR, Role.VIEWER])
+@pytest.mark.parametrize("new", ["owner", "contributor", "viewer"])
 async def test_owner_changes_a_members_role(db_client: AsyncClient, old: Role, new: str) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
@@ -76,12 +76,12 @@ async def test_owner_changes_a_members_role(db_client: AsyncClient, old: Role, n
     ]
 
 
-@pytest.mark.parametrize("new", ["member", "viewer"])
+@pytest.mark.parametrize("new", ["contributor", "viewer"])
 async def test_the_only_owner_cannot_be_demoted(db_client: AsyncClient, new: str) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
     org_id = await _create(db_client, owner)
-    await _join(org_id, other, Role.MEMBER)
+    await _join(org_id, other, Role.CONTRIBUTOR)
 
     r = await _change(db_client, owner, org_id, owner.id, new)
 
@@ -90,7 +90,7 @@ async def test_the_only_owner_cannot_be_demoted(db_client: AsyncClient, new: str
     assert r.json()["message"] == "An organization needs at least one owner."
     assert await _roles(db_client, owner, org_id) == [
         (str(owner.id), "owner"),
-        (str(other.id), "member"),
+        (str(other.id), "contributor"),
     ]
 
 
@@ -102,16 +102,16 @@ async def test_an_owner_can_be_demoted_when_another_owner_remains(
     org_id = await _create(db_client, owner)
     await _join(org_id, other, Role.OWNER)
 
-    r = await _change(db_client, other, org_id, owner.id, "member")
+    r = await _change(db_client, other, org_id, owner.id, "contributor")
 
     assert r.status_code == 200
     assert await _roles(db_client, other, org_id) == [
-        (str(owner.id), "member"),
+        (str(owner.id), "contributor"),
         (str(other.id), "owner"),
     ]
 
 
-@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_change_roles(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
@@ -150,7 +150,7 @@ async def test_user_who_is_not_a_member_is_404(db_client: AsyncClient) -> None:
     stranger = await register_and_login(db_client)
     org_id = await _create(db_client, owner)
 
-    r = await _change(db_client, owner, org_id, stranger.id, "member")
+    r = await _change(db_client, owner, org_id, stranger.id, "contributor")
 
     assert r.status_code == 404
     assert r.json()["error"] == "not_found"
@@ -167,7 +167,7 @@ async def test_unknown_role_is_422(db_client: AsyncClient) -> None:
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.changeMemberRole",
-        json={"org_id": str(uuid.uuid4()), "user_id": str(uuid.uuid4()), "role": "member"},
+        json={"org_id": str(uuid.uuid4()), "user_id": str(uuid.uuid4()), "role": "contributor"},
     )
     assert r.status_code == 401
 
@@ -176,11 +176,11 @@ async def test_role_change_is_audited_with_before_and_after(db_client: AsyncClie
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
     org_id = await _create(db_client, owner)
-    await _join(org_id, other, Role.MEMBER)
+    await _join(org_id, other, Role.CONTRIBUTOR)
 
     await _change(db_client, owner, org_id, other.id, "viewer")
     await _change(db_client, owner, org_id, other.id, "viewer")  # no change, no entry
-    refused = await _change(db_client, owner, org_id, owner.id, "member")
+    refused = await _change(db_client, owner, org_id, owner.id, "contributor")
 
     assert refused.status_code == 409
     assert await _member_audit(org_id) == [
@@ -189,7 +189,7 @@ async def test_role_change_is_audited_with_before_and_after(db_client: AsyncClie
             str(owner.id),
             {
                 "user_id": str(other.id),
-                "before": {"role": "member"},
+                "before": {"role": "contributor"},
                 "after": {"role": "viewer"},
             },
         )

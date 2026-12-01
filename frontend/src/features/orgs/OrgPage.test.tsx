@@ -78,7 +78,7 @@ describe('OrgPage', () => {
     expect(link).toHaveAttribute('href', '/orgs/acme/members')
   })
 
-  it.each(['member', 'viewer'])('hides the members link from a %s', async (role) => {
+  it.each(['contributor', 'viewer'])('hides the members link from a %s', async (role) => {
     server.use(list([{ ...acme, role }]))
     renderApp(['/orgs/acme'])
     await screen.findByRole('heading', { name: 'Acme' })

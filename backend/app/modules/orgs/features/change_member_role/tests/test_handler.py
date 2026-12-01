@@ -51,7 +51,7 @@ def _fake_get_user(*dtos: UserDTO):  # type: ignore[no-untyped-def]
 
 async def test_changes_the_role_and_returns_the_member() -> None:
     org_id, ann = uuid.uuid4(), _ann()
-    membership = Membership(ann.id, org_id, Role.MEMBER)
+    membership = Membership(ann.id, org_id, Role.CONTRIBUTOR)
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
         record_entry=Recorder(),
@@ -70,7 +70,7 @@ async def test_non_member_is_not_found() -> None:
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
         record_entry=Recorder(),
-        memberships=FakeMemberships(Membership(ann.id, uuid.uuid4(), Role.MEMBER)),
+        memberships=FakeMemberships(Membership(ann.id, uuid.uuid4(), Role.CONTRIBUTOR)),
         get_user=_fake_get_user(ann),
     )
 
@@ -89,7 +89,7 @@ async def test_the_only_owner_cannot_be_demoted() -> None:
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
+        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
 
     assert exc.value.code == "last_owner"
     assert membership.role == Role.OWNER
@@ -126,7 +126,7 @@ async def test_the_only_owner_may_be_set_to_owner_again() -> None:
 
 async def test_records_the_role_before_and_after() -> None:
     org_id, ann, recorder = uuid.uuid4(), _ann(), Recorder()
-    membership = Membership(ann.id, org_id, Role.MEMBER)
+    membership = Membership(ann.id, org_id, Role.CONTRIBUTOR)
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
         record_entry=recorder,
@@ -145,7 +145,7 @@ async def test_records_the_role_before_and_after() -> None:
             "entity_id": membership.id,
             "changes": {
                 "user_id": str(ann.id),
-                "before": {"role": "member"},
+                "before": {"role": "contributor"},
                 "after": {"role": "viewer"},
             },
         }
@@ -157,11 +157,11 @@ async def test_setting_the_same_role_records_nothing() -> None:
     uow = fake_uow(
         ChangeMemberRoleUnitOfWork,
         record_entry=recorder,
-        memberships=FakeMemberships(Membership(ann.id, org_id, Role.MEMBER)),
+        memberships=FakeMemberships(Membership(ann.id, org_id, Role.CONTRIBUTOR)),
         get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
+    await handler.handle(ChangeMemberRole(org_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
 
     assert recorder.calls == []
 
@@ -176,6 +176,6 @@ async def test_rejected_demotion_records_nothing() -> None:
     )
 
     with pytest.raises(DomainValidationError):
-        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.MEMBER), ACTOR, uow)
+        await handler.handle(ChangeMemberRole(org_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
 
     assert recorder.calls == []

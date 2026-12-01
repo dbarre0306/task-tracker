@@ -59,7 +59,7 @@ async def test_membership_wip_limit_defaults_to_3(db_session: AsyncSession) -> N
     await db_session.execute(
         text(
             "INSERT INTO memberships (id, user_id, org_id, role) "
-            "VALUES (gen_random_uuid(), :user_id, :org_id, 'member')"
+            "VALUES (gen_random_uuid(), :user_id, :org_id, 'contributor')"
         ),
         {"user_id": user.id, "org_id": org.id},
     )
@@ -69,5 +69,5 @@ async def test_membership_wip_limit_defaults_to_3(db_session: AsyncSession) -> N
     ).scalar_one()
 
     assert membership.wip_limit == 3
-    assert membership.role is Role.MEMBER
+    assert membership.role is Role.CONTRIBUTOR
     assert membership.created_at is not None

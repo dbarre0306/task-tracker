@@ -30,9 +30,9 @@ OWNER_EMAIL = "owner@test.com"
 # (email, role in the Test org or None for no membership)
 ACCOUNTS: list[tuple[str, Role | None]] = [
     (OWNER_EMAIL, Role.OWNER),
-    ("member@test.com", Role.MEMBER),
+    ("contributor@test.com", Role.CONTRIBUTOR),
     ("viewer@test.com", Role.VIEWER),
-    ("member2@test.com", None),
+    ("contributor2@test.com", None),
     ("viewer2@test.com", None),
 ]
 

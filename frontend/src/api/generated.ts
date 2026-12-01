@@ -233,7 +233,7 @@ export type AuthRegisterRequest = {
   full_name: string;
   password: string;
 };
-export type Role = "owner" | "member" | "viewer";
+export type Role = "owner" | "contributor" | "viewer";
 export type MemberOut = {
   email: string;
   full_name: string;

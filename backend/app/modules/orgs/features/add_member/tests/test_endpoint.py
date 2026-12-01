@@ -25,7 +25,7 @@ async def _email_of(c: AsyncClient, user: AuthedUser) -> str:
 
 
 async def _add(
-    c: AsyncClient, actor: AuthedUser, org_id: str, email: str, role: str = "member"
+    c: AsyncClient, actor: AuthedUser, org_id: str, email: str, role: str = "contributor"
 ) -> Response:
     return await c.post(
         "/api/orgs.addMember",
@@ -55,7 +55,7 @@ async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]
         return [(a, str(actor), changes) for a, actor, changes in rows]
 
 
-@pytest.mark.parametrize("role", ["owner", "member", "viewer"])
+@pytest.mark.parametrize("role", ["owner", "contributor", "viewer"])
 async def test_owner_adds_an_existing_user_with_the_chosen_role(
     db_client: AsyncClient, role: str
 ) -> None:
@@ -82,7 +82,7 @@ async def test_owner_adds_an_existing_user_with_the_chosen_role(
     ]
 
 
-@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_add(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
@@ -132,7 +132,7 @@ async def test_unknown_email_is_a_clear_error_and_adds_nobody(db_client: AsyncCl
     assert [m["user_id"] for m in listed.json()["members"]] == [str(owner.id)]
 
 
-@pytest.mark.parametrize("role", ["owner", "member", "viewer"])
+@pytest.mark.parametrize("role", ["owner", "contributor", "viewer"])
 async def test_adding_an_existing_member_is_a_clear_error_and_changes_nothing(
     db_client: AsyncClient, role: str
 ) -> None:
@@ -159,7 +159,7 @@ async def test_adding_an_existing_member_is_a_clear_error_and_changes_nothing(
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.addMember",
-        json={"org_id": str(uuid.uuid4()), "email": "a@example.com", "role": "member"},
+        json={"org_id": str(uuid.uuid4()), "email": "a@example.com", "role": "contributor"},
     )
     assert r.status_code == 401
 

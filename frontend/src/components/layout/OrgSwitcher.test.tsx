@@ -8,7 +8,7 @@ import { setCurrentOrgSlug } from '@/ui/uiSlice'
 
 const orgs = [
   { id: '00000000-0000-4000-8000-000000000010', name: 'Acme', slug: 'acme', role: 'owner' },
-  { id: '00000000-0000-4000-8000-000000000011', name: 'Beta', slug: 'beta', role: 'member' },
+  { id: '00000000-0000-4000-8000-000000000011', name: 'Beta', slug: 'beta', role: 'contributor' },
 ]
 
 function withOrgs() {

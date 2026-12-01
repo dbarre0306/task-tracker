@@ -54,7 +54,7 @@ async def test_keeps_the_order_of_the_memberships() -> None:
     uow = fake_uow(
         ListMembersUnitOfWork,
         memberships=FakeMemberships(
-            Membership(bob.id, org_id, Role.MEMBER), Membership(ann.id, org_id, Role.OWNER)
+            Membership(bob.id, org_id, Role.CONTRIBUTOR), Membership(ann.id, org_id, Role.OWNER)
         ),
         # The users lookup makes no promise about order.
         get_users=_fake_get_users(ann, bob),

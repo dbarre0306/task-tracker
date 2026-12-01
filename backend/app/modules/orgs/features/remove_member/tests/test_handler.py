@@ -42,7 +42,7 @@ class FakeMemberships:
 async def test_removes_the_membership() -> None:
     org_id, user_id = uuid.uuid4(), uuid.uuid4()
     other = Membership(uuid.uuid4(), org_id, Role.OWNER)
-    memberships = FakeMemberships(Membership(user_id, org_id, Role.MEMBER), other)
+    memberships = FakeMemberships(Membership(user_id, org_id, Role.CONTRIBUTOR), other)
     uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
     await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
@@ -52,7 +52,7 @@ async def test_removes_the_membership() -> None:
 
 async def test_non_member_is_not_found() -> None:
     user_id = uuid.uuid4()
-    memberships = FakeMemberships(Membership(user_id, uuid.uuid4(), Role.MEMBER))
+    memberships = FakeMemberships(Membership(user_id, uuid.uuid4(), Role.CONTRIBUTOR))
     uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 
     with pytest.raises(NotFound):
@@ -64,7 +64,7 @@ async def test_non_member_is_not_found() -> None:
 async def test_the_only_owner_cannot_be_removed() -> None:
     org_id, user_id = uuid.uuid4(), uuid.uuid4()
     memberships = FakeMemberships(
-        Membership(user_id, org_id, Role.OWNER), Membership(uuid.uuid4(), org_id, Role.MEMBER)
+        Membership(user_id, org_id, Role.OWNER), Membership(uuid.uuid4(), org_id, Role.CONTRIBUTOR)
     )
     uow = fake_uow(RemoveMemberUnitOfWork, record_entry=Recorder(), memberships=memberships)
 

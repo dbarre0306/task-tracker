@@ -3,12 +3,16 @@ import pytest
 from app.shared.domain.permissions import Action, Role
 
 VIEWER_ACTIONS = {Action.ORG_READ}
-MEMBER_ACTIONS = VIEWER_ACTIONS | {Action.TASK_WRITE, Action.COMMENT_WRITE, Action.PROJECT_WRITE}
+CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {
+    Action.TASK_WRITE,
+    Action.COMMENT_WRITE,
+    Action.PROJECT_WRITE,
+}
 OWNER_ACTIONS = set(Action)
 
 ALLOWED = {
     Role.VIEWER: VIEWER_ACTIONS,
-    Role.MEMBER: MEMBER_ACTIONS,
+    Role.CONTRIBUTOR: CONTRIBUTOR_ACTIONS,
     Role.OWNER: OWNER_ACTIONS,
 }
 
@@ -20,9 +24,9 @@ def test_role_matrix(role: Role, action: Action) -> None:
 
 
 def test_member_cannot_delete_projects_or_manage_org() -> None:
-    assert not Role.MEMBER.can(Action.PROJECT_DELETE)
-    assert not Role.MEMBER.can(Action.ORG_MANAGE)
+    assert not Role.CONTRIBUTOR.can(Action.PROJECT_DELETE)
+    assert not Role.CONTRIBUTOR.can(Action.ORG_MANAGE)
 
 
 def test_role_values_are_stored_names() -> None:
-    assert [r.value for r in Role] == ["owner", "member", "viewer"]
+    assert [r.value for r in Role] == ["owner", "contributor", "viewer"]

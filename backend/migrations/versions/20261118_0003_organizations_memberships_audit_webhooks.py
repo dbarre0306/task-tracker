@@ -73,7 +73,7 @@ def upgrade() -> None:
             "role",
             sa.Enum(
                 "owner",
-                "member",
+                "contributor",
                 "viewer",
                 name="role",
                 native_enum=False,

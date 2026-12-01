@@ -39,14 +39,14 @@ async def test_membership_add_then_get(db_session: AsyncSession) -> None:
     user = await insert_user(db_session)
     org = await insert_organization(db_session)
     repo = SqlMembershipRepository(db_session)
-    membership = make_membership(user.id, org.id, Role.MEMBER)
+    membership = make_membership(user.id, org.id, Role.CONTRIBUTOR)
 
     await repo.add(membership)
     db_session.expunge(membership)
 
     stored = await repo.get(user.id, org.id)
     assert stored is not None
-    assert stored.role is Role.MEMBER
+    assert stored.role is Role.CONTRIBUTOR
 
 
 async def test_membership_get_is_scoped_to_user_and_org(db_session: AsyncSession) -> None:
@@ -75,7 +75,7 @@ async def test_list_for_user_returns_own_orgs_with_role_ordered_by_name(
 ) -> None:
     user = await insert_user(db_session)
     other = await insert_user(db_session)
-    b = await _join(db_session, user.id, "Bravo", Role.MEMBER)
+    b = await _join(db_session, user.id, "Bravo", Role.CONTRIBUTOR)
     a = await _join(db_session, user.id, "Alpha", Role.OWNER)
     await _join(db_session, other.id, "Charlie")
 
@@ -83,7 +83,7 @@ async def test_list_for_user_returns_own_orgs_with_role_ordered_by_name(
         user.id, limit=10, cursor=None
     )
 
-    assert [(i.org.id, i.role) for i in items] == [(a, Role.OWNER), (b, Role.MEMBER)]
+    assert [(i.org.id, i.role) for i in items] == [(a, Role.OWNER), (b, Role.CONTRIBUTOR)]
     assert next_cursor == ""
 
 
@@ -182,7 +182,7 @@ async def test_membership_list_for_org_is_scoped_and_ordered_by_join_time(
     early, late = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
     # Inserted out of order on purpose.
     for user, when in ((second, late), (first, early)):
-        db_session.add(make_membership(user.id, org.id, Role.MEMBER, created_at=when))
+        db_session.add(make_membership(user.id, org.id, Role.CONTRIBUTOR, created_at=when))
     await db_session.flush()
     await insert_membership(db_session, outsider.id, other_org.id)
 

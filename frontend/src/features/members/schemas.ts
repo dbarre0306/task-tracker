@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const ROLES = ['owner', 'member', 'viewer'] as const
+export const ROLES = ['owner', 'contributor', 'viewer'] as const
 
 export const addMemberSchema = z.object({
   email: z.string().trim().min(1, 'Email is required').email('Enter a valid email address'),

@@ -46,7 +46,7 @@ async def test_owner_removes_a_member_who_then_loses_access(db_client: AsyncClie
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
     org_id = await _create(db_client, owner)
-    await _join(org_id, other, Role.MEMBER)
+    await _join(org_id, other, Role.CONTRIBUTOR)
 
     r = await _remove(db_client, owner, org_id, other.id)
 
@@ -73,7 +73,7 @@ async def test_the_only_owner_cannot_be_removed(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
     org_id = await _create(db_client, owner)
-    await _join(org_id, other, Role.MEMBER)
+    await _join(org_id, other, Role.CONTRIBUTOR)
 
     r = await _remove(db_client, owner, org_id, owner.id)
 
@@ -110,7 +110,7 @@ async def _member_audit(org_id: str) -> list[tuple[str, str, dict[str, object]]]
         return [(a, str(actor), changes) for a, actor, changes in rows]
 
 
-@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_remove_members(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)

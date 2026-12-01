@@ -57,7 +57,7 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
     formState: { errors },
   } = useForm<AddMemberValues>({
     resolver: zodResolver(addMemberSchema),
-    defaultValues: { email: '', role: 'member' },
+    defaultValues: { email: '', role: 'contributor' },
   })
 
   const onSubmit = async (values: AddMemberValues) => {

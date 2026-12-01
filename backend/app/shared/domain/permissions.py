@@ -14,7 +14,7 @@ class Action(StrEnum):
 
 class Role(StrEnum):
     OWNER = "owner"
-    MEMBER = "member"
+    CONTRIBUTOR = "contributor"
     VIEWER = "viewer"
 
     def can(self, action: Action) -> bool:
@@ -22,10 +22,10 @@ class Role(StrEnum):
 
 
 _VIEWER = frozenset({Action.ORG_READ})
-_MEMBER = _VIEWER | {Action.TASK_WRITE, Action.COMMENT_WRITE, Action.PROJECT_WRITE}
+_CONTRIBUTOR = _VIEWER | {Action.TASK_WRITE, Action.COMMENT_WRITE, Action.PROJECT_WRITE}
 
 _ALLOWED: dict[Role, frozenset[Action]] = {
     Role.VIEWER: _VIEWER,
-    Role.MEMBER: frozenset(_MEMBER),
+    Role.CONTRIBUTOR: frozenset(_CONTRIBUTOR),
     Role.OWNER: frozenset(Action),
 }

@@ -76,7 +76,7 @@ async def test_unknown_email_adds_nobody() -> None:
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), ACTOR, uow)
+        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.CONTRIBUTOR), ACTOR, uow)
 
     assert exc.value.code == "user_not_found"
     assert memberships.added == []
@@ -152,6 +152,6 @@ async def test_rejected_add_records_nothing() -> None:
     )
 
     with pytest.raises(DomainValidationError):
-        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.MEMBER), ACTOR, uow)
+        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.CONTRIBUTOR), ACTOR, uow)
 
     assert recorder.calls == []

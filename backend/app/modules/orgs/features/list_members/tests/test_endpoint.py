@@ -49,7 +49,7 @@ async def test_owner_lists_the_members_of_the_org(db_client: AsyncClient) -> Non
     assert "@example.com" in body["members"][0]["email"]
 
 
-@pytest.mark.parametrize("role", [Role.MEMBER, Role.VIEWER])
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_list(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)

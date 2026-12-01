@@ -75,7 +75,7 @@ describe('MembersPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load members/i)
   })
 
-  it.each(['member', 'viewer'])(
+  it.each(['contributor', 'viewer'])(
     'tells a %s the page is not available, without loading',
     async (role) => {
       let loaded = false
@@ -188,7 +188,7 @@ describe('MembersPage', () => {
       ),
       http.post('/api/orgs.changeMemberRole', async ({ request }) => {
         body = await request.json()
-        role = 'member'
+        role = 'contributor'
         return HttpResponse.json({ ok: true, member: { ...grace, role } })
       }),
     )
@@ -196,10 +196,10 @@ describe('MembersPage', () => {
     const u = userEvent.setup()
 
     const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
-    await u.selectOptions(select, 'member')
+    await u.selectOptions(select, 'contributor')
 
-    await waitFor(() => expect(select).toHaveValue('member'))
-    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'member' })
+    await waitFor(() => expect(select).toHaveValue('contributor'))
+    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'contributor' })
   })
 
   it('explains a refused role change and leaves the table unchanged', async () => {
@@ -219,7 +219,7 @@ describe('MembersPage', () => {
     const u = userEvent.setup()
 
     const select = await screen.findByRole('combobox', { name: /role for ada lovelace/i })
-    await u.selectOptions(select, 'member')
+    await u.selectOptions(select, 'contributor')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i)
     expect(select).toHaveValue('owner')
