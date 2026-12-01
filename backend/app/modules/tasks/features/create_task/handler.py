@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 
+from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.task import Priority, Task
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
@@ -28,27 +29,41 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
     The task starts as a to-do; priority defaults to medium. An assignee must belong to the
     project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
-    project = await uow.find_project(cmd.project_id)
-    if project is None:
-        raise NotFound("organization")
+    project = await find_project(uow, cmd.project_id)
     await authorize(uow, actor, Action.TASK_WRITE, org_id=project.org_id)
-    if await is_unassignable(uow, cmd.assignee_id, project.org_id):
-        raise DomainValidationError(
-            "invalid_assignee", "The assignee must be a contributor or owner of this organization."
-        )
+    await validate_assignee(uow, cmd.assignee_id, project.org_id)
     number = await uow.tasks.next_number(project.id)
     task = Task(
         project_id=project.id,
+        project_key=project.key,
         number=number,
         title=cmd.title,
         reporter_id=actor.user_id,
         priority=cmd.priority,
+        description=cmd.description,
+        assignee_id=cmd.assignee_id,
+        due_date=cmd.due_date,
     )
-    task.description = cmd.description
-    task.assignee_id = cmd.assignee_id
-    task.due_date = cmd.due_date
     await uow.tasks.add(task)
     return task
+
+
+async def find_project(uow: CreateTaskUnitOfWork, project_id: uuid.UUID) -> ProjectDTO:
+    """The project, or the same `NotFound` as for an org the actor is not in (no id leaks)."""
+    project = await uow.find_project(project_id)
+    if project is None:
+        raise NotFound("organization")
+    return project
+
+
+async def validate_assignee(
+    uow: CreateTaskUnitOfWork, user_id: uuid.UUID | None, org_id: uuid.UUID
+) -> None:
+    """Refuse an assignee who is not a contributor or owner of the org, so nothing is created."""
+    if await is_unassignable(uow, user_id, org_id):
+        raise DomainValidationError(
+            "invalid_assignee", "The assignee must be a contributor or owner of this organization."
+        )
 
 
 async def is_unassignable(

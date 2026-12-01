@@ -74,6 +74,7 @@ async def test_contributor_and_owner_create_a_task(db_client: AsyncClient, role:
     task = r.json()["task"]
     assert uuid.UUID(task["id"])
     assert (task["project_id"], task["title"]) == (project_id, "Fix login")
+    assert task["key"] == f"API-{task['number']}"
     assert (task["status"], task["priority"]) == ("todo", "medium")
     assert task["reporter_id"] == str(member.id)
     assert await _stored() == [

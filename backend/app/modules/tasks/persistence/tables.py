@@ -21,6 +21,7 @@ tasks = Table(
     Column("id", Uuid, primary_key=True),
     Column("project_id", Uuid, ForeignKey("projects.id"), nullable=False, index=True),
     Column("number", Integer, nullable=False),
+    Column("key", String(20), nullable=False),
     Column("title", String(200), nullable=False),
     Column("description", Text, nullable=False, server_default=""),
     Column("status", String(20), nullable=False, server_default="todo"),

@@ -72,6 +72,7 @@ async def test_creates_a_default_task_in_the_project() -> None:
 
     assert tasks.added == [task]
     assert (task.project_id, task.number, task.title) == (project_id, 7, "Fix login")
+    assert task.key == "API-7"
     assert task.reporter_id == actor.user_id
     assert (task.status, task.priority) == (TaskStatus.TODO, Priority.MEDIUM)
     assert (task.description, task.assignee_id, task.due_date) == ("", None, None)

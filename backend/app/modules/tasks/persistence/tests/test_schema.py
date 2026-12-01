@@ -16,7 +16,7 @@ async def _project_and_reporter(session: AsyncSession) -> tuple[uuid.UUID, Task]
     org = await insert_organization(session)
     user = await insert_user(session)
     project = await insert_project(session, org.id)
-    return project.id, Task(project.id, 1, "Fix login", user.id)
+    return project.id, Task(project.id, "API", 1, "Fix login", user.id)
 
 
 async def test_added_task_round_trips_with_defaults(db_session: AsyncSession) -> None:
@@ -25,7 +25,11 @@ async def test_added_task_round_trips_with_defaults(db_session: AsyncSession) ->
     await SqlTaskRepository(db_session).add(task)
 
     stored = (await db_session.execute(select(Task))).scalar_one()
-    assert (stored.number, stored.title, stored.description) == (1, "Fix login", "")
+    assert (stored.number, stored.key, stored.title) == (1, "API", "Fix login")[:1] + (
+        "API-1",
+        "Fix login",
+    )
+    assert stored.description == ""
     assert (stored.status, stored.priority) == (TaskStatus.TODO, Priority.MEDIUM)
     assert (stored.due_date, stored.created_at is not None) == (None, True)
 
@@ -38,7 +42,7 @@ async def test_duplicate_number_in_a_project_violates_uq_tasks_project_id_number
     await repository.add(task)
 
     with pytest.raises(IntegrityError, match="uq_tasks_project_id_number"):
-        await repository.add(Task(task.project_id, 1, "Other", task.reporter_id))
+        await repository.add(Task(task.project_id, "API", 1, "Other", task.reporter_id))
 
 
 async def test_next_number_follows_the_highest_in_that_project(db_session: AsyncSession) -> None:
@@ -47,6 +51,6 @@ async def test_next_number_follows_the_highest_in_that_project(db_session: Async
     assert await repository.next_number(project_id) == 1
 
     await repository.add(task)
-    await repository.add(Task(project_id, 2, "Second", task.reporter_id))
+    await repository.add(Task(project_id, "API", 2, "Second", task.reporter_id))
 
     assert await repository.next_number(project_id) == 3

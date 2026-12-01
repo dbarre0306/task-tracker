@@ -23,6 +23,7 @@ class TaskOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
     number: int
+    key: str
     title: str
     description: str
     status: TaskStatus

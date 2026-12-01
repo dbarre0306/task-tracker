@@ -436,6 +436,7 @@ export type TaskOut = {
   description: string;
   due_date: string | null;
   id: string;
+  key: string;
   number: number;
   priority: Priority;
   project_id: string;
