@@ -554,8 +554,6 @@
         "additionalProperties": false,
         "properties": {
           "key": {
-            "maxLength": 6,
-            "minLength": 1,
             "title": "Key",
             "type": "string"
           },

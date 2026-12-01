@@ -100,3 +100,31 @@ async def test_blank_name_is_422(db_client: AsyncClient) -> None:
     r = await _create(db_client, owner, org_id, name="   ")
 
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize("key", ["A", "ABCDEFG", "api", "Api", "AP1", "A-B", "AP I", "", " API"])
+async def test_malformed_key_is_rejected_with_the_rule(db_client: AsyncClient, key: str) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+
+    r = await _create(db_client, owner, org_id, key=key)
+
+    assert r.status_code == 422
+    assert r.json()["details"]["fields"] == [
+        {
+            "field": "key",
+            "message": "A project key must be two to six capital letters, for example API.",
+        }
+    ]
+    assert await _stored() == []
+
+
+@pytest.mark.parametrize("key", ["AB", "API", "ABCDEF"])
+async def test_two_to_six_capital_letters_are_accepted(db_client: AsyncClient, key: str) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+
+    r = await _create(db_client, owner, org_id, key=key)
+
+    assert r.status_code == 200
+    assert r.json()["project"]["key"] == key

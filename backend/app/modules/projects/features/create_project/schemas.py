@@ -1,12 +1,24 @@
+import re
 import uuid
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic_core import PydanticCustomError
 
 from app.shared.http.rpc import OkResponse, RpcRequest
 
 ProjectName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-ProjectKey = Annotated[str, Field(min_length=1, max_length=6)]
+KEY_PATTERN = re.compile(r"[A-Z]{2,6}")
+KEY_RULE = "A project key must be two to six capital letters, for example API."
+
+
+def check_key_format(key: str) -> str:
+    if KEY_PATTERN.fullmatch(key) is None:
+        raise PydanticCustomError("invalid_project_key", KEY_RULE)
+    return key
+
+
+ProjectKey = Annotated[str, AfterValidator(check_key_format)]
 
 
 class ProjectsCreateRequest(RpcRequest):
