@@ -13,12 +13,12 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_get
 
 router = APIRouter()
 
 
-@rpc_method(router, "orgs.listMembers", response_model=OrgsListMembersResponse, verb="GET")
+@rpc_get(router, "orgs.listMembers", response_model=OrgsListMembersResponse)
 async def orgs_list_members(
     params: Annotated[OrgsListMembersRequest, Query()],
     uow: ListMembersUnitOfWork = Depends(get_uow),

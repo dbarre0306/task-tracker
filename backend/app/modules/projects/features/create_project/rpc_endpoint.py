@@ -14,12 +14,12 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 
 router = APIRouter()
 
 
-@rpc_method(router, "projects.create", response_model=ProjectsCreateResponse)
+@rpc_post(router, "projects.create", response_model=ProjectsCreateResponse)
 async def projects_create(
     body: ProjectsCreateRequest,
     uow: CreateProjectUnitOfWork = Depends(get_uow),

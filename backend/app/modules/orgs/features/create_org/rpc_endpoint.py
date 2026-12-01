@@ -6,12 +6,12 @@ from app.modules.orgs.features.create_org.unit_of_work import CreateOrgUnitOfWor
 from app.modules.orgs.shared.schemas import OrgOut
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 
 router = APIRouter()
 
 
-@rpc_method(router, "orgs.create", response_model=OrgsCreateResponse)
+@rpc_post(router, "orgs.create", response_model=OrgsCreateResponse)
 async def orgs_create(
     body: OrgsCreateRequest,
     uow: CreateOrgUnitOfWork = Depends(get_uow),

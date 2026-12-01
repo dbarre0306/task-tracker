@@ -5,13 +5,13 @@ from app.modules.users.features.me.schemas import UsersMeResponse
 from app.modules.users.features.me.unit_of_work import MeUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_get
 from app.shared.http.schemas import UserOut
 
 router = APIRouter()
 
 
-@rpc_method(router, "users.me", response_model=UsersMeResponse, verb="GET")
+@rpc_get(router, "users.me", response_model=UsersMeResponse)
 async def users_me(
     uow: MeUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),

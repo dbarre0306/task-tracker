@@ -10,12 +10,12 @@ from app.modules.auth.features.refresh.unit_of_work import RefreshUnitOfWork, ge
 from app.shared.domain.errors import AuthError
 from app.shared.http.cookies import REFRESH_COOKIE_NAME, clear_refresh_cookie, set_refresh_cookie
 from app.shared.http.errors import envelope, status_for
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 
 router = APIRouter()
 
 
-@rpc_method(router, "auth.refresh", response_model=AuthRefreshResponse)
+@rpc_post(router, "auth.refresh", response_model=AuthRefreshResponse)
 async def auth_refresh(
     request: Request,
     response: Response,

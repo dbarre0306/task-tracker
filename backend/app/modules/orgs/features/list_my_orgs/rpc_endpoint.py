@@ -9,12 +9,12 @@ from app.modules.orgs.shared.schemas import OrgOut
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
 from app.shared.http.pagination import ResponseMetadata
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_get
 
 router = APIRouter()
 
 
-@rpc_method(router, "orgs.list", response_model=OrgsListResponse, verb="GET")
+@rpc_get(router, "orgs.list", response_model=OrgsListResponse)
 async def orgs_list(
     params: Annotated[OrgsListRequest, Query()],
     uow: ListMyOrgsUnitOfWork = Depends(get_uow),

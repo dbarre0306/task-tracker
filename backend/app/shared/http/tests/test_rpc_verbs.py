@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.shared.http import rpc
 from app.shared.http.errors import register_error_handlers
-from app.shared.http.rpc import OkResponse, build_catch_all_router, rpc_method
+from app.shared.http.rpc import OkResponse, build_catch_all_router, rpc_get, rpc_post
 
 
 @pytest.fixture
@@ -18,11 +18,11 @@ async def verbs_client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncCl
     monkeypatch.setattr(rpc, "METHOD_VERBS", dict(rpc.METHOD_VERBS))
     router = APIRouter()
 
-    @rpc_method(router, "verbs.read", response_model=OkResponse, verb="GET")
+    @rpc_get(router, "verbs.read", response_model=OkResponse)
     async def read() -> OkResponse:
         return OkResponse()
 
-    @rpc_method(router, "verbs.write", response_model=OkResponse)
+    @rpc_post(router, "verbs.write", response_model=OkResponse)
     async def write() -> OkResponse:
         return OkResponse()
 

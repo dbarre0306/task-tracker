@@ -8,13 +8,13 @@ from app.modules.auth.features.login.schemas import AuthLoginRequest, AuthLoginR
 from app.modules.auth.features.login.unit_of_work import LoginUnitOfWork, get_uow
 from app.shared.http.cookies import set_refresh_cookie
 from app.shared.http.rate_limit import limiter
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 from app.shared.http.schemas import UserOut
 
 router = APIRouter()
 
 
-@rpc_method(router, "auth.login", response_model=AuthLoginResponse)
+@rpc_post(router, "auth.login", response_model=AuthLoginResponse)
 @limiter.limit("5/minute")
 async def auth_login(
     request: Request,

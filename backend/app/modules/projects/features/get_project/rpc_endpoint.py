@@ -13,12 +13,12 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_get
 
 router = APIRouter()
 
 
-@rpc_method(router, "projects.get", response_model=ProjectsGetResponse, verb="GET")
+@rpc_get(router, "projects.get", response_model=ProjectsGetResponse)
 async def projects_get(
     params: Annotated[ProjectsGetRequest, Query()],
     uow: GetProjectUnitOfWork = Depends(get_uow),

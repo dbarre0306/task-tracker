@@ -6,13 +6,13 @@ from app.modules.registration.features.register.schemas import (
     AuthRegisterResponse,
 )
 from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork, get_uow
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 from app.shared.http.schemas import UserOut
 
 router = APIRouter()
 
 
-@rpc_method(router, "auth.register", response_model=AuthRegisterResponse)
+@rpc_post(router, "auth.register", response_model=AuthRegisterResponse)
 async def auth_register(
     body: AuthRegisterRequest,
     uow: RegisterUnitOfWork = Depends(get_uow),

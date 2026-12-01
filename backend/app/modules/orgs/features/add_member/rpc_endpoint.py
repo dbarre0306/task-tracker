@@ -11,12 +11,12 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 
 router = APIRouter()
 
 
-@rpc_method(router, "orgs.addMember", response_model=OrgsAddMemberResponse)
+@rpc_post(router, "orgs.addMember", response_model=OrgsAddMemberResponse)
 async def orgs_add_member(
     body: OrgsAddMemberRequest,
     uow: AddMemberUnitOfWork = Depends(get_uow),

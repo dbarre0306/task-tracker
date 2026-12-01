@@ -14,12 +14,12 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
-from app.shared.http.rpc import rpc_method
+from app.shared.http.rpc import rpc_post
 
 router = APIRouter()
 
 
-@rpc_method(router, "orgs.changeMemberRole", response_model=OrgsChangeMemberRoleResponse)
+@rpc_post(router, "orgs.changeMemberRole", response_model=OrgsChangeMemberRoleResponse)
 async def orgs_change_member_role(
     body: OrgsChangeMemberRoleRequest,
     uow: ChangeMemberRoleUnitOfWork = Depends(get_uow),

@@ -50,32 +50,58 @@ def operation_id_for(method: str) -> str:
     return family + name[:1].upper() + name[1:]
 
 
-def rpc_method[F: Callable[..., Any]](
+def rpc_get[F: Callable[..., Any]](
     router: APIRouter,
     method: str,
     *,
     response_model: type[BaseModel],
-    verb: Verb = "POST",
     summary: str | None = None,
 ) -> Callable[[F], F]:
-    """Register `<verb> /api/<method>` with the OpenAPI tag, operation id and error docs.
+    """Register the read `GET /api/<method>`: arguments in the query string, never a body.
 
-    Reads are `GET` (arguments in the query string, never a body); writes are `POST` (JSON body).
     The other verb is a 405 from the catch-all router.
     """
-    family = method.split(".", 1)[0]
-    REGISTERED_METHODS.add(method)
-    METHOD_VERBS[method] = verb
-    register = router.get if verb == "GET" else router.post
-    return register(
+    _record(method, "GET")
+    return router.get(
         f"/api/{method}",
         response_model=response_model,
-        tags=[family],
+        tags=[_family(method)],
         operation_id=operation_id_for(method),
         summary=summary or method,
         responses=_ERROR_DOCS,
-        dependencies=[Depends(_reject_get_body)] if verb == "GET" else None,
+        dependencies=[Depends(_reject_get_body)],
     )
+
+
+def rpc_post[F: Callable[..., Any]](
+    router: APIRouter,
+    method: str,
+    *,
+    response_model: type[BaseModel],
+    summary: str | None = None,
+) -> Callable[[F], F]:
+    """Register the write `POST /api/<method>`: all arguments in a JSON body.
+
+    The other verb is a 405 from the catch-all router.
+    """
+    _record(method, "POST")
+    return router.post(
+        f"/api/{method}",
+        response_model=response_model,
+        tags=[_family(method)],
+        operation_id=operation_id_for(method),
+        summary=summary or method,
+        responses=_ERROR_DOCS,
+    )
+
+
+def _family(method: str) -> str:
+    return method.split(".", 1)[0]
+
+
+def _record(method: str, verb: Verb) -> None:
+    REGISTERED_METHODS.add(method)
+    METHOD_VERBS[method] = verb
 
 
 def build_catch_all_router() -> APIRouter:
