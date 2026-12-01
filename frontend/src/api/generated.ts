@@ -115,6 +115,8 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/projects.list`,
         params: {
+          cursor: queryArg.cursor,
+          limit: queryArg.limit,
           org_id: queryArg.orgId,
         },
       }),
@@ -201,6 +203,8 @@ export type ProjectsCreateApiArg = {
 export type ProjectsListApiResponse =
   /** status 200 Successful Response */ ProjectsListResponse;
 export type ProjectsListApiArg = {
+  cursor?: string;
+  limit?: number;
   orgId: string;
 };
 export type UsersMeApiResponse =
@@ -346,6 +350,7 @@ export type ProjectsCreateRequest = {
 export type ProjectsListResponse = {
   ok?: true;
   projects: ProjectOut[];
+  response_metadata: ResponseMetadata;
 };
 export type UsersMeResponse = {
   ok?: true;

@@ -9,6 +9,11 @@ class ProjectRepository(Protocol):
         """Persist the project so rows that refer to it can follow."""
         ...
 
-    async def list_for_org(self, org_id: uuid.UUID) -> list[Project]:
-        """The org's projects, alphabetical by key."""
+    async def list_for_org(
+        self, org_id: uuid.UUID, *, limit: int, cursor: str | None
+    ) -> tuple[list[Project], str]:
+        """One page of the org's projects, alphabetical by key.
+
+        Returns the page and an opaque cursor for the next one, `""` on the last page.
+        """
         ...

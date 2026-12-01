@@ -8,23 +8,34 @@ from tests.helpers.uow import fake_uow
 
 
 class FakeProjects:
-    def __init__(self, *projects: Project) -> None:
-        self.projects = list(projects)
+    def __init__(self, page: list[Project], next_cursor: str) -> None:
+        self.page = page
+        self.next_cursor = next_cursor
+        self.calls: list[tuple[uuid.UUID, int, str | None]] = []
 
-    async def list_for_org(self, org_id: uuid.UUID) -> list[Project]:
-        return sorted((p for p in self.projects if p.org_id == org_id), key=lambda p: p.key)
+    async def list_for_org(
+        self, org_id: uuid.UUID, *, limit: int, cursor: str | None
+    ) -> tuple[list[Project], str]:
+        self.calls.append((org_id, limit, cursor))
+        return self.page, self.next_cursor
 
 
-async def test_lists_the_projects_of_the_org() -> None:
+async def test_passes_org_limit_and_cursor_and_returns_the_page() -> None:
     org_id = uuid.uuid4()
-    api, web = Project(org_id, "API", "Public API"), Project(org_id, "WEB", "Website")
-    other = Project(uuid.uuid4(), "OTH", "Elsewhere")
-    uow = fake_uow(ListProjectsUnitOfWork, projects=FakeProjects(web, other, api))
+    page = [Project(org_id, "API", "Public API")]
+    projects = FakeProjects(page, "next")
+    uow = fake_uow(ListProjectsUnitOfWork, projects=projects)
 
-    assert await handler.handle(ListProjects(org_id), uow) == [api, web]
+    result = await handler.handle(ListProjects(org_id, cursor="abc", limit=7), uow)
+
+    assert result == (page, "next")
+    assert projects.calls == [(org_id, 7, "abc")]
 
 
-async def test_org_without_projects_has_none() -> None:
-    uow = fake_uow(ListProjectsUnitOfWork, projects=FakeProjects())
+async def test_empty_cursor_means_first_page() -> None:
+    projects = FakeProjects([], "")
+    uow = fake_uow(ListProjectsUnitOfWork, projects=projects)
 
-    assert await handler.handle(ListProjects(uuid.uuid4()), uow) == []
+    await handler.handle(ListProjects(uuid.uuid4(), cursor="", limit=25), uow)
+
+    assert projects.calls[0][2] is None

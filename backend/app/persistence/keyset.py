@@ -26,6 +26,21 @@ def decode_cursor(cursor: str) -> list[Any]:
     return value
 
 
+def parse_cursor(cursor: str, *types: type) -> tuple[Any, ...]:
+    """Decode `cursor` into exactly one value per type in `types`, or raise `invalid_cursor`.
+
+    `str` values must be strings; any other type (e.g. `uuid.UUID`) is built from its string form,
+    which is how `encode_cursor` stores it.
+    """
+    values = decode_cursor(cursor)
+    if len(values) != len(types) or not all(isinstance(v, str) for v in values):
+        raise DomainValidationError("invalid_cursor", "Cursor is not valid.")
+    try:
+        return tuple(t(v) for t, v in zip(types, values, strict=True))
+    except ValueError as exc:
+        raise DomainValidationError("invalid_cursor", "Cursor is not valid.") from exc
+
+
 def after(
     columns: Sequence[ColumnElement[Any]], values: Sequence[Any], descending: Sequence[bool]
 ) -> ColumnElement[bool]:

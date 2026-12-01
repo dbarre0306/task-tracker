@@ -13,6 +13,7 @@ from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.authorization import authorize
+from app.shared.http.pagination import ResponseMetadata
 from app.shared.http.rpc import rpc_method
 
 router = APIRouter()
@@ -25,7 +26,9 @@ async def projects_list(
     actor: Actor = Depends(current_actor),
 ) -> ProjectsListResponse:
     await authorize(uow, actor, Action.ORG_READ, org_id=params.org_id)
-    projects = await handler.handle(handler.ListProjects(params.org_id), uow)
+    cmd = handler.ListProjects(params.org_id, params.cursor, params.limit)
+    projects, next_cursor = await handler.handle(cmd, uow)
     return ProjectsListResponse(
-        projects=[ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name) for p in projects]
+        projects=[ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name) for p in projects],
+        response_metadata=ResponseMetadata(next_cursor=next_cursor),
     )

@@ -7,8 +7,7 @@ from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.org_with_role import OrgWithRole
 from app.modules.orgs.domain.organization import Organization
 from app.modules.orgs.persistence.tables import memberships, organizations
-from app.persistence.keyset import after, decode_cursor, encode_cursor
-from app.shared.domain.errors import DomainValidationError
+from app.persistence.keyset import after, encode_cursor, parse_cursor
 from app.shared.domain.permissions import Role
 
 
@@ -71,7 +70,7 @@ class SqlMembershipRepository:
             .limit(limit + 1)
         )
         if cursor:
-            name, org_id = _parse_cursor(cursor)
+            name, org_id = parse_cursor(cursor, str, uuid.UUID)
             stmt = stmt.where(
                 after([organizations.c.name, organizations.c.id], [name, org_id], [False, False])
             )
@@ -81,14 +80,3 @@ class SqlMembershipRepository:
             return page, ""
         last = page[-1].org
         return page, encode_cursor([last.name, str(last.id)])
-
-
-def _parse_cursor(cursor: str) -> tuple[str, uuid.UUID]:
-    values = decode_cursor(cursor)
-    try:
-        name, raw_id = values
-        if not isinstance(name, str):
-            raise ValueError("name")
-        return name, uuid.UUID(raw_id)
-    except (ValueError, TypeError, AttributeError) as exc:
-        raise DomainValidationError("invalid_cursor", "Cursor is not valid.") from exc
