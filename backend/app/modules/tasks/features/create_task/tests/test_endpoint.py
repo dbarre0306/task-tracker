@@ -90,6 +90,30 @@ async def test_title_is_trimmed(db_client: AsyncClient) -> None:
     assert r.json()["task"]["title"] == "Fix login"
 
 
+@pytest.mark.parametrize("title", ["", "   ", "x" * 201])
+async def test_invalid_title_is_422_and_creates_nothing(db_client: AsyncClient, title: str) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+
+    r = await _create(db_client, owner, project_id, title=title)
+
+    assert r.status_code == 422
+    assert r.json()["error"] == "invalid_arguments"
+    assert [f["field"] for f in r.json()["details"]["fields"]] == ["title"]
+    assert await _stored() == []
+
+
+async def test_title_of_200_characters_is_accepted(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+
+    r = await _create(db_client, owner, project_id, title="x" * 200)
+
+    assert r.status_code == 200
+
+
 async def test_viewer_cannot_create(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
