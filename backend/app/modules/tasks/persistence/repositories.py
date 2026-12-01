@@ -18,3 +18,7 @@ class SqlTaskRepository:
     async def get(self, task_id: uuid.UUID) -> Task | None:
         stmt = select(Task).where(tasks.c.id == task_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def get_by_number(self, project_id: uuid.UUID, number: int) -> Task | None:
+        stmt = select(Task).where(tasks.c.project_id == project_id, tasks.c.number == number)
+        return (await self._session.execute(stmt)).scalar_one_or_none()

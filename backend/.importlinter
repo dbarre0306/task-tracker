@@ -373,6 +373,7 @@ forbidden_modules =
     app.modules.tasks.domain
     app.modules.tasks.features
     app.modules.tasks.persistence
+    app.modules.tasks.shared
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint

@@ -165,6 +165,15 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    tasksGetByKey: build.query<TasksGetByKeyApiResponse, TasksGetByKeyApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.getByKey`,
+        params: {
+          org_id: queryArg.orgId,
+          key: queryArg.key,
+        },
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -276,6 +285,12 @@ export type TasksGetApiResponse =
   /** status 200 Successful Response */ TasksGetResponse;
 export type TasksGetApiArg = {
   taskId: string;
+};
+export type TasksGetByKeyApiResponse =
+  /** status 200 Successful Response */ TasksGetByKeyResponse;
+export type TasksGetByKeyApiArg = {
+  orgId: string;
+  key: string;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -473,6 +488,10 @@ export type TasksGetResponse = {
   ok?: true;
   task: TaskOut;
 };
+export type TasksGetByKeyResponse = {
+  ok?: true;
+  task: TaskOut;
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -503,6 +522,7 @@ export const {
   useProjectsRenameMutation,
   useTasksCreateMutation,
   useTasksGetQuery,
+  useTasksGetByKeyQuery,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,
