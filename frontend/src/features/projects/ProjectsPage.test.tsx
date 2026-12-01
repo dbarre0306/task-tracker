@@ -114,18 +114,6 @@ describe('ProjectsPage', () => {
     expect(await screen.findByRole('button', { name: /create project/i })).toBeInTheDocument()
   })
 
-  it('does not offer viewers the create button', async () => {
-    server.use(
-      orgs([acme]),
-      http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
-      ),
-    )
-    renderApp(['/orgs/acme/projects'])
-    await screen.findByRole('table')
-    expect(screen.queryByRole('button', { name: /create project/i })).not.toBeInTheDocument()
-  })
-
   it('renames a project from the list and shows the new name', async () => {
     let projects = [api, web]
     let body: unknown
@@ -231,19 +219,6 @@ describe('ProjectsPage', () => {
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
-  it('does not offer viewers any rename action', async () => {
-    server.use(
-      orgs([acme]),
-      http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
-      ),
-    )
-    renderApp(['/orgs/acme/projects'])
-    await screen.findByRole('table')
-    expect(screen.queryByRole('button', { name: /rename|delete/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: /actions/i })).not.toBeInTheDocument()
-  })
-
   it('offers renaming on projects loaded with "Load more" too', async () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),
@@ -261,6 +236,50 @@ describe('ProjectsPage', () => {
     renderApp(['/orgs/acme/projects'])
     await u.click(await screen.findByRole('button', { name: /load more/i }))
     expect(await screen.findByRole('button', { name: 'Rename Website' })).toBeInTheDocument()
+  })
+
+  describe('for a viewer', () => {
+    const noControls = () => {
+      expect(
+        screen.queryByRole('button', { name: /create|rename|delete/i }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('columnheader', { name: /actions/i })).not.toBeInTheDocument()
+    }
+
+    it('shows the projects, including later pages, without create, rename or delete', async () => {
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', ({ request }) =>
+          new URL(request.url).searchParams.get('cursor')
+            ? HttpResponse.json({ ok: true, projects: [web], response_metadata: {} })
+            : HttpResponse.json({
+                ok: true,
+                projects: [api],
+                response_metadata: { next_cursor: 'next-1' },
+              }),
+        ),
+      )
+      const u = userEvent.setup()
+      renderApp(['/orgs/acme/projects'])
+
+      expect(await screen.findByRole('row', { name: /API/ })).toBeInTheDocument()
+      noControls()
+      await u.click(screen.getByRole('button', { name: /load more/i }))
+      expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
+      noControls()
+    })
+
+    it('has no create button even when there are no projects', async () => {
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', () =>
+          HttpResponse.json({ ok: true, projects: [], response_metadata: {} }),
+        ),
+      )
+      renderApp(['/orgs/acme/projects'])
+      expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument()
+      noControls()
+    })
   })
 
   describe('paging', () => {
