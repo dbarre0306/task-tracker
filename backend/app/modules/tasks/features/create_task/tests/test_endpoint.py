@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 import pytest
@@ -283,3 +284,20 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
         json={"project_id": str(uuid.uuid4()), "title": "x"},
     )
     assert r.status_code == 401
+
+
+async def test_twenty_tasks_created_at_once_get_the_numbers_1_to_20(
+    db_client: AsyncClient,
+) -> None:
+    owner, _, project_id = await _project_for(db_client)
+
+    responses = await asyncio.gather(
+        *(_create(db_client, owner, project_id, f"Task {i}") for i in range(20))
+    )
+
+    assert [r.status_code for r in responses] == [200] * 20
+    numbers = sorted(r.json()["task"]["number"] for r in responses)
+    assert numbers == list(range(1, 21))
+    assert sorted(r.json()["task"]["key"] for r in responses) == sorted(
+        f"API-{n}" for n in range(1, 21)
+    )
