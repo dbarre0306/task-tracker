@@ -1,6 +1,10 @@
+import uuid
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Task
+from app.modules.tasks.persistence.tables import tasks
 
 
 class SqlTaskRepository:
@@ -10,3 +14,7 @@ class SqlTaskRepository:
     async def add(self, task: Task) -> None:
         self._session.add(task)
         await self._session.flush()
+
+    async def get(self, task_id: uuid.UUID) -> Task | None:
+        stmt = select(Task).where(tasks.c.id == task_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
