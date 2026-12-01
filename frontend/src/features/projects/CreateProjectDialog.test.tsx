@@ -72,6 +72,33 @@ describe('CreateProjectDialog', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Api')
   })
 
+  it('shows a taken key next to the key field and keeps what was typed', async () => {
+    server.use(reject(409, 'key_taken'))
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Api')
+    await u.type(screen.getByLabelText('Key'), 'api')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+
+    expect(await screen.findByText(/key is already taken/i)).toBeVisible()
+    expect(screen.getByLabelText('Key')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Key')).toHaveValue('API')
+    expect(screen.getByLabelText('Name')).toHaveValue('Api')
+    expect(screen.getByLabelText('Key')).toHaveAccessibleDescription(/already taken/i)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('clears the taken-key message when the key is edited', async () => {
+    server.use(reject(409, 'key_taken'))
+    const { u } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Api')
+    await u.type(screen.getByLabelText('Key'), 'API')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+    await screen.findByText(/key is already taken/i)
+    await u.type(screen.getByLabelText('Key'), 'X')
+    await waitFor(() => expect(screen.queryByText(/key is already taken/i)).not.toBeInTheDocument())
+  })
+
   it('shows a rate-limit message', async () => {
     server.use(reject(429, 'ratelimited'))
     const { u } = setup()

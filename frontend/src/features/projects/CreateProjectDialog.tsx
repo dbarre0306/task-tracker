@@ -40,7 +40,7 @@ export function CreateProjectDialog({ open, orgId, onOpenChange }: Props) {
 function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [createProject, { isLoading }] = useProjectsCreateMutation()
   const [formError, setFormError] = useState<string | null>(null)
-  const { register, handleSubmit, setValue, formState } = useForm<CreateProjectValues>({
+  const { register, handleSubmit, setValue, setError, formState } = useForm<CreateProjectValues>({
     resolver: zodResolver(createProjectSchema),
     defaultValues: { name: '', key: '' },
   })
@@ -68,7 +68,9 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
       toast.success(`Created ${project.name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (status === 429 || code === 'ratelimited') {
+      if (code === 'key_taken') {
+        setError('key', { message: 'That project key is already taken.' })
+      } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {
         setFormError('Something went wrong. Please try again.')
