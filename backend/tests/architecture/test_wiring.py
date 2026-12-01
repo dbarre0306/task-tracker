@@ -101,3 +101,57 @@ def test_allows_session_dep(tmp_path: Path) -> None:
         "from app.persistence.session import SessionDep\nasync def dep(session: SessionDep): ...\n"
     )
     assert bare_get_session_uses(tmp_path) == []
+
+
+def _endpoint_files(module_dir: Path) -> list[Path]:
+    features = module_dir / "features"
+    return sorted([*features.glob("*/rpc_endpoint.py"), *features.glob("*/endpoint.py")])
+
+
+def router_wiring_problems(modules_root: Path) -> list[str]:
+    """Modules whose `routers.py` is missing, superfluous, or omits one of their HTTP slices."""
+    problems: list[str] = []
+    for module_dir in sorted(p for p in modules_root.iterdir() if (p / "__init__.py").exists()):
+        endpoints = _endpoint_files(module_dir)
+        routers = module_dir / "routers.py"
+        if not endpoints:
+            if routers.exists():
+                problems.append(f"{module_dir.name}: routers.py but no HTTP slice")
+            continue
+        if not routers.exists():
+            problems.append(f"{module_dir.name}: HTTP slices but no routers.py")
+            continue
+        imported = _imported(routers)
+        problems += [
+            f"{module_dir.name}: routers.py does not import {e.parent.name}"
+            for e in endpoints
+            if f"app.modules.{module_dir.name}.features.{e.parent.name}.{e.stem}" not in imported
+        ]
+    return problems
+
+
+def test_every_http_slice_is_listed_in_its_modules_routers() -> None:
+    assert router_wiring_problems(MODULES) == []
+
+
+def test_detects_http_module_without_routers(tmp_path: Path) -> None:
+    slice_dir = tmp_path / "billing" / "features" / "pay"
+    slice_dir.mkdir(parents=True)
+    (tmp_path / "billing" / "__init__.py").write_text("")
+    (slice_dir / "rpc_endpoint.py").write_text("")
+    assert router_wiring_problems(tmp_path) == ["billing: HTTP slices but no routers.py"]
+
+
+def test_detects_unlisted_slice_and_superfluous_routers(tmp_path: Path) -> None:
+    slice_dir = tmp_path / "billing" / "features" / "pay"
+    slice_dir.mkdir(parents=True)
+    (tmp_path / "billing" / "__init__.py").write_text("")
+    (slice_dir / "rpc_endpoint.py").write_text("")
+    (tmp_path / "billing" / "routers.py").write_text("ROUTERS = []\n")
+    (tmp_path / "audit").mkdir()
+    (tmp_path / "audit" / "__init__.py").write_text("")
+    (tmp_path / "audit" / "routers.py").write_text("")
+    assert router_wiring_problems(tmp_path) == [
+        "audit: routers.py but no HTTP slice",
+        "billing: routers.py does not import pay",
+    ]
