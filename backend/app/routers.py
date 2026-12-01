@@ -10,6 +10,7 @@ from app.modules.health.routers import ROUTERS as HEALTH_ROUTERS
 from app.modules.orgs.routers import ROUTERS as ORGS_ROUTERS
 from app.modules.projects.routers import ROUTERS as PROJECTS_ROUTERS
 from app.modules.registration.routers import ROUTERS as REGISTRATION_ROUTERS
+from app.modules.tasks.routers import ROUTERS as TASKS_ROUTERS
 from app.modules.users.routers import ROUTERS as USERS_ROUTERS
 
 ROUTERS: list[APIRouter] = [
@@ -19,4 +20,5 @@ ROUTERS: list[APIRouter] = [
     *USERS_ROUTERS,
     *ORGS_ROUTERS,
     *PROJECTS_ROUTERS,
+    *TASKS_ROUTERS,
 ]

@@ -16,6 +16,10 @@ class SqlProjectRepository:
         self._session.add(project)
         await self._session.flush()
 
+    async def get(self, project_id: uuid.UUID) -> Project | None:
+        stmt = select(Project).where(projects.c.id == project_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
     async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
         stmt = select(Project).where(projects.c.org_id == org_id, projects.c.key == key)
         return (await self._session.execute(stmt)).scalar_one_or_none()

@@ -1,0 +1,52 @@
+import uuid
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.tasks.domain.task import Priority, Task, TaskStatus
+from app.modules.tasks.persistence.repositories import SqlTaskRepository
+from tests.helpers.db import insert_organization, insert_project, insert_user
+
+pytestmark = pytest.mark.db
+
+
+async def _project_and_reporter(session: AsyncSession) -> tuple[uuid.UUID, Task]:
+    org = await insert_organization(session)
+    user = await insert_user(session)
+    project = await insert_project(session, org.id)
+    return project.id, Task(project.id, 1, "Fix login", user.id)
+
+
+async def test_added_task_round_trips_with_defaults(db_session: AsyncSession) -> None:
+    _, task = await _project_and_reporter(db_session)
+
+    await SqlTaskRepository(db_session).add(task)
+
+    stored = (await db_session.execute(select(Task))).scalar_one()
+    assert (stored.number, stored.title, stored.description) == (1, "Fix login", "")
+    assert (stored.status, stored.priority) == (TaskStatus.TODO, Priority.MEDIUM)
+    assert (stored.due_date, stored.created_at is not None) == (None, True)
+
+
+async def test_duplicate_number_in_a_project_violates_uq_tasks_project_id_number(
+    db_session: AsyncSession,
+) -> None:
+    _, task = await _project_and_reporter(db_session)
+    repository = SqlTaskRepository(db_session)
+    await repository.add(task)
+
+    with pytest.raises(IntegrityError, match="uq_tasks_project_id_number"):
+        await repository.add(Task(task.project_id, 1, "Other", task.reporter_id))
+
+
+async def test_next_number_follows_the_highest_in_that_project(db_session: AsyncSession) -> None:
+    project_id, task = await _project_and_reporter(db_session)
+    repository = SqlTaskRepository(db_session)
+    assert await repository.next_number(project_id) == 1
+
+    await repository.add(task)
+    await repository.add(Task(project_id, 2, "Second", task.reporter_id))
+
+    assert await repository.next_number(project_id) == 3

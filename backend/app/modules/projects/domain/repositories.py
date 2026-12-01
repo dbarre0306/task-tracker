@@ -9,6 +9,10 @@ class ProjectRepository(Protocol):
         """Persist the project so rows that refer to it can follow."""
         ...
 
+    async def get(self, project_id: uuid.UUID) -> Project | None:
+        """The project with this id, if there is one that is not deleted."""
+        ...
+
     async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
         """The org's project with this key, if it has one."""
         ...

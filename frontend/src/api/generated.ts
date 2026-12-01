@@ -150,6 +150,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.projectsRenameRequest,
       }),
     }),
+    tasksCreate: build.mutation<TasksCreateApiResponse, TasksCreateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.create`,
+        method: "POST",
+        body: queryArg.tasksCreateRequest,
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -251,6 +258,11 @@ export type ProjectsRenameApiResponse =
   /** status 200 Successful Response */ ProjectsRenameResponse;
 export type ProjectsRenameApiArg = {
   projectsRenameRequest: ProjectsRenameRequest;
+};
+export type TasksCreateApiResponse =
+  /** status 200 Successful Response */ TasksCreateResponse;
+export type TasksCreateApiArg = {
+  tasksCreateRequest: TasksCreateRequest;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -417,6 +429,25 @@ export type ProjectsRenameRequest = {
   name: string;
   org_id: string;
 };
+export type Priority = "low" | "medium" | "high" | "urgent";
+export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
+export type TaskOut = {
+  id: string;
+  number: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
+  title: string;
+};
+export type TasksCreateResponse = {
+  ok?: true;
+  task: TaskOut;
+};
+export type TasksCreateRequest = {
+  project_id: string;
+  title: string;
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -445,6 +476,7 @@ export const {
   useProjectsGetQuery,
   useProjectsListQuery,
   useProjectsRenameMutation,
+  useTasksCreateMutation,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,
