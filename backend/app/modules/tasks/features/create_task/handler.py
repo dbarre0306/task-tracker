@@ -4,6 +4,7 @@ from datetime import date
 
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.task import Priority, Task
+from app.modules.tasks.features.create_task.events import TASK_CREATED, task_created_payload
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.authorization import authorize
@@ -26,6 +27,7 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
 
     The actor must be allowed to write tasks in the project's org. A missing project gets the same
     `NotFound` as one in an org the actor is not in, so ids don't leak existence.
+    A "task created" event is queued for the org's webhooks in the same transaction.
     The task starts as a to-do; priority defaults to medium. An assignee must belong to the
     project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
@@ -45,6 +47,7 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
         due_date=cmd.due_date,
     )
     await uow.tasks.add(task)
+    await uow.enqueue_event(project.org_id, TASK_CREATED, task_created_payload(task))
     return task
 
 

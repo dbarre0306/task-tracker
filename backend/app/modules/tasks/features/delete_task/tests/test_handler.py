@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -40,12 +41,25 @@ class FakeMemberships:
         return FakeMembership(self._role) if self._role is not None else None
 
 
+class Events:
+    """Records the webhook events a handler queues: (org id, event name, payload)."""
+
+    def __init__(self) -> None:
+        self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
+
+    async def __call__(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        self.queued.append((org_id, event, payload))
+
+
 def _task(number: int = 1) -> Task:
     return Task(PROJECT.id, "API", number, "Fix login", reporter_id=uuid.uuid4())
 
 
 def _uow(
-    *tasks: Task, project: ProjectDTO | None = PROJECT, role: Role | None = Role.CONTRIBUTOR
+    *tasks: Task,
+    project: ProjectDTO | None = PROJECT,
+    role: Role | None = Role.CONTRIBUTOR,
+    events: Events | None = None,
 ) -> DeleteTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
@@ -55,6 +69,7 @@ def _uow(
         tasks=FakeTasks(*tasks),
         memberships=FakeMemberships(role),
         find_project=find_project,
+        enqueue_event=events or Events(),
     )
 
 
@@ -101,3 +116,33 @@ async def test_non_member_gets_the_same_not_found_as_an_unknown_task() -> None:
 
     assert unknown.value.message == outsider.value.message
     assert task.deleted_at is None
+
+
+async def test_queues_a_task_deleted_event_for_the_projects_org() -> None:
+    task, events = _task(7), Events()
+
+    await handler.handle(DeleteTask(task.id, NOW), ACTOR, _uow(task, events=events))
+
+    assert events.queued == [
+        (
+            PROJECT.org_id,
+            "task.deleted",
+            {
+                "id": str(task.id),
+                "key": "API-7",
+                "project_id": str(PROJECT.id),
+                "deleted_at": NOW.isoformat(),
+            },
+        )
+    ]
+
+
+async def test_queues_no_event_when_the_delete_is_refused() -> None:
+    task, events = _task(), Events()
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(
+            DeleteTask(task.id, NOW), ACTOR, _uow(task, role=Role.VIEWER, events=events)
+        )
+
+    assert events.queued == []

@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
-from tests.helpers.db import insert_membership
+from tests.helpers.db import insert_membership, insert_webhook
 from tests.helpers.http import AuthedUser, register_and_login
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
@@ -150,3 +150,33 @@ async def test_get_is_not_allowed(db_client: AsyncClient) -> None:
     )
 
     assert r.status_code == 405
+
+
+async def _deliveries() -> list[tuple[str, dict[str, object]]]:
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text("SELECT event, payload FROM webhook_deliveries ORDER BY created_at")
+        )
+        return [(e, p) for e, p in rows]
+
+
+async def _subscribe(org_id: str, events: list[str]) -> None:
+    async with get_sessionmaker()() as session:
+        await insert_webhook(session, uuid.UUID(org_id), events)
+        await commit_session(session)
+
+
+async def test_deleting_queues_a_task_deleted_delivery_for_subscribed_webhooks(
+    db_client: AsyncClient,
+) -> None:
+    user = await register_and_login(db_client)
+    org_id = await _create_org(db_client, user)
+    project_id = await _create_project(db_client, user, org_id)
+    task_id = await _create_task(db_client, user, project_id)
+    await _subscribe(org_id, ["task.deleted"])
+
+    await _delete(db_client, user, task_id)
+
+    [(event, payload)] = await _deliveries()
+    assert event == "task.deleted"
+    assert (payload["id"], payload["key"]) == (task_id, "API-1")

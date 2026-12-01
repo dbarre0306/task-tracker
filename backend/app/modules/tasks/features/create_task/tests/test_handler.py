@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import pytest
 
@@ -39,6 +40,16 @@ class FakeMemberships:
         return FakeMembership(role) if role is not None else None
 
 
+class Events:
+    """Records the webhook events a handler queues: (org id, event name, payload)."""
+
+    def __init__(self) -> None:
+        self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
+
+    async def __call__(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        self.queued.append((org_id, event, payload))
+
+
 def _project(project_id: uuid.UUID) -> ProjectDTO:
     return ProjectDTO(id=project_id, org_id=uuid.uuid4(), key="API", name="Public API")
 
@@ -49,6 +60,7 @@ def _uow(
     role: Role | None,
     others: dict[uuid.UUID, Role | None] | None = None,
     number: int = 1,
+    events: Events | None = None,
 ) -> CreateTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
@@ -62,6 +74,7 @@ def _uow(
         memberships=FakeMemberships(role, others),
         find_project=find_project,
         allocate_task_number=allocate_task_number,
+        enqueue_event=events or Events(),
     )
 
 
@@ -161,3 +174,42 @@ async def test_viewer_cannot_create() -> None:
         await handler.handle(CreateTask(project_id, "x"), Actor(uuid.uuid4()), uow)
 
     assert tasks.added == []
+
+
+async def test_queues_a_task_created_event_for_the_projects_org() -> None:
+    project_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    project, events = _project(project_id), Events()
+    uow = _uow(FakeTasks(), project, Role.CONTRIBUTOR, number=7, events=events)
+
+    task = await handler.handle(
+        CreateTask(project_id, "Fix login", due_date=date(2026, 12, 24)), actor, uow
+    )
+
+    assert events.queued == [
+        (
+            project.org_id,
+            "task.created",
+            {
+                "id": str(task.id),
+                "key": "API-7",
+                "project_id": str(project_id),
+                "title": "Fix login",
+                "description": "",
+                "status": "todo",
+                "priority": "medium",
+                "reporter_id": str(actor.user_id),
+                "assignee_id": None,
+                "due_date": "2026-12-24",
+            },
+        )
+    ]
+
+
+async def test_queues_no_event_when_the_task_is_refused() -> None:
+    project_id, events = uuid.uuid4(), Events()
+    uow = _uow(FakeTasks(), _project(project_id), Role.VIEWER, events=events)
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(CreateTask(project_id, "Fix login"), Actor(uuid.uuid4()), uow)
+
+    assert events.queued == []

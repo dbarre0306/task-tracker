@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
-from tests.helpers.db import insert_membership
+from tests.helpers.db import insert_membership, insert_webhook
 from tests.helpers.http import AuthedUser, register_and_login
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
@@ -301,3 +301,49 @@ async def test_twenty_tasks_created_at_once_get_the_numbers_1_to_20(
     assert sorted(r.json()["task"]["key"] for r in responses) == sorted(
         f"API-{n}" for n in range(1, 21)
     )
+
+
+async def _deliveries() -> list[tuple[str, dict[str, object]]]:
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text("SELECT event, payload FROM webhook_deliveries ORDER BY created_at")
+        )
+        return [(e, p) for e, p in rows]
+
+
+async def _subscribe(org_id: str, events: list[str]) -> None:
+    async with get_sessionmaker()() as session:
+        await insert_webhook(session, uuid.UUID(org_id), events)
+        await commit_session(session)
+
+
+async def test_creating_queues_a_task_created_delivery_for_subscribed_webhooks(
+    db_client: AsyncClient,
+) -> None:
+    user = await register_and_login(db_client)
+    org_id = await _create_org(db_client, user)
+    project_id = await _create_project(db_client, user, org_id)
+    await _subscribe(org_id, ["task.created"])
+
+    r = await db_client.post(
+        "/api/tasks.create", json={"project_id": project_id, "title": "Fix"}, headers=user.headers
+    )
+
+    task = r.json()["task"]
+    [(event, payload)] = await _deliveries()
+    assert event == "task.created"
+    assert (payload["id"], payload["key"], payload["title"]) == (task["id"], "API-1", "Fix")
+
+
+async def test_a_refused_create_queues_nothing(db_client: AsyncClient) -> None:
+    user = await register_and_login(db_client)
+    org_id = await _create_org(db_client, user)
+    project_id = await _create_project(db_client, user, org_id)
+    await _subscribe(org_id, ["task.created"])
+
+    r = await db_client.post(
+        "/api/tasks.create", json={"project_id": project_id, "title": ""}, headers=user.headers
+    )
+
+    assert r.status_code == 422
+    assert await _deliveries() == []

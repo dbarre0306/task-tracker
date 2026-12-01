@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from app.modules.orgs.features.get_membership.local_endpoint import MembershipDTO, get_membership
 from app.modules.projects.features.allocate_task_number.local_endpoint import (
@@ -7,6 +8,7 @@ from app.modules.projects.features.allocate_task_number.local_endpoint import (
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO, find_project
 from app.modules.tasks.domain.repositories import TaskRepository
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
+from app.modules.webhooks.features.enqueue.local_endpoint import enqueue
 from app.persistence.unit_of_work import UnitOfWork, uow_dependency
 
 
@@ -34,6 +36,9 @@ class CreateTaskUnitOfWork(UnitOfWork):
 
     async def find_project(self, project_id: uuid.UUID) -> ProjectDTO | None:
         return await find_project(self, project_id)
+
+    async def enqueue_event(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        await enqueue(self, org_id=org_id, event=event, payload=payload)
 
 
 get_uow = uow_dependency(CreateTaskUnitOfWork)
