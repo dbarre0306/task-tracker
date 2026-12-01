@@ -50,6 +50,19 @@ async def _stored() -> list[tuple[str, str, str]]:
         return [(str(o), k, n) for o, k, n in rows]
 
 
+async def _project_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The org's project audit entries as (action, actor_id, entity_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, entity_id, changes FROM audit_log"
+                " WHERE org_id = :o AND entity_type = 'project' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
+
+
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.OWNER])
 async def test_contributor_and_owner_rename_a_project(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
@@ -163,3 +176,26 @@ async def test_key_cannot_be_changed(db_client: AsyncClient) -> None:
 
     assert r.status_code == 422
     assert await _stored() == [(org_id, "API", "Public API")]
+
+
+async def test_rename_is_audited_with_old_and_new_name(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    viewer = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create(db_client, owner, org_id)
+    await _join(org_id, viewer, Role.VIEWER)
+
+    await _rename(db_client, owner, org_id)
+    await _rename(db_client, owner, org_id)  # same name again, no change, no entry
+    refused = await _rename(db_client, viewer, org_id, name="Hijacked")
+
+    assert refused.status_code == 403
+    audit = await _project_audit(org_id)
+    assert [(a, actor, e) for a, actor, e, _ in audit if a == "project.renamed"] == [
+        ("project.renamed", str(owner.id), project_id)
+    ]
+    assert audit[-1][3] == {
+        "key": "API",
+        "before": {"name": "Public API"},
+        "after": {"name": "Partner API"},
+    }

@@ -48,6 +48,19 @@ async def _rows() -> list[tuple[str, bool]]:
         return [(k, d) for k, d in rows]
 
 
+async def _project_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The org's project audit entries as (action, actor_id, entity_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, entity_id, changes FROM audit_log"
+                " WHERE org_id = :o AND entity_type = 'project' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
+
+
 async def test_owner_deletes_a_project_and_the_row_is_kept(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
@@ -129,3 +142,23 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
         "/api/projects.delete", json={"org_id": str(uuid.uuid4()), "key": "API"}
     )
     assert r.status_code == 401
+
+
+async def test_delete_is_audited_and_refusals_leave_no_entry(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    contributor = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _create(db_client, owner, org_id)
+    await _join(org_id, contributor, Role.CONTRIBUTOR)
+
+    refused = await _delete(db_client, contributor, org_id)
+    deleted = await _delete(db_client, owner, org_id)
+    again = await _delete(db_client, owner, org_id)
+
+    assert (refused.status_code, deleted.status_code, again.status_code) == (403, 200, 404)
+    audit = await _project_audit(org_id)
+    assert [(a, actor) for a, actor, _, _ in audit] == [
+        ("project.created", str(owner.id)),
+        ("project.deleted", str(owner.id)),
+    ]
+    assert audit[-1][3] == {"before": {"key": "API", "name": "Public API"}}

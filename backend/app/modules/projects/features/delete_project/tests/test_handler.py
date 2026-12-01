@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -7,6 +8,7 @@ from app.modules.projects.domain.project import Project
 from app.modules.projects.features.delete_project import handler
 from app.modules.projects.features.delete_project.handler import DeleteProject
 from app.modules.projects.features.delete_project.unit_of_work import DeleteProjectUnitOfWork
+from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
 from tests.helpers.uow import fake_uow
 
@@ -21,29 +23,54 @@ class FakeProjects:
         return next((p for p in self.projects if (p.org_id, p.key) == (org_id, key)), None)
 
 
+class FakeAudit:
+    def __init__(self) -> None:
+        self.entries: list[dict[str, Any]] = []
+
+    async def __call__(self, **entry: Any) -> None:
+        self.entries.append(entry)
+
+
 async def test_marks_the_project_deleted_and_leaves_the_others() -> None:
     org_id = uuid.uuid4()
     api, web = Project(org_id, "API", "Public API"), Project(org_id, "WEB", "Web")
-    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(api, web))
+    audit, actor = FakeAudit(), Actor(uuid.uuid4())
+    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(api, web), record_entry=audit)
 
-    await handler.handle(DeleteProject(org_id, "API", NOW), uow)
+    await handler.handle(DeleteProject(org_id, "API", NOW), actor, uow)
 
     assert api.deleted_at == NOW
     assert web.deleted_at is None
+    assert audit.entries == [
+        {
+            "org_id": org_id,
+            "actor_id": actor.user_id,
+            "action": "project.deleted",
+            "entity_type": "project",
+            "entity_id": api.id,
+            "changes": {"before": {"key": "API", "name": "Public API"}},
+        }
+    ]
 
 
 async def test_unknown_key_is_not_found() -> None:
-    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects())
+    audit = FakeAudit()
+    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(), record_entry=audit)
 
     with pytest.raises(NotFound):
-        await handler.handle(DeleteProject(uuid.uuid4(), "API", NOW), uow)
+        await handler.handle(DeleteProject(uuid.uuid4(), "API", NOW), Actor(uuid.uuid4()), uow)
+
+    assert audit.entries == []
 
 
 async def test_same_key_in_another_org_is_not_found_and_untouched() -> None:
     other = Project(uuid.uuid4(), "API", "Elsewhere")
-    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(other))
+    audit = FakeAudit()
+    uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(other), record_entry=audit)
 
     with pytest.raises(NotFound):
-        await handler.handle(DeleteProject(uuid.uuid4(), "API", NOW), uow)
+        await handler.handle(DeleteProject(uuid.uuid4(), "API", NOW), Actor(uuid.uuid4()), uow)
+
+    assert audit.entries == []
 
     assert other.deleted_at is None

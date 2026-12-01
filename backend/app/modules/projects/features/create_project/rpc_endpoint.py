@@ -26,7 +26,8 @@ async def projects_create(
     actor: Actor = Depends(current_actor),
 ) -> ProjectsCreateResponse:
     await authorize(uow, actor, Action.PROJECT_WRITE, org_id=body.org_id)
-    project = await handler.handle(handler.CreateProject(body.org_id, body.name, body.key), uow)
+    cmd = handler.CreateProject(body.org_id, body.name, body.key)
+    project = await handler.handle(cmd, actor, uow)
     return ProjectsCreateResponse(
         project=ProjectOut(id=project.id, org_id=project.org_id, key=project.key, name=project.name)
     )

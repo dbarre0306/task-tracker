@@ -40,6 +40,19 @@ async def _stored() -> list[tuple[str, str, str]]:
         return [(str(o), k, n) for o, k, n in rows]
 
 
+async def _project_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The org's project audit entries as (action, actor_id, entity_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, entity_id, changes FROM audit_log"
+                " WHERE org_id = :o AND entity_type = 'project' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
+
+
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.OWNER])
 async def test_contributor_and_owner_create_a_project(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
@@ -153,3 +166,24 @@ async def test_same_key_may_be_used_in_another_org(db_client: AsyncClient) -> No
     assert sorted(await _stored()) == sorted(
         [(first_org, "API", "Public API"), (second_org, "API", "Public API")]
     )
+
+
+async def test_create_is_audited_and_rejections_leave_no_entry(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    viewer = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _join(org_id, viewer, Role.VIEWER)
+
+    created = await _create(db_client, owner, org_id)
+    duplicate = await _create(db_client, owner, org_id)
+    refused = await _create(db_client, viewer, org_id, key="WEB")
+
+    assert (created.status_code, duplicate.status_code, refused.status_code) == (200, 409, 403)
+    assert await _project_audit(org_id) == [
+        (
+            "project.created",
+            str(owner.id),
+            created.json()["project"]["id"],
+            {"after": {"key": "API", "name": "Public API"}},
+        )
+    ]

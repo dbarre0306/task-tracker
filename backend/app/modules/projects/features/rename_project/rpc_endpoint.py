@@ -26,7 +26,8 @@ async def projects_rename(
     actor: Actor = Depends(current_actor),
 ) -> ProjectsRenameResponse:
     await authorize(uow, actor, Action.PROJECT_WRITE, org_id=body.org_id)
-    p = await handler.handle(handler.RenameProject(body.org_id, body.key, body.name), uow)
+    cmd = handler.RenameProject(body.org_id, body.key, body.name)
+    p = await handler.handle(cmd, actor, uow)
     return ProjectsRenameResponse(
         project=ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name)
     )
