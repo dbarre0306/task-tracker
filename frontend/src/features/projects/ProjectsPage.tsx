@@ -3,13 +3,13 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ProjectOut } from '@/api/generated'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
+import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateProjectDialog } from './CreateProjectDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { RenameProjectDialog } from './RenameProjectDialog'
-import { RowActionButton } from './RowActionButton'
 
 export function ProjectsPage() {
   const { orgSlug } = useParams()

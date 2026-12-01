@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import {
@@ -6,6 +7,7 @@ import {
   useOrgsListQuery,
   useOrgsRemoveMemberMutation,
 } from '@/api/enhanced'
+import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
@@ -131,16 +133,14 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
                   </select>
                 </td>
                 <td className="py-2 text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove ${m.full_name}`}
+                  <RowActionButton
+                    icon={Trash2}
+                    tooltip="Remove"
+                    label={`Remove ${m.full_name}`}
                     disabled={m.user_id === soleOwnerId}
-                    aria-describedby={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
+                    describedBy={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
                     onClick={() => setPendingRemoval(m)}
-                  >
-                    Remove
-                  </Button>
+                  />
                 </td>
               </tr>
             ))}

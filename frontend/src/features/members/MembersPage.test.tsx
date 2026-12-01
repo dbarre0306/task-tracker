@@ -225,6 +225,22 @@ describe('MembersPage', () => {
     expect(select).toHaveValue('owner')
   })
 
+  it('uses a trash icon with a "Remove" tooltip for removing a member', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, coOwner] }),
+      ),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/members'])
+
+    const remove = await screen.findByRole('button', { name: /remove grace hopper/i })
+    expect(remove).not.toHaveTextContent(/\S/)
+    await u.hover(remove)
+    expect(await screen.findByText('Remove', {}, { timeout: 3000 })).toBeVisible()
+  })
+
   it('asks for confirmation before removing, and cancelling changes nothing', async () => {
     let removed = false
     server.use(
