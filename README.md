@@ -65,9 +65,39 @@ membership: `owner`, `contributor` or `viewer`. Owners manage the team:
   are disabled with an explanation. Contributors and viewers see no button, and visiting the URL shows
   them that the page is not available.
 
+## Projects
+
+Each organization has projects, identified within it by a short key such as `API`.
+
+- **Methods.** `projects.create`, `projects.rename` and `projects.delete` (all `POST`), and
+  `projects.list` and `projects.get` (both `GET`; `get` looks a project up by its key).
+- **Who can do what.** Every member can list and view projects. Contributors and owners can create
+  and rename them. Only owners can delete them. Anyone else gets `permission_denied`.
+- **Keys.** A key is two to six capital letters, is unique within an organization (the same key may
+  exist in another one) and never changes when the project is renamed. A badly formed key is
+  rejected with a message saying what a valid key looks like, and a key already in use fails with
+  `key_taken` and changes nothing.
+- **Listing.** Projects come back ordered by key, a page at a time (`limit`, default 25, at most
+  100). The response carries `response_metadata.next_cursor` while there are more, which is passed
+  back as `cursor` to get the next page.
+- **Deleting hides.** A deleted project is soft-deleted: it disappears from the list and `get`
+  reports it as `not_found` (as it does for a project in another organization), but the row is kept
+  so it can be recovered.
+- **Audit trail.** Each change records who did what to which project (`project.created`,
+  `project.renamed`, `project.deleted`). A rename records the name before and after, and is skipped
+  when the name does not actually change.
+- **Projects page.** The organization page has a Projects button that opens
+  `/orgs/<slug>/projects`: a table of key and name, with a Load more button when there are more
+  pages. Contributors and owners get a Create project dialog (the key is capitalised as it is typed
+  and checked before sending, and a taken key is reported next to the key field) and a pencil icon
+  on each row to rename. Owners also get a trash icon that asks for confirmation before deleting.
+  Viewers see the list without any of those controls. Each key links to
+  `/orgs/<slug>/projects/<KEY>`, which shows the project, or a "not found" page for a deleted or
+  unknown one.
+
 ## Layout
 
-- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `audit`, `webhooks`,
+- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `projects`, `audit`, `webhooks`,
   `health`),
   each with `domain/`, `features/` (one folder per use case) and `persistence/`; shared persistence plumbing in `app/persistence/`.
 - `frontend/` — Vite app; API client generated from the backend OpenAPI schema (`make api-types`).
