@@ -10,9 +10,9 @@ from app.modules.projects.features.list_projects.schemas import (
 )
 from app.modules.projects.features.list_projects.unit_of_work import ListProjectsUnitOfWork, get_uow
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
-from app.shared.http.authorization import authorize
 from app.shared.http.pagination import ResponseMetadata
 from app.shared.http.rpc import rpc_get
 

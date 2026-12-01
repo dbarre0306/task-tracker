@@ -4,9 +4,9 @@ from dataclasses import dataclass
 import pytest
 
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound, PermissionDenied
 from app.shared.domain.permissions import Action, Role
-from app.shared.http.authorization import authorize
 
 
 @dataclass

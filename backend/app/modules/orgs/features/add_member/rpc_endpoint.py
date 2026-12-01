@@ -8,9 +8,9 @@ from app.modules.orgs.features.add_member.schemas import (
 )
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork, get_uow
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
-from app.shared.http.authorization import authorize
 from app.shared.http.rpc import rpc_post
 
 router = APIRouter()

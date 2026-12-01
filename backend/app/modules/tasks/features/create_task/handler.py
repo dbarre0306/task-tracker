@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from app.modules.tasks.domain.task import Task
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
+from app.shared.domain.errors import NotFound
+from app.shared.domain.permissions import Action
 
 
 @dataclass(frozen=True)
@@ -15,12 +18,15 @@ class CreateTask:
 async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Task:
     """Create a task in the project, reported by the actor.
 
-    The caller has already checked the project exists and the actor may write in its org.
+    The actor must be allowed to write tasks in the project's org. A missing project gets the same
+    `NotFound` as one in an org the actor is not in, so ids don't leak existence.
     The task starts as a medium-priority to-do.
     """
-    number = await uow.tasks.next_number(cmd.project_id)
-    task = Task(
-        project_id=cmd.project_id, number=number, title=cmd.title, reporter_id=actor.user_id
-    )
+    project = await uow.find_project(cmd.project_id)
+    if project is None:
+        raise NotFound("organization")
+    await authorize(uow, actor, Action.TASK_WRITE, org_id=project.org_id)
+    number = await uow.tasks.next_number(project.id)
+    task = Task(project_id=project.id, number=number, title=cmd.title, reporter_id=actor.user_id)
     await uow.tasks.add(task)
     return task

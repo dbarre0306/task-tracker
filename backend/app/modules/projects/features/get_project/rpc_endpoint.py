@@ -10,9 +10,9 @@ from app.modules.projects.features.get_project.schemas import (
 )
 from app.modules.projects.features.get_project.unit_of_work import GetProjectUnitOfWork, get_uow
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
-from app.shared.http.authorization import authorize
 from app.shared.http.rpc import rpc_get
 
 router = APIRouter()
