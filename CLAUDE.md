@@ -50,6 +50,14 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
 - New slice checklist: add its router to its module's `routers.py` (explicit list, no autodiscovery;
   only modules with HTTP slices have one). `app/routers.py` just concatenates the modules' lists, so
   it changes only for a new module; `tests/architecture/test_wiring.py` fails if a slice is unlisted.
+- **Authorization lives in the handler, never the endpoint.** An org-scoped handler's first step is
+  `await authorize(uow, actor, Action.X, org_id=...)` from `app/shared/domain/authorization.py`, so
+  the permission check sits with the rest of the rule and is testable with fakes. When the org id
+  comes from a resource rather than the request, the handler looks the resource up first and
+  raises the same `NotFound("organization")` for a missing one as for one in an org the caller is
+  not in, so ids don't leak existence (see `tasks.create`). The unit of work exposes
+  `memberships` for `authorize` (orgs: the repository; others: an `OrgMemberships` wrapper over
+  `get_membership`). Handler tests stub it with `tests/helpers/authz.py::stub_authorize`.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select()` style only.
