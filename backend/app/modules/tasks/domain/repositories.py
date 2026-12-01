@@ -16,3 +16,11 @@ class TaskRepository(Protocol):
     async def get_by_number(self, project_id: uuid.UUID, number: int) -> Task | None:
         """The project's task with this number, if there is one that is not deleted."""
         ...
+
+    async def list_for_project(self, project_id: uuid.UUID) -> list[Task]:
+        """The project's tasks that are not deleted, newest first.
+
+        Numbers are unique within a project and only grow, so ordering by number is a steady
+        order that never ties.
+        """
+        ...

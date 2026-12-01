@@ -22,3 +22,7 @@ class SqlTaskRepository:
     async def get_by_number(self, project_id: uuid.UUID, number: int) -> Task | None:
         stmt = select(Task).where(tasks.c.project_id == project_id, tasks.c.number == number)
         return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_for_project(self, project_id: uuid.UUID) -> list[Task]:
+        stmt = select(Task).where(tasks.c.project_id == project_id).order_by(tasks.c.number.desc())
+        return list((await self._session.execute(stmt)).scalars())

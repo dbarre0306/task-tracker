@@ -43,3 +43,19 @@ async def test_duplicate_number_in_a_project_violates_uq_tasks_project_id_number
 
     with pytest.raises(IntegrityError, match="uq_tasks_project_id_number"):
         await repository.add(Task(task.project_id, "API", 1, "Other", task.reporter_id))
+
+
+async def test_list_for_project_returns_its_tasks_newest_first(db_session: AsyncSession) -> None:
+    project_id, first = await _project_and_reporter(db_session)
+    other_project_id, elsewhere = await _project_and_reporter(db_session)
+    repository = SqlTaskRepository(db_session)
+    # Added out of order, in one transaction (so with equal timestamps): numbers decide.
+    for number in (2, 3, 1):
+        await repository.add(Task(project_id, "API", number, f"Task {number}", first.reporter_id))
+    await repository.add(elsewhere)
+
+    tasks = await repository.list_for_project(project_id)
+
+    assert [t.number for t in tasks] == [3, 2, 1]
+    assert [t.number for t in await repository.list_for_project(other_project_id)] == [1]
+    assert await repository.list_for_project(uuid.uuid4()) == []
