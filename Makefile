@@ -45,7 +45,7 @@ dev-migrate: dev-up
 	cd backend && DATABASE_URL=$(DEV_DB_URL) uv run alembic upgrade head
 
 dev-seed: dev-up
-	cd backend && DATABASE_URL=$(DEV_DB_URL) uv run python scripts/seed.py
+	cd backend && DATABASE_URL=$(DEV_DB_URL) uv run python scripts/seed_dev.py
 
 dev-db-reset: dev-up
 	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker_dev WITH (FORCE)'

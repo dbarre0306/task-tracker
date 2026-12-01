@@ -1,4 +1,8 @@
-"""Demo data seeding. Implemented in S14 (calls slice handlers)."""
+"""Seed the compose/app database (`tracker`): `make seed`."""
+
+import asyncio
+
+from seed_lib import run
 
 if __name__ == "__main__":
-    print("Nothing to seed yet.")
+    asyncio.run(run("prod"))
