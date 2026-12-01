@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { apiError } from '@/api/errors'
 import type { MemberOut, Role } from '@/api/generated'
-import { AddMemberForm } from './AddMemberForm'
+import { AddMemberDialog } from './AddMemberForm'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 import { ROLES } from './schemas'
 
@@ -82,8 +82,10 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Members of {orgName}</h1>
-      <AddMemberForm orgId={orgId} />
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Members of {orgName}</h1>
+        <AddMemberDialog orgId={orgId} orgName={orgName} />
+      </div>
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">

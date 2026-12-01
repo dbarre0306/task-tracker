@@ -108,13 +108,32 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
 
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
     await u.type(await screen.findByLabelText('Email'), 'grace@navy.mil')
     await u.selectOptions(screen.getByLabelText('Role'), 'viewer')
-    await u.click(screen.getByRole('button', { name: /add member/i }))
+    await u.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(await screen.findByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
     expect(body).toEqual({ org_id: acme.id, email: 'grace@navy.mil', role: 'viewer' })
-    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveValue(''))
+    await waitFor(() => expect(screen.queryByLabelText('Email')).not.toBeInTheDocument())
+  })
+
+  it('closes the add-member dialog on cancel without calling the API', async () => {
+    let called = false
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.addMember', () => {
+        called = true
+        return HttpResponse.json({ ok: true, member: grace })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
+    await u.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByLabelText('Email')).not.toBeInTheDocument())
+    expect(called).toBe(false)
   })
 
   it('does not call the API when the email is empty', async () => {
@@ -130,6 +149,7 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
+    await u.click(await screen.findByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/email is required/i)).toBeInTheDocument()
     expect(called).toBe(false)
   })
@@ -147,14 +167,15 @@ describe('MembersPage', () => {
     )
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
     const email = await screen.findByLabelText('Email')
     await u.type(email, 'grace@navy.mil')
-    await u.click(screen.getByRole('button', { name: /add member/i }))
+    await u.click(screen.getByRole('button', { name: 'Add' }))
 
     const error = await screen.findByText(message)
     expect(email).toHaveAccessibleDescription(error.textContent ?? '')
     expect(email).toHaveValue('grace@navy.mil')
-    expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(screen.getAllByRole('row', { hidden: true })).toHaveLength(2)
   })
 
   it("changes a member's role from the table and shows the new role", async () => {

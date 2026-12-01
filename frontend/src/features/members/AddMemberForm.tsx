@@ -6,17 +6,53 @@ import { useOrgsAddMemberMutation } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { addMemberSchema, ROLES, type AddMemberValues } from './schemas'
 
-/** Owner-only form: add an existing user to the org by email, with the role they get. */
-export function AddMemberForm({ orgId }: { orgId: string }) {
+interface DialogProps {
+  orgId: string
+  orgName: string
+}
+
+/** Owner-only dialog: add an existing user to the org by email, with the role they get. */
+export function AddMemberDialog({ orgId, orgName }: DialogProps) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button onClick={() => setOpen(true)}>Add member</Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add member</DialogTitle>
+          <DialogDescription>
+            Add an existing user to {orgName} by the email address of their account.
+          </DialogDescription>
+        </DialogHeader>
+        {/* Rendered inside the content so its form state resets each time the dialog opens. */}
+        <AddMemberForm orgId={orgId} onDone={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+interface FormProps {
+  orgId: string
+  onDone: () => void
+}
+
+function AddMemberForm({ orgId, onDone }: FormProps) {
   const [addMember, { isLoading }] = useOrgsAddMemberMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
-    reset,
     setError,
     formState: { errors },
   } = useForm<AddMemberValues>({
@@ -30,7 +66,7 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
       const { member } = await addMember({
         orgsAddMemberRequest: { org_id: orgId, ...values },
       }).unwrap()
-      reset()
+      onDone()
       toast.success(`Added ${member.full_name}`)
     } catch (err) {
       const { status, code } = apiError(err)
@@ -47,8 +83,8 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-wrap items-start gap-4">
-      <div className="min-w-64 flex-1">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <div>
         <FormField
           id="member-email"
           label="Email"
@@ -72,14 +108,19 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
           ))}
         </select>
       </div>
-      <Button type="submit" disabled={isLoading} className="mt-6">
-        {isLoading ? 'Adding…' : 'Add member'}
-      </Button>
       {formError && (
-        <p role="alert" className="w-full text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {formError}
         </p>
       )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isLoading}>
+          {isLoading ? 'Adding…' : 'Add'}
+        </Button>
+      </DialogFooter>
     </form>
   )
 }
