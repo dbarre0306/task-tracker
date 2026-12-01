@@ -9,6 +9,10 @@ class ProjectRepository(Protocol):
         """Persist the project so rows that refer to it can follow."""
         ...
 
+    async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
+        """The org's project with this key, if it has one."""
+        ...
+
     async def list_for_org(
         self, org_id: uuid.UUID, *, limit: int, cursor: str | None
     ) -> tuple[list[Project], str]:
