@@ -5,7 +5,9 @@ from datetime import datetime
 from app.modules.projects.domain.project import Project
 from app.modules.projects.features.delete_project.unit_of_work import DeleteProjectUnitOfWork
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
+from app.shared.domain.permissions import Action
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ async def handle(cmd: DeleteProject, actor: Actor, uow: DeleteProjectUnitOfWork)
 
     Already-deleted projects are filtered out of the lookup, so they are `NotFound` too.
     """
+    await authorize(uow, actor, Action.PROJECT_DELETE, org_id=cmd.org_id)
     project = await uow.projects.get_by_key(cmd.org_id, cmd.key)
     if project is None:
         raise NotFound("project")

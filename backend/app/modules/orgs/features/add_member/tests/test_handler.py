@@ -10,11 +10,14 @@ from app.modules.orgs.features.add_member.handler import AddMember
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
 from app.shared.actor import Actor
-from app.shared.domain.errors import DomainValidationError
-from app.shared.domain.permissions import Role
+from app.shared.domain.errors import DomainValidationError, PermissionDenied
+from app.shared.domain.permissions import Action, Role
+from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
+
+pytestmark = pytest.mark.usefixtures("authorized")
 
 
 class Recorder:
@@ -155,3 +158,21 @@ async def test_rejected_add_records_nothing() -> None:
         await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.CONTRIBUTOR), ACTOR, uow)
 
     assert recorder.calls == []
+
+
+@pytest.fixture
+def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_authorize(monkeypatch, handler)
+
+
+async def test_denied_actor_is_rejected_before_anything_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    uow = fake_uow(AddMemberUnitOfWork)  # no fakes: any repository access would fail
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(AddMember(org_id, "a@x.com", Role.VIEWER), actor, uow)
+
+    assert spy.calls == [(actor, Action.ORG_MANAGE, org_id)]

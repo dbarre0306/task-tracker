@@ -11,8 +11,6 @@ from app.modules.projects.features.create_project.unit_of_work import (
     get_uow,
 )
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -25,7 +23,6 @@ async def projects_create(
     uow: CreateProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsCreateResponse:
-    await authorize(uow, actor, Action.PROJECT_WRITE, org_id=body.org_id)
     cmd = handler.CreateProject(body.org_id, body.name, body.key)
     project = await handler.handle(cmd, actor, uow)
     return ProjectsCreateResponse(

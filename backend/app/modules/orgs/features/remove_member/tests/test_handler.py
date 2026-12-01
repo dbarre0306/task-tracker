@@ -8,11 +8,14 @@ from app.modules.orgs.features.remove_member import handler
 from app.modules.orgs.features.remove_member.handler import RemoveMember
 from app.modules.orgs.features.remove_member.unit_of_work import RemoveMemberUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.errors import DomainValidationError, NotFound
-from app.shared.domain.permissions import Role
+from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
+from app.shared.domain.permissions import Action, Role
+from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
+
+pytestmark = pytest.mark.usefixtures("authorized")
 
 
 class Recorder:
@@ -119,3 +122,21 @@ async def test_rejected_removal_records_nothing() -> None:
         await handler.handle(RemoveMember(org_id, user_id), ACTOR, uow)
 
     assert recorder.calls == []
+
+
+@pytest.fixture
+def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_authorize(monkeypatch, handler)
+
+
+async def test_denied_actor_is_rejected_before_anything_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    uow = fake_uow(RemoveMemberUnitOfWork)  # no fakes: any repository access would fail
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(RemoveMember(org_id, uuid.uuid4()), actor, uow)
+
+    assert spy.calls == [(actor, Action.ORG_MANAGE, org_id)]

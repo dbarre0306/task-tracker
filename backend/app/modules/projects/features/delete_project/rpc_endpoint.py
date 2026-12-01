@@ -13,8 +13,6 @@ from app.modules.projects.features.delete_project.unit_of_work import (
 )
 from app.shared.actor import Actor
 from app.shared.clock import now
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -28,7 +26,6 @@ async def projects_delete(
     actor: Actor = Depends(current_actor),
     deleted_at: datetime = Depends(now),
 ) -> ProjectsDeleteResponse:
-    await authorize(uow, actor, Action.PROJECT_DELETE, org_id=body.org_id)
     cmd = handler.DeleteProject(body.org_id, body.key, deleted_at)
     await handler.handle(cmd, actor, uow)
     return ProjectsDeleteResponse()

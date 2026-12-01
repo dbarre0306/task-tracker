@@ -8,8 +8,6 @@ from app.modules.orgs.features.add_member.schemas import (
 )
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork, get_uow
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -22,7 +20,6 @@ async def orgs_add_member(
     uow: AddMemberUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> OrgsAddMemberResponse:
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=body.org_id)
     member = await handler.handle(handler.AddMember(body.org_id, body.email, body.role), actor, uow)
     return OrgsAddMemberResponse(
         member=MemberOut(

@@ -11,8 +11,6 @@ from app.modules.orgs.features.change_member_role.unit_of_work import (
     get_uow,
 )
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -25,7 +23,6 @@ async def orgs_change_member_role(
     uow: ChangeMemberRoleUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> OrgsChangeMemberRoleResponse:
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=body.org_id)
     cmd = handler.ChangeMemberRole(body.org_id, body.user_id, body.role)
     member = await handler.handle(cmd, actor, uow)
     return OrgsChangeMemberRoleResponse(

@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from app.modules.projects.domain.project import Project
 from app.modules.projects.features.rename_project.unit_of_work import RenameProjectUnitOfWork
 from app.shared.actor import Actor
+from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
+from app.shared.domain.permissions import Action
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ async def handle(cmd: RenameProject, actor: Actor, uow: RenameProjectUnitOfWork)
 
     `NotFound` if the org has no such project.
     """
+    await authorize(uow, actor, Action.PROJECT_WRITE, org_id=cmd.org_id)
     project = await uow.projects.get_by_key(cmd.org_id, cmd.key)
     if project is None:
         raise NotFound("project")

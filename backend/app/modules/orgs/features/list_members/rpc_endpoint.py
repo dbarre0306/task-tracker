@@ -10,8 +10,6 @@ from app.modules.orgs.features.list_members.schemas import (
 )
 from app.modules.orgs.features.list_members.unit_of_work import ListMembersUnitOfWork, get_uow
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_get
 
@@ -24,8 +22,7 @@ async def orgs_list_members(
     uow: ListMembersUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> OrgsListMembersResponse:
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=params.org_id)
-    members = await handler.handle(handler.ListMembers(params.org_id), uow)
+    members = await handler.handle(handler.ListMembers(params.org_id), actor, uow)
     return OrgsListMembersResponse(
         members=[
             MemberOut(user_id=m.user_id, email=m.email, full_name=m.full_name, role=m.role)

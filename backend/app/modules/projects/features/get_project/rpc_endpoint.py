@@ -10,8 +10,6 @@ from app.modules.projects.features.get_project.schemas import (
 )
 from app.modules.projects.features.get_project.unit_of_work import GetProjectUnitOfWork, get_uow
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_get
 
@@ -24,6 +22,5 @@ async def projects_get(
     uow: GetProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsGetResponse:
-    await authorize(uow, actor, Action.ORG_READ, org_id=params.org_id)
-    p = await handler.handle(handler.GetProject(params.org_id, params.key), uow)
+    p = await handler.handle(handler.GetProject(params.org_id, params.key), actor, uow)
     return ProjectsGetResponse(project=ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name))

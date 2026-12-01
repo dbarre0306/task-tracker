@@ -8,8 +8,12 @@ from app.modules.projects.features.rename_project import handler
 from app.modules.projects.features.rename_project.handler import RenameProject
 from app.modules.projects.features.rename_project.unit_of_work import RenameProjectUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import NotFound, PermissionDenied
+from app.shared.domain.permissions import Action
+from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
+
+pytestmark = pytest.mark.usefixtures("authorized")
 
 
 class FakeProjects:
@@ -90,3 +94,21 @@ async def test_same_key_in_another_org_is_not_found_and_untouched() -> None:
     assert audit.entries == []
 
     assert other.name == "Elsewhere"
+
+
+@pytest.fixture
+def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_authorize(monkeypatch, handler)
+
+
+async def test_denied_actor_is_rejected_before_anything_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    uow = fake_uow(RenameProjectUnitOfWork)  # no fakes: any repository access would fail
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(RenameProject(org_id, "API", "New"), actor, uow)
+
+    assert spy.calls == [(actor, Action.PROJECT_WRITE, org_id)]

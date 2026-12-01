@@ -11,8 +11,6 @@ from app.modules.projects.features.rename_project.unit_of_work import (
     get_uow,
 )
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -25,7 +23,6 @@ async def projects_rename(
     uow: RenameProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsRenameResponse:
-    await authorize(uow, actor, Action.PROJECT_WRITE, org_id=body.org_id)
     cmd = handler.RenameProject(body.org_id, body.key, body.name)
     p = await handler.handle(cmd, actor, uow)
     return ProjectsRenameResponse(

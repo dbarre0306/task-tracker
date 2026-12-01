@@ -9,10 +9,14 @@ from app.modules.projects.features.delete_project import handler
 from app.modules.projects.features.delete_project.handler import DeleteProject
 from app.modules.projects.features.delete_project.unit_of_work import DeleteProjectUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import NotFound, PermissionDenied
+from app.shared.domain.permissions import Action
+from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+
+pytestmark = pytest.mark.usefixtures("authorized")
 
 
 class FakeProjects:
@@ -74,3 +78,21 @@ async def test_same_key_in_another_org_is_not_found_and_untouched() -> None:
     assert audit.entries == []
 
     assert other.deleted_at is None
+
+
+@pytest.fixture
+def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_authorize(monkeypatch, handler)
+
+
+async def test_denied_actor_is_rejected_before_anything_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    uow = fake_uow(DeleteProjectUnitOfWork)  # no fakes: any repository access would fail
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(DeleteProject(org_id, "API", NOW), actor, uow)
+
+    assert spy.calls == [(actor, Action.PROJECT_DELETE, org_id)]

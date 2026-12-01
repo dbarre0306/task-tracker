@@ -10,8 +10,6 @@ from app.modules.projects.features.list_projects.schemas import (
 )
 from app.modules.projects.features.list_projects.unit_of_work import ListProjectsUnitOfWork, get_uow
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
-from app.shared.domain.permissions import Action
 from app.shared.http.auth import current_actor
 from app.shared.http.pagination import ResponseMetadata
 from app.shared.http.rpc import rpc_get
@@ -25,9 +23,8 @@ async def projects_list(
     uow: ListProjectsUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsListResponse:
-    await authorize(uow, actor, Action.ORG_READ, org_id=params.org_id)
     cmd = handler.ListProjects(params.org_id, params.cursor, params.limit)
-    projects, next_cursor = await handler.handle(cmd, uow)
+    projects, next_cursor = await handler.handle(cmd, actor, uow)
     return ProjectsListResponse(
         projects=[ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name) for p in projects],
         response_metadata=ResponseMetadata(next_cursor=next_cursor),
