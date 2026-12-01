@@ -17,13 +17,7 @@ export function RowActionButton({ icon: Icon, tooltip, label, onClick }: Props) 
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            onClick={onClick}
-            className="cursor-pointer"
-          >
+          <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
             <Icon aria-hidden="true" />
           </Button>
         }
