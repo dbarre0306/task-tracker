@@ -181,3 +181,50 @@ async def test_bad_cursor_is_rejected(db_client: AsyncClient, cursor: str) -> No
 
     assert 400 <= r.status_code < 500
     assert r.json()["error"] == "invalid_cursor"
+
+
+async def _delete(c: AsyncClient, user: AuthedUser, task_id: str) -> None:
+    r = await c.post("/api/tasks.delete", json={"task_id": task_id}, headers=user.headers)
+    assert r.status_code == 200
+
+
+async def test_deleted_tasks_drop_out_of_the_list(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 4)]
+
+    await _delete(db_client, owner, ids[1])
+
+    keys = [t["key"] for t in (await _list(db_client, owner, project_id)).json()["tasks"]]
+    assert keys == ["API-3", "API-1"]
+
+
+async def test_deleted_tasks_drop_out_of_the_pages_without_breaking_them(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 6)]
+    first = (await _list(db_client, owner, project_id, limit=2)).json()
+    assert [t["key"] for t in first["tasks"]] == ["API-5", "API-4"]
+    cursor = first["response_metadata"]["next_cursor"]
+
+    # The task the next page starts with, and the one the cursor points at, both go away.
+    await _delete(db_client, owner, ids[2])
+    await _delete(db_client, owner, ids[3])
+
+    second = (await _list(db_client, owner, project_id, limit=2, cursor=cursor)).json()
+    assert [t["key"] for t in second["tasks"]] == ["API-2", "API-1"]
+    assert second["response_metadata"] == {"next_cursor": ""}
+
+
+async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    await _delete(db_client, owner, await _create_task(db_client, owner, project_id, "Only"))
+
+    r = await _list(db_client, owner, project_id)
+
+    assert r.json() == {"ok": True, "tasks": [], "response_metadata": {"next_cursor": ""}}

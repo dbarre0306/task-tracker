@@ -155,3 +155,22 @@ async def test_post_is_not_allowed(db_client: AsyncClient) -> None:
     )
 
     assert r.status_code == 405
+
+
+async def test_deleted_task_is_not_found_and_so_is_one_that_never_existed(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    assert (await _get(db_client, owner, task_id)).status_code == 200
+    deleted = await db_client.post(
+        "/api/tasks.delete", json={"task_id": task_id}, headers=owner.headers
+    )
+    assert deleted.status_code == 200
+
+    gone = await _get(db_client, owner, task_id)
+    never = await _get(db_client, owner, str(uuid.uuid4()))
+
+    assert gone.status_code == 404
+    assert gone.json() == never.json()

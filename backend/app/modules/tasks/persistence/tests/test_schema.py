@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -136,3 +137,16 @@ async def test_list_for_project_rejects_a_cursor_it_could_not_have_issued(
         await repository.list_for_project(project_id, limit=25, cursor=cursor)
 
     assert rejected.value.code == "invalid_cursor"
+
+
+async def test_deleted_tasks_are_not_returned_by_any_lookup(db_session: AsyncSession) -> None:
+    project_id, repository = await _project_with_tasks(db_session, (1, 2, 3))
+    live, doomed, _ = (await repository.list_for_project(project_id, limit=3, cursor=None))[0][::-1]
+    doomed.deleted_at = datetime.now(UTC)
+    await db_session.flush()
+
+    assert await repository.get(doomed.id) is None
+    assert await repository.get_by_number(project_id, doomed.number) is None
+    listed, _ = await repository.list_for_project(project_id, limit=25, cursor=None)
+    assert [t.number for t in listed] == [3, 1]
+    assert await repository.get(live.id) is live

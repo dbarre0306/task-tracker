@@ -134,3 +134,25 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
     )
 
     assert r.status_code == 401
+
+
+async def test_deleted_task_is_not_found_by_its_key_and_the_next_one_still_is_found(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    doomed = await _create_task(db_client, owner, project_id)
+    kept = await _create_task(db_client, owner, project_id)
+    assert (await _by_key(db_client, owner, org_id, "API-1")).status_code == 200
+    deleted = await db_client.post(
+        "/api/tasks.delete", json={"task_id": doomed["id"]}, headers=owner.headers
+    )
+    assert deleted.status_code == 200
+
+    gone = await _by_key(db_client, owner, org_id, "API-1")
+    next_one = await _by_key(db_client, owner, org_id, "API-2")
+
+    assert gone.status_code == 404
+    assert gone.json()["error"] == "not_found"
+    assert next_one.json()["task"] == kept
