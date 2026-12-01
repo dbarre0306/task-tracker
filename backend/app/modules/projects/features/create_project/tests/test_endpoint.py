@@ -12,10 +12,8 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_projects")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
-    r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
-    )
+async def _create_org(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
+    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
     assert r.status_code == 200
     return str(r.json()["org"]["id"])
 
@@ -128,3 +126,30 @@ async def test_two_to_six_capital_letters_are_accepted(db_client: AsyncClient, k
 
     assert r.status_code == 200
     assert r.json()["project"]["key"] == key
+
+
+async def test_taken_key_is_a_clear_error_and_changes_nothing(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _create(db_client, owner, org_id, name="Public API", key="API")
+
+    r = await _create(db_client, owner, org_id, name="Other API", key="API")
+
+    assert r.status_code == 409
+    assert r.json()["error"] == "key_taken"
+    assert r.json()["message"] == "That project key is already taken."
+    assert await _stored() == [(org_id, "API", "Public API")]
+
+
+async def test_same_key_may_be_used_in_another_org(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    first_org = await _create_org(db_client, owner, "acme")
+    second_org = await _create_org(db_client, owner, "globex")
+
+    first = await _create(db_client, owner, first_org)
+    second = await _create(db_client, owner, second_org)
+
+    assert first.status_code == second.status_code == 200
+    assert sorted(await _stored()) == sorted(
+        [(first_org, "API", "Public API"), (second_org, "API", "Public API")]
+    )

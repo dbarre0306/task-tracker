@@ -1,6 +1,6 @@
 """Tables owned by the projects module."""
 
-from sqlalchemy import Column, ForeignKey, String, Table, Uuid
+from sqlalchemy import Column, ForeignKey, String, Table, UniqueConstraint, Uuid
 
 from app.persistence.metadata import metadata, timestamps
 
@@ -12,4 +12,5 @@ projects = Table(
     Column("key", String(6), nullable=False),
     Column("name", String(80), nullable=False),
     *timestamps(),
+    UniqueConstraint("org_id", "key"),
 )
