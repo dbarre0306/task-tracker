@@ -130,6 +130,16 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    projectsRename: build.mutation<
+      ProjectsRenameApiResponse,
+      ProjectsRenameApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/projects.rename`,
+        method: "POST",
+        body: queryArg.projectsRenameRequest,
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -221,6 +231,11 @@ export type ProjectsListApiArg = {
   cursor?: string;
   limit?: number;
   orgId: string;
+};
+export type ProjectsRenameApiResponse =
+  /** status 200 Successful Response */ ProjectsRenameResponse;
+export type ProjectsRenameApiArg = {
+  projectsRenameRequest: ProjectsRenameRequest;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -371,6 +386,15 @@ export type ProjectsListResponse = {
   projects: ProjectOut[];
   response_metadata: ResponseMetadata;
 };
+export type ProjectsRenameResponse = {
+  ok?: true;
+  project: ProjectOut;
+};
+export type ProjectsRenameRequest = {
+  key: string;
+  name: string;
+  org_id: string;
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -397,6 +421,7 @@ export const {
   useProjectsCreateMutation,
   useProjectsGetQuery,
   useProjectsListQuery,
+  useProjectsRenameMutation,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,

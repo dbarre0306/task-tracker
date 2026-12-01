@@ -20,6 +20,7 @@ from app.modules.orgs.features.remove_member.rpc_endpoint import router as orgs_
 from app.modules.projects.features.create_project.rpc_endpoint import router as projects_create
 from app.modules.projects.features.get_project.rpc_endpoint import router as projects_get
 from app.modules.projects.features.list_projects.rpc_endpoint import router as projects_list
+from app.modules.projects.features.rename_project.rpc_endpoint import router as projects_rename
 from app.modules.registration.features.register.rpc_endpoint import router as auth_register
 from app.modules.users.features.me.rpc_endpoint import router as users_me
 
@@ -42,4 +43,5 @@ ROUTERS: list[APIRouter] = [
     projects_create,
     projects_get,
     projects_list,
+    projects_rename,
 ]
