@@ -111,6 +111,14 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.projectsCreateRequest,
       }),
     }),
+    projectsList: build.query<ProjectsListApiResponse, ProjectsListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/projects.list`,
+        params: {
+          org_id: queryArg.orgId,
+        },
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -189,6 +197,11 @@ export type ProjectsCreateApiResponse =
   /** status 200 Successful Response */ ProjectsCreateResponse;
 export type ProjectsCreateApiArg = {
   projectsCreateRequest: ProjectsCreateRequest;
+};
+export type ProjectsListApiResponse =
+  /** status 200 Successful Response */ ProjectsListResponse;
+export type ProjectsListApiArg = {
+  orgId: string;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -330,6 +343,10 @@ export type ProjectsCreateRequest = {
   name: string;
   org_id: string;
 };
+export type ProjectsListResponse = {
+  ok?: true;
+  projects: ProjectOut[];
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -354,6 +371,7 @@ export const {
   useOrgsListMembersQuery,
   useOrgsRemoveMemberMutation,
   useProjectsCreateMutation,
+  useProjectsListQuery,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,
