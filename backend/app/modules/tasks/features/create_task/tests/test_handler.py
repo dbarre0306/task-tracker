@@ -16,12 +16,8 @@ from tests.helpers.uow import fake_uow
 
 
 class FakeTasks:
-    def __init__(self, next_number: int = 1) -> None:
-        self._next_number = next_number
+    def __init__(self) -> None:
         self.added: list[Task] = []
-
-    async def next_number(self, project_id: uuid.UUID) -> int:
-        return self._next_number
 
     async def add(self, task: Task) -> None:
         self.added.append(task)
@@ -52,21 +48,26 @@ def _uow(
     project: ProjectDTO | None,
     role: Role | None,
     others: dict[uuid.UUID, Role | None] | None = None,
+    number: int = 1,
 ) -> CreateTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
+
+    async def allocate_task_number(project_id: uuid.UUID) -> int:
+        return number
 
     return fake_uow(
         CreateTaskUnitOfWork,
         tasks=tasks,
         memberships=FakeMemberships(role, others),
         find_project=find_project,
+        allocate_task_number=allocate_task_number,
     )
 
 
 async def test_creates_a_default_task_in_the_project() -> None:
-    project_id, actor, tasks = uuid.uuid4(), Actor(uuid.uuid4()), FakeTasks(next_number=7)
-    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR)
+    project_id, actor, tasks = uuid.uuid4(), Actor(uuid.uuid4()), FakeTasks()
+    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR, number=7)
 
     task = await handler.handle(CreateTask(project_id, "Fix login"), actor, uow)
 

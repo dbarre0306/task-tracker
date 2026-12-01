@@ -43,14 +43,3 @@ async def test_duplicate_number_in_a_project_violates_uq_tasks_project_id_number
 
     with pytest.raises(IntegrityError, match="uq_tasks_project_id_number"):
         await repository.add(Task(task.project_id, "API", 1, "Other", task.reporter_id))
-
-
-async def test_next_number_follows_the_highest_in_that_project(db_session: AsyncSession) -> None:
-    project_id, task = await _project_and_reporter(db_session)
-    repository = SqlTaskRepository(db_session)
-    assert await repository.next_number(project_id) == 1
-
-    await repository.add(task)
-    await repository.add(Task(project_id, "API", 2, "Second", task.reporter_id))
-
-    assert await repository.next_number(project_id) == 3

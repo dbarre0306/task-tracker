@@ -23,6 +23,7 @@ def upgrade() -> None:
         sa.Column("org_id", sa.Uuid(), nullable=False),
         sa.Column("key", sa.String(length=6), nullable=False),
         sa.Column("name", sa.String(length=80), nullable=False),
+        sa.Column("next_task_number", sa.Integer(), server_default="1", nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),

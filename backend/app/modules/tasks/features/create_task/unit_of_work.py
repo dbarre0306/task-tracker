@@ -1,6 +1,9 @@
 import uuid
 
 from app.modules.orgs.features.get_membership.local_endpoint import MembershipDTO, get_membership
+from app.modules.projects.features.allocate_task_number.local_endpoint import (
+    allocate_task_number,
+)
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO, find_project
 from app.modules.tasks.domain.repositories import TaskRepository
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
@@ -25,6 +28,9 @@ class CreateTaskUnitOfWork(UnitOfWork):
     @property
     def memberships(self) -> OrgMemberships:
         return OrgMemberships(self)
+
+    async def allocate_task_number(self, project_id: uuid.UUID) -> int:
+        return await allocate_task_number(self, project_id)
 
     async def find_project(self, project_id: uuid.UUID) -> ProjectDTO | None:
         return await find_project(self, project_id)

@@ -13,6 +13,13 @@ class ProjectRepository(Protocol):
         """The project with this id, if there is one that is not deleted."""
         ...
 
+    async def lock(self, project_id: uuid.UUID) -> Project | None:
+        """Like `get`, but no one else can lock the project until this transaction ends.
+
+        The project is reloaded, so what the caller reads is current, not what it saw earlier.
+        """
+        ...
+
     async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
         """The org's project with this key, if it has one."""
         ...

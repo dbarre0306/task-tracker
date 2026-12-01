@@ -32,7 +32,7 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
     project = await find_project(uow, cmd.project_id)
     await authorize(uow, actor, Action.TASK_WRITE, org_id=project.org_id)
     await validate_assignee(uow, cmd.assignee_id, project.org_id)
-    number = await uow.tasks.next_number(project.id)
+    number = await uow.allocate_task_number(project.id)
     task = Task(
         project_id=project.id,
         project_key=project.key,
