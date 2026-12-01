@@ -10,6 +10,9 @@ from app.config import get_settings
 from app.modules.audit.persistence import tables as _audit_tables  # noqa: F401  (registers tables)
 from app.modules.auth.persistence import tables as _auth_tables  # noqa: F401  (registers tables)
 from app.modules.orgs.persistence import tables as _orgs_tables  # noqa: F401  (registers tables)
+from app.modules.projects.persistence import (  # noqa: F401  (registers tables)
+    tables as _projects_tables,
+)
 from app.modules.users.persistence import tables as _users_tables  # noqa: F401  (registers tables)
 from app.modules.webhooks.persistence import (  # noqa: F401  (registers tables)
     tables as _webhooks_tables,

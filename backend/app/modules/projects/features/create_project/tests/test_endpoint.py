@@ -1,0 +1,102 @@
+import uuid
+
+import pytest
+from httpx import AsyncClient, Response
+from sqlalchemy import text
+
+from app.persistence.session import commit_session, get_sessionmaker
+from app.shared.domain.permissions import Role
+from tests.helpers.db import insert_membership
+from tests.helpers.http import AuthedUser, register_and_login
+
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_projects")]
+
+
+async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+    r = await c.post(
+        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+    )
+    assert r.status_code == 200
+    return str(r.json()["org"]["id"])
+
+
+async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+    async with get_sessionmaker()() as session:
+        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await commit_session(session)
+
+
+async def _create(
+    c: AsyncClient, user: AuthedUser, org_id: str, name: str = "Public API", key: str = "API"
+) -> Response:
+    return await c.post(
+        "/api/projects.create",
+        json={"org_id": org_id, "name": name, "key": key},
+        headers=user.headers,
+    )
+
+
+async def _stored() -> list[tuple[str, str, str]]:
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(text("SELECT org_id, key, name FROM projects"))
+        return [(str(o), k, n) for o, k, n in rows]
+
+
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.OWNER])
+async def test_contributor_and_owner_create_a_project(db_client: AsyncClient, role: Role) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    member = owner
+    if role is not Role.OWNER:
+        member = await register_and_login(db_client)
+        await _join(org_id, member, role)
+
+    r = await _create(db_client, member, org_id)
+
+    assert r.status_code == 200
+    project = r.json()["project"]
+    assert (project["org_id"], project["key"], project["name"]) == (org_id, "API", "Public API")
+    assert uuid.UUID(project["id"])
+    assert await _stored() == [(org_id, "API", "Public API")]
+
+
+async def test_viewer_cannot_create(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    viewer = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _join(org_id, viewer, Role.VIEWER)
+
+    r = await _create(db_client, viewer, org_id)
+
+    assert r.status_code == 403
+    assert r.json()["error"] == "permission_denied"
+    assert await _stored() == []
+
+
+async def test_non_member_gets_not_found(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    outsider = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+
+    foreign = await _create(db_client, outsider, org_id)
+    unknown = await _create(db_client, outsider, str(uuid.uuid4()))
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert foreign.json() == unknown.json()
+    assert await _stored() == []
+
+
+async def test_requires_auth(db_client: AsyncClient) -> None:
+    r = await db_client.post(
+        "/api/projects.create", json={"org_id": str(uuid.uuid4()), "name": "A", "key": "API"}
+    )
+    assert r.status_code == 401
+
+
+async def test_blank_name_is_422(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+
+    r = await _create(db_client, owner, org_id, name="   ")
+
+    assert r.status_code == 422
