@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateProjectDialog } from './CreateProjectDialog'
+import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { RenameProjectDialog } from './RenameProjectDialog'
 
 export function ProjectsPage() {
@@ -14,7 +15,14 @@ export function ProjectsPage() {
   const org = data?.orgs.find((o) => o.slug === orgSlug)
 
   if (org)
-    return <ProjectsList orgId={org.id} orgName={org.name} canCreate={org.role !== 'viewer'} />
+    return (
+      <ProjectsList
+        orgId={org.id}
+        orgName={org.name}
+        canCreate={org.role !== 'viewer'}
+        canDelete={org.role === 'owner'}
+      />
+    )
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
@@ -30,13 +38,16 @@ interface ListProps {
   orgId: string
   orgName: string
   canCreate: boolean
+  canDelete: boolean
 }
 
-function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
+function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
   const { data, isLoading, isError } = useProjectsListQuery({ orgId })
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<ProjectOut | null>(null)
+  const [deleting, setDeleting] = useState<ProjectOut | null>(null)
   const onRename = canCreate ? setRenaming : undefined
+  const onDelete = canDelete ? setDeleting : undefined
 
   return (
     <section className="space-y-4">
@@ -67,12 +78,13 @@ function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
             </tr>
           </thead>
           <tbody>
-            <ProjectRows orgId={orgId} onRename={onRename} />
+            <ProjectRows orgId={orgId} onRename={onRename} onDelete={onDelete} />
           </tbody>
         </table>
       )}
       <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
       <RenameProjectDialog project={renaming} onClose={() => setRenaming(null)} />
+      <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />
     </section>
   )
 }
@@ -83,13 +95,15 @@ interface RowsProps {
   cursor?: string
   /** Set only for people who may rename; without it the rows have no actions. */
   onRename?: (project: ProjectOut) => void
+  /** Set only for owners. */
+  onDelete?: (project: ProjectOut) => void
 }
 
 /**
  * The rows of one page. Once the user asks for more, the next page is rendered as another
  * `ProjectRows` below, so every loaded page is its own cache entry and refreshes on its own.
  */
-function ProjectRows({ orgId, cursor, onRename }: RowsProps) {
+function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
   const { data, isError } = useProjectsListQuery({ orgId, cursor })
   const [showNext, setShowNext] = useState(false)
   const nextCursor = data?.response_metadata.next_cursor
@@ -110,6 +124,16 @@ function ProjectRows({ orgId, cursor, onRename }: RowsProps) {
               >
                 Rename
               </Button>
+              {onDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete ${p.name}`}
+                  onClick={() => onDelete(p)}
+                >
+                  Delete
+                </Button>
+              )}
             </td>
           )}
         </tr>
@@ -122,7 +146,7 @@ function ProjectRows({ orgId, cursor, onRename }: RowsProps) {
         </tr>
       )}
       {nextCursor && showNext && (
-        <ProjectRows orgId={orgId} cursor={nextCursor} onRename={onRename} />
+        <ProjectRows orgId={orgId} cursor={nextCursor} onRename={onRename} onDelete={onDelete} />
       )}
       {nextCursor && !showNext && (
         <tr>

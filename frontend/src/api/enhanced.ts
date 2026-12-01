@@ -14,6 +14,7 @@ export const api = generatedApi.enhanceEndpoints({
     projectsList: { providesTags: ['Projects'] },
     projectsCreate: { invalidatesTags: ['Projects'] },
     projectsRename: { invalidatesTags: ['Projects'] },
+    projectsDelete: { invalidatesTags: ['Projects'] },
   },
 })
 
@@ -33,4 +34,5 @@ export const {
   useProjectsListQuery,
   useProjectsCreateMutation,
   useProjectsRenameMutation,
+  useProjectsDeleteMutation,
 } = api

@@ -173,6 +173,64 @@ describe('ProjectsPage', () => {
     expect(screen.getByRole('row', { name: /Public API/ })).toBeInTheDocument()
   })
 
+  it('asks an owner to confirm, then removes the deleted project from the list', async () => {
+    let projects = [api, web]
+    let body: unknown
+    server.use(
+      orgs([{ ...acme, role: 'owner' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+      ),
+      http.post('/api/projects.delete', async ({ request }) => {
+        body = await request.json()
+        projects = [api]
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+
+    await u.click(await screen.findByRole('button', { name: 'Delete Website' }))
+    // The page sits behind the modal, so it is hidden from the accessibility tree.
+    expect(body).toBeUndefined()
+    expect(screen.getByRole('row', { name: /WEB/, hidden: true })).toBeInTheDocument()
+    await u.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /^delete$/i }),
+    )
+
+    await waitFor(() => expect(screen.queryByRole('row', { name: /WEB/ })).not.toBeInTheDocument())
+    expect(screen.getByRole('row', { name: /API/ })).toBeInTheDocument()
+    expect(body).toEqual({ org_id: acme.id, key: 'WEB' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('leaves the project in the list when the delete is cancelled', async () => {
+    server.use(
+      orgs([{ ...acme, role: 'owner' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+    await u.click(await screen.findByRole('button', { name: 'Delete Public API' }))
+    await u.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('row', { name: /Public API/ })).toBeInTheDocument()
+  })
+
+  it('does not show contributors the delete action, though they can rename', async () => {
+    server.use(
+      orgs([{ ...acme, role: 'contributor' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    renderApp(['/orgs/acme/projects'])
+    expect(await screen.findByRole('button', { name: 'Rename Public API' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+  })
+
   it('does not offer viewers any rename action', async () => {
     server.use(
       orgs([acme]),
@@ -182,7 +240,7 @@ describe('ProjectsPage', () => {
     )
     renderApp(['/orgs/acme/projects'])
     await screen.findByRole('table')
-    expect(screen.queryByRole('button', { name: /rename/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /rename|delete/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: /actions/i })).not.toBeInTheDocument()
   })
 
