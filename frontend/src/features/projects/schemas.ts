@@ -14,3 +14,6 @@ export const createProjectSchema = z.object({
   key: z.string().min(1, 'Key is required').regex(KEY_PATTERN, KEY_RULE),
 })
 export type CreateProjectValues = z.infer<typeof createProjectSchema>
+
+export const renameProjectSchema = createProjectSchema.pick({ name: true })
+export type RenameProjectValues = z.infer<typeof renameProjectSchema>

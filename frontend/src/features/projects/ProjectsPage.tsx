@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import type { ProjectOut } from '@/api/generated'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateProjectDialog } from './CreateProjectDialog'
+import { RenameProjectDialog } from './RenameProjectDialog'
 
 export function ProjectsPage() {
   const { orgSlug } = useParams()
@@ -33,6 +35,8 @@ interface ListProps {
 function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
   const { data, isLoading, isError } = useProjectsListQuery({ orgId })
   const [creating, setCreating] = useState(false)
+  const [renaming, setRenaming] = useState<ProjectOut | null>(null)
+  const onRename = canCreate ? setRenaming : undefined
 
   return (
     <section className="space-y-4">
@@ -55,14 +59,20 @@ function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
             <tr>
               <th className="py-2 font-medium">Key</th>
               <th className="py-2 font-medium">Name</th>
+              {onRename && (
+                <th className="py-2">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
-            <ProjectRows orgId={orgId} />
+            <ProjectRows orgId={orgId} onRename={onRename} />
           </tbody>
         </table>
       )}
       <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
+      <RenameProjectDialog project={renaming} onClose={() => setRenaming(null)} />
     </section>
   )
 }
@@ -71,13 +81,15 @@ interface RowsProps {
   orgId: string
   /** Opaque cursor of the page to show; the first page has none. */
   cursor?: string
+  /** Set only for people who may rename; without it the rows have no actions. */
+  onRename?: (project: ProjectOut) => void
 }
 
 /**
  * The rows of one page. Once the user asks for more, the next page is rendered as another
  * `ProjectRows` below, so every loaded page is its own cache entry and refreshes on its own.
  */
-function ProjectRows({ orgId, cursor }: RowsProps) {
+function ProjectRows({ orgId, cursor, onRename }: RowsProps) {
   const { data, isError } = useProjectsListQuery({ orgId, cursor })
   const [showNext, setShowNext] = useState(false)
   const nextCursor = data?.response_metadata.next_cursor
@@ -88,19 +100,33 @@ function ProjectRows({ orgId, cursor }: RowsProps) {
         <tr key={p.id} className="border-b">
           <td className="py-2 font-mono">{p.key}</td>
           <td className="py-2">{p.name}</td>
+          {onRename && (
+            <td className="py-2 text-right">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Rename ${p.name}`}
+                onClick={() => onRename(p)}
+              >
+                Rename
+              </Button>
+            </td>
+          )}
         </tr>
       ))}
       {cursor && isError && !data && (
         <tr>
-          <td colSpan={2} role="alert" className="py-2 text-sm text-destructive">
+          <td colSpan={onRename ? 3 : 2} role="alert" className="py-2 text-sm text-destructive">
             Could not load more projects.
           </td>
         </tr>
       )}
-      {nextCursor && showNext && <ProjectRows orgId={orgId} cursor={nextCursor} />}
+      {nextCursor && showNext && (
+        <ProjectRows orgId={orgId} cursor={nextCursor} onRename={onRename} />
+      )}
       {nextCursor && !showNext && (
         <tr>
-          <td colSpan={2} className="py-3">
+          <td colSpan={onRename ? 3 : 2} className="py-3">
             <Button variant="outline" onClick={() => setShowNext(true)}>
               Load more
             </Button>

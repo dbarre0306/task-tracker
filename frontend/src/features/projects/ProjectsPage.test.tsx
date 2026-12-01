@@ -126,6 +126,85 @@ describe('ProjectsPage', () => {
     expect(screen.queryByRole('button', { name: /create project/i })).not.toBeInTheDocument()
   })
 
+  it('renames a project from the list and shows the new name', async () => {
+    let projects = [api, web]
+    let body: unknown
+    server.use(
+      orgs([{ ...acme, role: 'contributor' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+      ),
+      http.post('/api/projects.rename', async ({ request }) => {
+        body = await request.json()
+        const renamed = { ...web, name: 'Marketing site' }
+        projects = [api, renamed]
+        return HttpResponse.json({ ok: true, project: renamed })
+      }),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+
+    await u.click(await screen.findByRole('button', { name: 'Rename Website' }))
+    const field = await screen.findByLabelText('Name')
+    expect(field).toHaveValue('Website')
+    await u.clear(field)
+    await u.type(field, 'Marketing site')
+    await u.click(screen.getByRole('button', { name: /^rename$/i }))
+
+    const row = await screen.findByRole('row', { name: /Marketing site/ })
+    expect(within(row).getByText('WEB')).toBeInTheDocument()
+    expect(screen.queryByText('Website')).not.toBeInTheDocument()
+    expect(body).toEqual({ org_id: acme.id, key: 'WEB', name: 'Marketing site' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('keeps the list as it was when the rename is cancelled', async () => {
+    server.use(
+      orgs([{ ...acme, role: 'owner' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+    await u.click(await screen.findByRole('button', { name: 'Rename Public API' }))
+    await u.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('row', { name: /Public API/ })).toBeInTheDocument()
+  })
+
+  it('does not offer viewers any rename action', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    renderApp(['/orgs/acme/projects'])
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: /rename/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /actions/i })).not.toBeInTheDocument()
+  })
+
+  it('offers renaming on projects loaded with "Load more" too', async () => {
+    server.use(
+      orgs([{ ...acme, role: 'owner' }]),
+      http.get('/api/projects.list', ({ request }) =>
+        new URL(request.url).searchParams.get('cursor')
+          ? HttpResponse.json({ ok: true, projects: [web], response_metadata: {} })
+          : HttpResponse.json({
+              ok: true,
+              projects: [api],
+              response_metadata: { next_cursor: 'next-1' },
+            }),
+      ),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+    await u.click(await screen.findByRole('button', { name: /load more/i }))
+    expect(await screen.findByRole('button', { name: 'Rename Website' })).toBeInTheDocument()
+  })
+
   describe('paging', () => {
     const docs = { ...api, id: '00000000-0000-4000-8000-000000000103', key: 'DOCS', name: 'Docs' }
     const pages = (secondPage: () => Response) =>
