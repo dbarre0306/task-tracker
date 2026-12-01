@@ -58,16 +58,55 @@ function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
             </tr>
           </thead>
           <tbody>
-            {data.projects.map((p) => (
-              <tr key={p.id} className="border-b">
-                <td className="py-2 font-mono">{p.key}</td>
-                <td className="py-2">{p.name}</td>
-              </tr>
-            ))}
+            <ProjectRows orgId={orgId} />
           </tbody>
         </table>
       )}
       <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
     </section>
+  )
+}
+
+interface RowsProps {
+  orgId: string
+  /** Opaque cursor of the page to show; the first page has none. */
+  cursor?: string
+}
+
+/**
+ * The rows of one page. Once the user asks for more, the next page is rendered as another
+ * `ProjectRows` below, so every loaded page is its own cache entry and refreshes on its own.
+ */
+function ProjectRows({ orgId, cursor }: RowsProps) {
+  const { data, isError } = useProjectsListQuery({ orgId, cursor })
+  const [showNext, setShowNext] = useState(false)
+  const nextCursor = data?.response_metadata.next_cursor
+
+  return (
+    <>
+      {data?.projects.map((p) => (
+        <tr key={p.id} className="border-b">
+          <td className="py-2 font-mono">{p.key}</td>
+          <td className="py-2">{p.name}</td>
+        </tr>
+      ))}
+      {cursor && isError && !data && (
+        <tr>
+          <td colSpan={2} role="alert" className="py-2 text-sm text-destructive">
+            Could not load more projects.
+          </td>
+        </tr>
+      )}
+      {nextCursor && showNext && <ProjectRows orgId={orgId} cursor={nextCursor} />}
+      {nextCursor && !showNext && (
+        <tr>
+          <td colSpan={2} className="py-3">
+            <Button variant="outline" onClick={() => setShowNext(true)}>
+              Load more
+            </Button>
+          </td>
+        </tr>
+      )}
+    </>
   )
 }

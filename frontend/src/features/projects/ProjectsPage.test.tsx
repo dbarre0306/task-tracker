@@ -125,4 +125,65 @@ describe('ProjectsPage', () => {
     await screen.findByRole('table')
     expect(screen.queryByRole('button', { name: /create project/i })).not.toBeInTheDocument()
   })
+
+  describe('paging', () => {
+    const docs = { ...api, id: '00000000-0000-4000-8000-000000000103', key: 'DOCS', name: 'Docs' }
+    const pages = (secondPage: () => Response) =>
+      http.get('/api/projects.list', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor')
+        if (cursor === 'next-1') return secondPage()
+        return HttpResponse.json({
+          ok: true,
+          projects: [api, web],
+          response_metadata: { next_cursor: 'next-1' },
+        })
+      })
+
+    it('appends the next page when "Load more" is clicked, until there are no more', async () => {
+      server.use(
+        orgs([acme]),
+        pages(() => HttpResponse.json({ ok: true, projects: [docs], response_metadata: {} })),
+      )
+      const u = userEvent.setup()
+      renderApp(['/orgs/acme/projects'])
+
+      expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
+      expect(screen.queryByRole('row', { name: /DOCS/ })).not.toBeInTheDocument()
+      await u.click(screen.getByRole('button', { name: /load more/i }))
+
+      expect(await screen.findByRole('row', { name: /DOCS/ })).toBeInTheDocument()
+      expect(screen.getByRole('row', { name: /API/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+    })
+
+    it('does not offer "Load more" when everything fits on one page', async () => {
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', () =>
+          HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        ),
+      )
+      renderApp(['/orgs/acme/projects'])
+      await screen.findByRole('table')
+      expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+    })
+
+    it('keeps the loaded projects and says so when the next page fails', async () => {
+      server.use(
+        orgs([acme]),
+        pages(() =>
+          HttpResponse.json(
+            { ok: false, error: 'internal_error', message: 'boom', details: {} },
+            { status: 500 },
+          ),
+        ),
+      )
+      const u = userEvent.setup()
+      renderApp(['/orgs/acme/projects'])
+
+      await u.click(await screen.findByRole('button', { name: /load more/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(/could not load more projects/i)
+      expect(screen.getByRole('row', { name: /WEB/ })).toBeInTheDocument()
+    })
+  })
 })
