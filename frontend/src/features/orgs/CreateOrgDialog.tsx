@@ -111,6 +111,9 @@ function CreateOrgForm({ onDone }: { onDone: () => void }) {
         {...slugField}
       />
       <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={isLoading}>
           {isLoading ? 'Creating…' : 'Create'}
         </Button>

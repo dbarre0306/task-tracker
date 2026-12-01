@@ -100,4 +100,19 @@ describe('CreateOrgDialog', () => {
     expect(selectCurrentOrgSlug(store.getState())).toBe('acme-corp')
     expect(screen.getByTestId('where')).toHaveTextContent('/orgs/acme-corp')
   })
+
+  it('closes on Cancel without calling the API', async () => {
+    const spy = vi.fn()
+    server.use(
+      http.post('/api/orgs.create', () => {
+        spy()
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Acme Corp')
+    await u.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(spy).not.toHaveBeenCalled()
+  })
 })
