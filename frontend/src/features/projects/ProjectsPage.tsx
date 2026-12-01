@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import type { ProjectOut } from '@/api/generated'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
 import { Button } from '@/components/ui/button'
@@ -112,7 +112,11 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
     <>
       {data?.projects.map((p) => (
         <tr key={p.id} className="border-b">
-          <td className="py-2 font-mono">{p.key}</td>
+          <td className="py-2 font-mono">
+            <Link to={p.key} className="hover:underline">
+              {p.key}
+            </Link>
+          </td>
           <td className="py-2">{p.name}</td>
           {onRename && (
             <td className="py-2 text-right">
