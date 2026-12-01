@@ -1,14 +1,18 @@
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { CreateProjectDialog } from './CreateProjectDialog'
 
 export function ProjectsPage() {
   const { orgSlug } = useParams()
   const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
   const org = data?.orgs.find((o) => o.slug === orgSlug)
 
-  if (org) return <ProjectsList orgId={org.id} orgName={org.name} />
+  if (org)
+    return <ProjectsList orgId={org.id} orgName={org.name} canCreate={org.role !== 'viewer'} />
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
@@ -20,12 +24,22 @@ export function ProjectsPage() {
   return <NotFoundPage />
 }
 
-function ProjectsList({ orgId, orgName }: { orgId: string; orgName: string }) {
+interface ListProps {
+  orgId: string
+  orgName: string
+  canCreate: boolean
+}
+
+function ProjectsList({ orgId, orgName, canCreate }: ListProps) {
   const { data, isLoading, isError } = useProjectsListQuery({ orgId })
+  const [creating, setCreating] = useState(false)
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Projects of {orgName}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Projects of {orgName}</h1>
+        {canCreate && <Button onClick={() => setCreating(true)}>Create project</Button>}
+      </div>
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">
@@ -53,6 +67,7 @@ function ProjectsList({ orgId, orgName }: { orgId: string; orgName: string }) {
           </tbody>
         </table>
       )}
+      <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
     </section>
   )
 }

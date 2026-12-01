@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '@/test/render'
@@ -76,5 +77,52 @@ describe('ProjectsPage', () => {
     )
     renderApp(['/orgs/acme/projects'])
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load projects/i)
+  })
+
+  it('adds a newly created project to the list', async () => {
+    let projects = [api]
+    server.use(
+      orgs([{ ...acme, role: 'contributor' }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+      ),
+      http.post('/api/projects.create', () => {
+        projects = [...projects, web]
+        return HttpResponse.json({ ok: true, project: web })
+      }),
+    )
+    const u = userEvent.setup()
+    renderApp(['/orgs/acme/projects'])
+
+    await u.click(await screen.findByRole('button', { name: /create project/i }))
+    await u.type(await screen.findByLabelText('Name'), 'Website')
+    await u.type(screen.getByLabelText('Key'), 'WEB')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+
+    expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it.each(['contributor', 'owner'])('offers %ss the create button', async (role) => {
+    server.use(
+      orgs([{ ...acme, role }]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [], response_metadata: {} }),
+      ),
+    )
+    renderApp(['/orgs/acme/projects'])
+    expect(await screen.findByRole('button', { name: /create project/i })).toBeInTheDocument()
+  })
+
+  it('does not offer viewers the create button', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+    )
+    renderApp(['/orgs/acme/projects'])
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: /create project/i })).not.toBeInTheDocument()
   })
 })
