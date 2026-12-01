@@ -159,6 +159,25 @@ async def test_unknown_project_is_the_same_not_found_as_a_foreign_one(
     assert await _stored() == []
 
 
+async def test_deleted_project_is_the_same_not_found_as_an_unknown_one(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    deleted = await db_client.post(
+        "/api/projects.delete", json={"org_id": org_id, "key": "API"}, headers=owner.headers
+    )
+    assert deleted.status_code == 200
+
+    gone = await _create(db_client, owner, project_id)
+    unknown = await _create(db_client, owner, str(uuid.uuid4()))
+
+    assert gone.status_code == 404
+    assert gone.json() == unknown.json()
+    assert await _stored() == []
+
+
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/tasks.create",
