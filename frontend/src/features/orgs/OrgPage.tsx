@@ -25,11 +25,16 @@ export function OrgPage() {
         <p className="text-muted-foreground">
           {org.slug} · your role: {org.role}
         </p>
-        {org.role === 'owner' && (
-          <Button variant="outline" render={<Link to={`/orgs/${org.slug}/members`} />}>
-            Members
+        <div className="flex gap-2">
+          <Button variant="outline" render={<Link to={`/orgs/${org.slug}/projects`} />}>
+            Projects
           </Button>
-        )}
+          {org.role === 'owner' && (
+            <Button variant="outline" render={<Link to={`/orgs/${org.slug}/members`} />}>
+              Members
+            </Button>
+          )}
+        </div>
       </section>
     )
   }

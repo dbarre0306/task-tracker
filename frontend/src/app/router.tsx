@@ -8,6 +8,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { ProjectsPage } from '@/features/projects/ProjectsPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
+      { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

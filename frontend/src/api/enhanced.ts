@@ -11,6 +11,7 @@ export const api = generatedApi.enhanceEndpoints({
     orgsAddMember: { invalidatesTags: ['Members'] },
     orgsChangeMemberRole: { invalidatesTags: ['Members'] },
     orgsRemoveMember: { invalidatesTags: ['Members'] },
+    projectsList: { providesTags: ['Projects'] },
   },
 })
 
@@ -27,4 +28,5 @@ export const {
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,
   useOrgsRemoveMemberMutation,
+  useProjectsListQuery,
 } = api
