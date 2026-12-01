@@ -971,6 +971,9 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "response_metadata": {
+            "$ref": "#/components/schemas/ResponseMetadata"
+          },
           "tasks": {
             "items": {
               "$ref": "#/components/schemas/TaskOut"
@@ -980,7 +983,8 @@
           }
         },
         "required": [
-          "tasks"
+          "tasks",
+          "response_metadata"
         ],
         "title": "TasksListResponse",
         "type": "object"
@@ -3127,6 +3131,28 @@
       "get": {
         "operationId": "tasksList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
           {
             "in": "query",
             "name": "project_id",

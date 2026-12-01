@@ -43,8 +43,10 @@ async def _create_task(c: AsyncClient, user: AuthedUser, project_id: str, title:
     return str(r.json()["task"]["id"])
 
 
-async def _list(c: AsyncClient, user: AuthedUser, project_id: str) -> Response:
-    return await c.get("/api/tasks.list", params={"project_id": project_id}, headers=user.headers)
+async def _list(c: AsyncClient, user: AuthedUser, project_id: str, **paging: str | int) -> Response:
+    return await c.get(
+        "/api/tasks.list", params={"project_id": project_id, **paging}, headers=user.headers
+    )
 
 
 @pytest.mark.parametrize("role", [Role.OWNER, Role.CONTRIBUTOR, Role.VIEWER])
@@ -99,7 +101,7 @@ async def test_project_without_tasks_lists_nothing(db_client: AsyncClient) -> No
 
     r = await _list(db_client, owner, project_id)
 
-    assert r.json() == {"ok": True, "tasks": []}
+    assert r.json() == {"ok": True, "tasks": [], "response_metadata": {"next_cursor": ""}}
 
 
 async def test_unknown_foreign_and_deleted_projects_are_the_same_not_found(
@@ -128,3 +130,54 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.get("/api/tasks.list", params={"project_id": str(uuid.uuid4())})
 
     assert r.status_code == 401
+
+
+async def test_pages_through_the_list_until_no_cursor_is_left(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    for i in range(1, 6):
+        await _create_task(db_client, owner, project_id, f"Task {i}")
+
+    keys: list[str] = []
+    cursor = ""
+    for _ in range(10):
+        body = (await _list(db_client, owner, project_id, limit=2, cursor=cursor)).json()
+        keys += [t["key"] for t in body["tasks"]]
+        cursor = body["response_metadata"]["next_cursor"]
+        if not cursor:
+            break
+
+    assert keys == ["API-5", "API-4", "API-3", "API-2", "API-1"]
+
+
+async def test_exact_fit_last_page_has_no_cursor(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    for i in range(1, 3):
+        await _create_task(db_client, owner, project_id, f"Task {i}")
+
+    body = (await _list(db_client, owner, project_id, limit=2)).json()
+
+    assert len(body["tasks"]) == 2
+    assert body["response_metadata"] == {"next_cursor": ""}
+
+
+@pytest.mark.parametrize("limit", [0, 101])
+async def test_out_of_range_limit_is_422(db_client: AsyncClient, limit: int) -> None:
+    owner = await register_and_login(db_client)
+
+    r = await _list(db_client, owner, str(uuid.uuid4()), limit=limit)
+
+    assert r.status_code == 422
+    assert r.json()["error"] == "invalid_arguments"
+
+
+@pytest.mark.parametrize("cursor", ["%%%garbage", "bm90LWpzb24", "WzFd", "WyI5OTk5OTk5OTk5OTk5Il0"])
+async def test_bad_cursor_is_rejected(db_client: AsyncClient, cursor: str) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+
+    r = await _list(db_client, owner, project_id, cursor=cursor)
+
+    assert 400 <= r.status_code < 500
+    assert r.json()["error"] == "invalid_cursor"

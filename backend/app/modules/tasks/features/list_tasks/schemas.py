@@ -4,11 +4,12 @@ from datetime import date
 from pydantic import BaseModel
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.shared.http.rpc import OkResponse, RpcRequest
+from app.shared.http.pagination import PagedRequest, ResponseMetadata
+from app.shared.http.rpc import OkResponse
 
 
-class TasksListRequest(RpcRequest):
-    """The project's `project_id`, bound from the query string."""
+class TasksListRequest(PagedRequest):
+    """`project_id`, `cursor` and `limit` (1-100, default 25), bound from the query string."""
 
     project_id: uuid.UUID
 
@@ -29,3 +30,4 @@ class TaskOut(BaseModel):
 
 class TasksListResponse(OkResponse):
     tasks: list[TaskOut]
+    response_metadata: ResponseMetadata

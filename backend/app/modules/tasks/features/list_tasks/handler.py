@@ -12,10 +12,14 @@ from app.shared.domain.permissions import Action
 @dataclass(frozen=True)
 class ListTasks:
     project_id: uuid.UUID
+    cursor: str
+    limit: int
 
 
-async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> list[Task]:
-    """The project's tasks, newest first, for anyone in its org.
+async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> tuple[list[Task], str]:
+    """One page of the project's tasks, newest first, and the next page's cursor.
+
+    Anyone in the project's org may list. The cursor is `""` on the last page.
 
     A missing or deleted project gets the same `NotFound` as one in an org the actor is not in,
     so ids don't leak existence.
@@ -24,4 +28,4 @@ async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> list
     if project is None:
         raise NotFound("organization")
     await authorize(uow, actor, Action.ORG_READ, org_id=project.org_id)
-    return await uow.tasks.list_for_project(project.id)
+    return await uow.tasks.list_for_project(project.id, limit=cmd.limit, cursor=cmd.cursor or None)
