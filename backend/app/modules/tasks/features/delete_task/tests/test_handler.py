@@ -51,6 +51,14 @@ class Events:
         self.queued.append((org_id, event, payload))
 
 
+class FakeAudit:
+    def __init__(self) -> None:
+        self.entries: list[dict[str, Any]] = []
+
+    async def __call__(self, **entry: Any) -> None:
+        self.entries.append(entry)
+
+
 def _task(number: int = 1) -> Task:
     return Task(PROJECT.id, "API", number, "Fix login", reporter_id=uuid.uuid4())
 
@@ -60,6 +68,7 @@ def _uow(
     project: ProjectDTO | None = PROJECT,
     role: Role | None = Role.CONTRIBUTOR,
     events: Events | None = None,
+    audit: FakeAudit | None = None,
 ) -> DeleteTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
@@ -70,6 +79,7 @@ def _uow(
         memberships=FakeMemberships(role),
         find_project=find_project,
         enqueue_event=events or Events(),
+        record_entry=audit or FakeAudit(),
     )
 
 
@@ -146,3 +156,31 @@ async def test_queues_no_event_when_the_delete_is_refused() -> None:
         )
 
     assert events.queued == []
+
+
+async def test_records_who_deleted_which_task() -> None:
+    task, audit = _task(7), FakeAudit()
+
+    await handler.handle(DeleteTask(task.id, NOW), ACTOR, _uow(task, audit=audit))
+
+    assert audit.entries == [
+        {
+            "org_id": PROJECT.org_id,
+            "actor_id": ACTOR.user_id,
+            "action": "task.deleted",
+            "entity_type": "task",
+            "entity_id": task.id,
+            "changes": {"before": {"key": "API-7", "title": "Fix login"}},
+        }
+    ]
+
+
+async def test_records_no_audit_entry_when_the_delete_is_refused() -> None:
+    task, audit = _task(), FakeAudit()
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(
+            DeleteTask(task.id, NOW), ACTOR, _uow(task, role=Role.VIEWER, audit=audit)
+        )
+
+    assert audit.entries == []

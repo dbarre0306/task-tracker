@@ -27,7 +27,8 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
 
     The actor must be allowed to write tasks in the project's org. A missing project gets the same
     `NotFound` as one in an org the actor is not in, so ids don't leak existence.
-    A "task created" event is queued for the org's webhooks in the same transaction.
+    The creation is audited and a "task created" event is queued for the org's webhooks, all in the
+    same transaction.
     The task starts as a to-do; priority defaults to medium. An assignee must belong to the
     project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
@@ -47,8 +48,23 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
         due_date=cmd.due_date,
     )
     await uow.tasks.add(task)
+    await record_task_created(uow, actor, project.org_id, task)
     await uow.enqueue_event(project.org_id, TASK_CREATED, task_created_payload(task))
     return task
+
+
+async def record_task_created(
+    uow: CreateTaskUnitOfWork, actor: Actor, org_id: uuid.UUID, task: Task
+) -> None:
+    """Audit that the actor created the task."""
+    await uow.record_entry(
+        org_id=org_id,
+        actor_id=actor.user_id,
+        action="task.created",
+        entity_type="task",
+        entity_id=task.id,
+        changes={"after": task_created_payload(task)},
+    )
 
 
 async def find_project(uow: CreateTaskUnitOfWork, project_id: uuid.UUID) -> ProjectDTO:

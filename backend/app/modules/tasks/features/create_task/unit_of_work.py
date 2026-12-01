@@ -1,6 +1,7 @@
 import uuid
 from typing import Any
 
+from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.orgs.features.get_membership.local_endpoint import MembershipDTO, get_membership
 from app.modules.projects.features.allocate_task_number.local_endpoint import (
     allocate_task_number,
@@ -39,6 +40,26 @@ class CreateTaskUnitOfWork(UnitOfWork):
 
     async def enqueue_event(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
         await enqueue(self, org_id=org_id, event=event, payload=payload)
+
+    async def record_entry(
+        self,
+        *,
+        org_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        action: str,
+        entity_type: str,
+        entity_id: uuid.UUID,
+        changes: dict[str, Any],
+    ) -> None:
+        await record_entry(
+            self,
+            org_id=org_id,
+            actor_id=actor_id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            changes=changes,
+        )
 
 
 get_uow = uow_dependency(CreateTaskUnitOfWork)

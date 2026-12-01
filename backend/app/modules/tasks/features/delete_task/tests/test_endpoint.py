@@ -180,3 +180,36 @@ async def test_deleting_queues_a_task_deleted_delivery_for_subscribed_webhooks(
     [(event, payload)] = await _deliveries()
     assert event == "task.deleted"
     assert (payload["id"], payload["key"]) == (task_id, "API-1")
+
+
+async def _task_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The org's task audit entries as (action, actor_id, entity_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, entity_id, changes FROM audit_log"
+                " WHERE org_id = :o AND entity_type = 'task' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
+
+
+async def test_delete_is_audited_and_refusals_leave_no_entry(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    viewer = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    await _join(org_id, viewer, Role.VIEWER)
+
+    refused = await _delete(db_client, viewer, task_id)
+    deleted = await _delete(db_client, owner, task_id)
+    again = await _delete(db_client, owner, task_id)
+
+    assert (refused.status_code, deleted.status_code, again.status_code) == (403, 200, 404)
+    audit = await _task_audit(org_id)
+    assert [(a, actor, e) for a, actor, e, _ in audit] == [
+        ("task.created", str(owner.id), task_id),
+        ("task.deleted", str(owner.id), task_id),
+    ]
+    assert audit[-1][3] == {"before": {"key": "API-1", "title": "Fix"}}

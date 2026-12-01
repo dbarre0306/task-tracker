@@ -50,6 +50,14 @@ class Events:
         self.queued.append((org_id, event, payload))
 
 
+class FakeAudit:
+    def __init__(self) -> None:
+        self.entries: list[dict[str, Any]] = []
+
+    async def __call__(self, **entry: Any) -> None:
+        self.entries.append(entry)
+
+
 def _project(project_id: uuid.UUID) -> ProjectDTO:
     return ProjectDTO(id=project_id, org_id=uuid.uuid4(), key="API", name="Public API")
 
@@ -61,6 +69,7 @@ def _uow(
     others: dict[uuid.UUID, Role | None] | None = None,
     number: int = 1,
     events: Events | None = None,
+    audit: FakeAudit | None = None,
 ) -> CreateTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
@@ -75,6 +84,7 @@ def _uow(
         find_project=find_project,
         allocate_task_number=allocate_task_number,
         enqueue_event=events or Events(),
+        record_entry=audit or FakeAudit(),
     )
 
 
@@ -213,3 +223,32 @@ async def test_queues_no_event_when_the_task_is_refused() -> None:
         await handler.handle(CreateTask(project_id, "Fix login"), Actor(uuid.uuid4()), uow)
 
     assert events.queued == []
+
+
+async def test_records_who_created_which_task_with_its_details() -> None:
+    project_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    project, audit = _project(project_id), FakeAudit()
+    uow = _uow(FakeTasks(), project, Role.CONTRIBUTOR, number=7, audit=audit)
+
+    task = await handler.handle(CreateTask(project_id, "Fix login"), actor, uow)
+
+    [entry] = audit.entries
+    assert {k: v for k, v in entry.items() if k != "changes"} == {
+        "org_id": project.org_id,
+        "actor_id": actor.user_id,
+        "action": "task.created",
+        "entity_type": "task",
+        "entity_id": task.id,
+    }
+    assert entry["changes"]["after"]["key"] == "API-7"
+    assert entry["changes"]["after"]["title"] == "Fix login"
+
+
+async def test_records_no_audit_entry_when_the_task_is_refused() -> None:
+    project_id, audit = uuid.uuid4(), FakeAudit()
+    uow = _uow(FakeTasks(), _project(project_id), Role.VIEWER, audit=audit)
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(CreateTask(project_id, "Fix login"), Actor(uuid.uuid4()), uow)
+
+    assert audit.entries == []

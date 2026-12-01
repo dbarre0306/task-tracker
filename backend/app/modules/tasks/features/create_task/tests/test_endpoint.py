@@ -347,3 +347,36 @@ async def test_a_refused_create_queues_nothing(db_client: AsyncClient) -> None:
 
     assert r.status_code == 422
     assert await _deliveries() == []
+
+
+async def _task_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The org's task audit entries as (action, actor_id, entity_id, changes), oldest first."""
+    async with get_sessionmaker()() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action, actor_id, entity_id, changes FROM audit_log"
+                " WHERE org_id = :o AND entity_type = 'task' ORDER BY created_at, id"
+            ),
+            {"o": org_id},
+        )
+        return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
+
+
+async def test_create_is_audited_and_a_refused_create_leaves_no_entry(
+    db_client: AsyncClient,
+) -> None:
+    user = await register_and_login(db_client)
+    org_id = await _create_org(db_client, user)
+    project_id = await _create_project(db_client, user, org_id)
+
+    bad = await db_client.post(
+        "/api/tasks.create", json={"project_id": project_id, "title": ""}, headers=user.headers
+    )
+    good = await db_client.post(
+        "/api/tasks.create", json={"project_id": project_id, "title": "Fix"}, headers=user.headers
+    )
+
+    assert (bad.status_code, good.status_code) == (422, 200)
+    [(action, actor, entity, changes)] = await _task_audit(org_id)
+    assert (action, actor, entity) == ("task.created", str(user.id), good.json()["task"]["id"])
+    assert changes["after"]["key"] == "API-1"  # type: ignore[index]
