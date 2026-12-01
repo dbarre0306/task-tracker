@@ -98,6 +98,9 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
         {...keyField}
       />
       <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={isLoading}>
           {isLoading ? 'Creating…' : 'Create'}
         </Button>

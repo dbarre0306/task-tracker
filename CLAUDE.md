@@ -64,6 +64,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`); cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in `src/auth`; shell widgets (`AppShell`, `UserMenu`) in `src/components/layout`.
 - Server state lives in RTK Query (generated hooks injected into `baseApi`, enhanced in `src/api/enhanced.ts`); Redux slices hold client state only. Read methods are `GET` and so are queries by verb; the operation-id regex in `openapi-config.ts` that forces POST reads to queries should go away once all reads are `GET` (until then, extend it for any remaining POST read).
+- Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
 - shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.
 - Vite proxies `/api`, `/healthz`, `/readyz` to `API_PROXY_TARGET` (default `http://localhost:8000`).
 - pnpm 12 blocks dependency build scripts; approvals live in `frontend/pnpm-workspace.yaml` (`allowBuilds`). TypeScript is pinned to 6.0 because typescript-eslint doesn't support 7.

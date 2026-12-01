@@ -144,4 +144,19 @@ describe('CreateProjectDialog', () => {
       expect(screen.queryByText(/two to six capital letters/i)).not.toBeInTheDocument(),
     )
   })
+
+  it('closes on Cancel without calling the API', async () => {
+    const spy = vi.fn()
+    server.use(
+      http.post('/api/projects.create', () => {
+        spy()
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Api')
+    await u.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(spy).not.toHaveBeenCalled()
+  })
 })
