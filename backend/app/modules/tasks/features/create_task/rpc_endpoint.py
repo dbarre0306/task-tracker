@@ -20,6 +20,13 @@ async def tasks_create(
     uow: CreateTaskUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> TasksCreateResponse:
-    cmd = handler.CreateTask(body.project_id, body.title)
+    cmd = handler.CreateTask(
+        body.project_id,
+        body.title,
+        body.description,
+        body.priority,
+        body.assignee_id,
+        body.due_date,
+    )
     task = await handler.handle(cmd, actor, uow)
     return TasksCreateResponse(task=TaskOut.model_validate(task, from_attributes=True))

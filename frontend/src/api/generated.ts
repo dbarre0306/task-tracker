@@ -432,6 +432,9 @@ export type ProjectsRenameRequest = {
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
 export type TaskOut = {
+  assignee_id: string | null;
+  description: string;
+  due_date: string | null;
   id: string;
   number: number;
   priority: Priority;
@@ -445,6 +448,10 @@ export type TasksCreateResponse = {
   task: TaskOut;
 };
 export type TasksCreateRequest = {
+  assignee_id?: string | null;
+  description?: string;
+  due_date?: string | null;
+  priority?: Priority;
   project_id: string;
   title: string;
 };

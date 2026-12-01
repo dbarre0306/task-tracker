@@ -40,10 +40,11 @@ async def _create(
     user: AuthedUser,
     project_id: str,
     title: str = "Fix login",
+    **optional: object,
 ) -> Response:
     return await c.post(
         "/api/tasks.create",
-        json={"project_id": project_id, "title": title},
+        json={"project_id": project_id, "title": title, **optional},
         headers=user.headers,
     )
 
@@ -78,6 +79,103 @@ async def test_contributor_and_owner_create_a_task(db_client: AsyncClient, role:
     assert await _stored() == [
         (project_id, task["number"], "Fix login", "todo", "medium", str(member.id))
     ]
+
+
+async def _project_for(c: AsyncClient) -> tuple[AuthedUser, str, str]:
+    owner = await register_and_login(c)
+    org_id = await _create_org(c, owner)
+    return owner, org_id, await _create_project(c, owner, org_id)
+
+
+async def test_optional_details_are_stored_and_returned(db_client: AsyncClient) -> None:
+    owner, org_id, project_id = await _project_for(db_client)
+    teammate = await register_and_login(db_client)
+    await _join(org_id, teammate, Role.CONTRIBUTOR)
+
+    r = await _create(
+        db_client,
+        owner,
+        project_id,
+        description="Users get a 500",
+        priority="urgent",
+        assignee_id=str(teammate.id),
+        due_date="2027-01-31",
+    )
+
+    assert r.status_code == 200
+    task = r.json()["task"]
+    assert task["description"] == "Users get a 500"
+    assert task["priority"] == "urgent"
+    assert task["assignee_id"] == str(teammate.id)
+    assert task["due_date"] == "2027-01-31"
+    async with get_sessionmaker()() as session:
+        row = (
+            await session.execute(
+                text("SELECT description, priority, assignee_id, due_date FROM tasks")
+            )
+        ).one()
+    assert (row[0], row[1], str(row[2]), str(row[3])) == (
+        "Users get a 500",
+        "urgent",
+        str(teammate.id),
+        "2027-01-31",
+    )
+
+
+async def test_leaving_the_optional_details_out_uses_the_defaults(
+    db_client: AsyncClient,
+) -> None:
+    owner, _, project_id = await _project_for(db_client)
+
+    task = (await _create(db_client, owner, project_id)).json()["task"]
+
+    assert (task["description"], task["priority"], task["assignee_id"], task["due_date"]) == (
+        "",
+        "medium",
+        None,
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("priority", "critical"), ("due_date", "not-a-date"), ("due_date", "2027-02-30")],
+)
+async def test_invalid_optional_detail_is_422_naming_the_field(
+    db_client: AsyncClient, field: str, value: str
+) -> None:
+    owner, _, project_id = await _project_for(db_client)
+
+    r = await _create(db_client, owner, project_id, **{field: value})
+
+    assert r.status_code == 422
+    assert [f["field"] for f in r.json()["details"]["fields"]] == [field]
+    assert await _stored() == []
+
+
+async def test_invalid_priority_message_lists_the_valid_ones(db_client: AsyncClient) -> None:
+    owner, _, project_id = await _project_for(db_client)
+
+    r = await _create(db_client, owner, project_id, priority="critical")
+
+    message = r.json()["details"]["fields"][0]["message"]
+    assert all(p in message for p in ("low", "medium", "high", "urgent"))
+
+
+@pytest.mark.parametrize("role", [None, Role.VIEWER])
+async def test_assignee_who_cannot_work_on_tasks_is_rejected_and_nothing_is_created(
+    db_client: AsyncClient, role: Role | None
+) -> None:
+    owner, org_id, project_id = await _project_for(db_client)
+    assignee = await register_and_login(db_client)
+    if role is not None:
+        await _join(org_id, assignee, role)
+
+    r = await _create(db_client, owner, project_id, assignee_id=str(assignee.id))
+
+    assert r.status_code == 409
+    assert r.json()["error"] == "invalid_assignee"
+    assert await _stored() == []
 
 
 async def test_title_is_trimmed(db_client: AsyncClient) -> None:

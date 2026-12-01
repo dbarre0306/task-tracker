@@ -26,6 +26,7 @@ tasks = Table(
     Column("status", String(20), nullable=False, server_default="todo"),
     Column("priority", String(20), nullable=False, server_default="medium"),
     Column("reporter_id", Uuid, ForeignKey("users.id"), nullable=False),
+    Column("assignee_id", Uuid, ForeignKey("users.id"), nullable=True, index=True),
     Column("due_date", Date, nullable=True),
     *timestamps(),
     Column("deleted_at", DateTime(timezone=True), nullable=True),

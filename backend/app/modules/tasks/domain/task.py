@@ -38,6 +38,7 @@ class Task:
         self.status = status
         self.priority = priority
         self.reporter_id = reporter_id
+        self.assignee_id: uuid.UUID | None = None
         self.due_date: date | None = None
         self.created_at = created_at
         self.updated_at = updated_at

@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated
 
 from pydantic import BaseModel, StringConstraints
@@ -12,6 +13,10 @@ TaskTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 class TasksCreateRequest(RpcRequest):
     project_id: uuid.UUID
     title: TaskTitle
+    description: str = ""
+    priority: Priority = Priority.MEDIUM
+    assignee_id: uuid.UUID | None = None
+    due_date: date | None = None
 
 
 class TaskOut(BaseModel):
@@ -19,9 +24,12 @@ class TaskOut(BaseModel):
     project_id: uuid.UUID
     number: int
     title: str
+    description: str
     status: TaskStatus
     priority: Priority
     reporter_id: uuid.UUID
+    assignee_id: uuid.UUID | None
+    due_date: date | None
 
 
 class TasksCreateResponse(OkResponse):

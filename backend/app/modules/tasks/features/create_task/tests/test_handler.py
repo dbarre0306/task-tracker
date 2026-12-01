@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from datetime import date
 
 import pytest
 
@@ -9,7 +10,7 @@ from app.modules.tasks.features.create_task import handler
 from app.modules.tasks.features.create_task.handler import CreateTask
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.errors import NotFound, PermissionDenied
+from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
 
@@ -32,25 +33,33 @@ class FakeMembership:
 
 
 class FakeMemberships:
-    def __init__(self, role: Role | None) -> None:
+    def __init__(self, role: Role | None, others: dict[uuid.UUID, Role | None] | None = None):
+        """`role` is everyone's role unless `others` gives a user their own (None: not a member)."""
         self._role = role
+        self._others = others or {}
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> FakeMembership | None:
-        return FakeMembership(self._role) if self._role is not None else None
+        role = self._others.get(user_id, self._role)
+        return FakeMembership(role) if role is not None else None
 
 
 def _project(project_id: uuid.UUID) -> ProjectDTO:
     return ProjectDTO(id=project_id, org_id=uuid.uuid4(), key="API", name="Public API")
 
 
-def _uow(tasks: FakeTasks, project: ProjectDTO | None, role: Role | None) -> CreateTaskUnitOfWork:
+def _uow(
+    tasks: FakeTasks,
+    project: ProjectDTO | None,
+    role: Role | None,
+    others: dict[uuid.UUID, Role | None] | None = None,
+) -> CreateTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
 
     return fake_uow(
         CreateTaskUnitOfWork,
         tasks=tasks,
-        memberships=FakeMemberships(role),
+        memberships=FakeMemberships(role, others),
         find_project=find_project,
     )
 
@@ -65,6 +74,56 @@ async def test_creates_a_default_task_in_the_project() -> None:
     assert (task.project_id, task.number, task.title) == (project_id, 7, "Fix login")
     assert task.reporter_id == actor.user_id
     assert (task.status, task.priority) == (TaskStatus.TODO, Priority.MEDIUM)
+    assert (task.description, task.assignee_id, task.due_date) == ("", None, None)
+
+
+async def test_creates_a_task_with_the_optional_details() -> None:
+    project_id, actor, tasks = uuid.uuid4(), Actor(uuid.uuid4()), FakeTasks()
+    assignee_id = uuid.uuid4()
+    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR)
+    cmd = CreateTask(
+        project_id,
+        "Fix login",
+        description="Users get a 500",
+        priority=Priority.URGENT,
+        assignee_id=assignee_id,
+        due_date=date(2027, 1, 31),
+    )
+
+    task = await handler.handle(cmd, actor, uow)
+
+    assert task.description == "Users get a 500"
+    assert task.priority == Priority.URGENT
+    assert task.assignee_id == assignee_id
+    assert task.due_date == date(2027, 1, 31)
+
+
+@pytest.mark.parametrize("assignee_role", [None, Role.VIEWER])
+async def test_assignee_who_cannot_work_on_tasks_is_rejected_and_nothing_is_created(
+    assignee_role: Role | None,
+) -> None:
+    project_id, tasks, assignee = uuid.uuid4(), FakeTasks(), uuid.uuid4()
+    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR, {assignee: assignee_role})
+
+    with pytest.raises(DomainValidationError) as rejected:
+        await handler.handle(
+            CreateTask(project_id, "x", assignee_id=assignee), Actor(uuid.uuid4()), uow
+        )
+
+    assert rejected.value.code == "invalid_assignee"
+    assert tasks.added == []
+
+
+@pytest.mark.parametrize("assignee_role", [Role.CONTRIBUTOR, Role.OWNER])
+async def test_contributor_or_owner_can_be_assigned(assignee_role: Role) -> None:
+    project_id, tasks, assignee = uuid.uuid4(), FakeTasks(), uuid.uuid4()
+    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR, {assignee: assignee_role})
+
+    task = await handler.handle(
+        CreateTask(project_id, "x", assignee_id=assignee), Actor(uuid.uuid4()), uow
+    )
+
+    assert task.assignee_id == assignee
 
 
 async def test_unknown_project_is_not_found() -> None:

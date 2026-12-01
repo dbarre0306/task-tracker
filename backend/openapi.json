@@ -766,6 +766,34 @@
       },
       "TaskOut": {
         "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -801,9 +829,12 @@
           "project_id",
           "number",
           "title",
+          "description",
           "status",
           "priority",
-          "reporter_id"
+          "reporter_id",
+          "assignee_id",
+          "due_date"
         ],
         "title": "TaskOut",
         "type": "object"
@@ -821,6 +852,39 @@
       "TasksCreateRequest": {
         "additionalProperties": false,
         "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority",
+            "default": "medium"
+          },
           "project_id": {
             "format": "uuid",
             "title": "Project Id",
