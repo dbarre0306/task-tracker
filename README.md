@@ -95,9 +95,40 @@ Each organization has projects, identified within it by a short key such as `API
   `/orgs/<slug>/projects/<KEY>`, which shows the project, or a "not found" page for a deleted or
   unknown one.
 
+## Tasks
+
+Each project holds tasks, each with a sequential key built from the project's key, such as `API-7`.
+
+- **Methods.** `tasks.create` and `tasks.delete` (both `POST`), and `tasks.get` (by id),
+  `tasks.getByKey` (by key within an organization) and `tasks.list` (a project's tasks), all `GET`.
+- **Who can do what.** Every member can list and open tasks. Contributors and owners can create
+  and delete them. Viewers get `permission_denied`. A project that is missing, deleted or in
+  another organization is reported as `not_found`.
+- **Creating.** A task needs a title (not empty, at most 200 characters). It may also have a
+  description (empty by default), a priority of `low`, `medium` (default), `high` or `urgent`, an
+  assignee and a due date. The assignee must be a contributor or owner of the organization,
+  otherwise the request fails with `invalid_assignee` and nothing is created. New tasks start as
+  to do. Choosing another starting status is not supported yet.
+- **Keys.** Numbers run 1, 2, 3, ... per project, so two projects can both have a task 1. The
+  project row is locked while a number is taken, so tasks created at the same moment never share
+  a number and none is skipped (a test creates twenty at once and checks for exactly 1 to 20).
+- **Listing.** Tasks come back newest first, a page at a time (`limit`, default 25, at most 100),
+  with `response_metadata.next_cursor` while there are more.
+- **Deleting hides.** A deleted task is soft-deleted: it leaves the list, and `get` and `getByKey`
+  report it as `not_found`, but the row is kept so it can be recovered.
+- **Events and audit trail.** Creating and deleting a task each queue a `task.created` or
+  `task.deleted` event for the organization's webhooks, and record who did what to which task.
+- **Tasks page.** Each project page has a Tasks button that opens
+  `/orgs/<slug>/projects/<KEY>/tasks`: a table of key and title with a Load more button. Contributors
+  and owners get a Create task dialog (title, description, priority, assignee and due date, with
+  problems shown next to the field) and a trash icon on each row that asks for confirmation.
+  Viewers see the list without those controls. Each key links to
+  `/orgs/<slug>/projects/<KEY>/tasks/<KEY>-<n>`, which opens a read-only detail sheet over the
+  list, or says "Task not found" for a deleted or unknown task.
+
 ## Layout
 
-- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `projects`, `audit`, `webhooks`,
+- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `projects`, `tasks`, `audit`, `webhooks`,
   `health`),
   each with `domain/`, `features/` (one folder per use case) and `persistence/`; shared persistence plumbing in `app/persistence/`.
 - `frontend/` — Vite app; API client generated from the backend OpenAPI schema (`make api-types`).
