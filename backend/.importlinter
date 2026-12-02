@@ -97,6 +97,7 @@ type = forbidden
 allow_indirect_imports = True
 source_modules =
     app.modules.*.features.*.handler
+    app.queries.*.*.handler
 forbidden_modules =
     fastapi
     sqlalchemy
@@ -377,3 +378,42 @@ forbidden_modules =
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint
+
+[importlinter:contract:queries-read-tables-not-module-internals]
+name = The read side joins tables but never reaches repositories, mappers or features
+type = forbidden
+# Direct imports only: `app.queries` may read every module's `persistence/tables.py`, the
+# module's `domain` value types and the `local_endpoint.py` of its features, so one statement
+# can join across modules while authorization and lookups still go through the owners.
+allow_indirect_imports = True
+source_modules =
+    app.queries
+forbidden_modules =
+    app.modules.*.features
+    app.modules.*.persistence.repositories
+    app.modules.*.persistence.mappers
+    app.modules.users.persistence.repository
+ignore_imports =
+    app.queries.** -> app.modules.*.features.*.local_endpoint
+
+[importlinter:contract:queries-logic-is-framework-free]
+name = Read-side models, handlers and queries know no HTTP
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.queries.*.*.model
+    app.queries.*.*.handler
+    app.queries.*.*.query
+forbidden_modules =
+    fastapi
+    app.shared.http
+
+[importlinter:contract:nothing-imports-the-read-side]
+name = Modules and shared code never import the read side
+type = forbidden
+source_modules =
+    app.modules
+    app.shared
+    app.persistence
+forbidden_modules =
+    app.queries

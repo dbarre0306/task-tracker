@@ -40,8 +40,7 @@ const task = (n: number, over: object = {}) => ({
   status: 'todo',
   priority: 'medium',
   reporter_id: ada.user_id,
-  assignee_id: null,
-  assignee_name: null,
+  assignee: null,
   due_date: null,
   ...over,
 })
@@ -102,8 +101,7 @@ describe('TasksPage', () => {
           page([
             task(1, {
               description: 'Fix the login',
-              assignee_id: ada.user_id,
-              assignee_name: 'Ada Lovelace',
+              assignee: { id: ada.user_id, name: 'Ada Lovelace' },
               priority: 'high',
               status: 'in_progress',
               due_date: '2026-12-24',
@@ -138,24 +136,12 @@ describe('TasksPage', () => {
     server.use(
       ...base(),
       http.get('/api/tasks.list', () =>
-        HttpResponse.json(page([task(1, { assignee_id: vic.user_id, assignee_name: 'Vic' })])),
+        HttpResponse.json(page([task(1, { assignee: { id: vic.user_id, name: 'Vic' } })])),
       ),
     )
     renderApp([url])
     const row = await screen.findByRole('row', { name: /API-1/ })
     expect(within(row).getByText('Vic')).toBeInTheDocument()
-  })
-
-  it('shows Unknown user when the assignee has no user record', async () => {
-    server.use(
-      ...base(),
-      http.get('/api/tasks.list', () =>
-        HttpResponse.json(page([task(1, { assignee_id: vic.user_id })])),
-      ),
-    )
-    renderApp([url])
-    const row = await screen.findByRole('row', { name: /API-1/ })
-    expect(within(row).getByText('Unknown user')).toBeInTheDocument()
   })
 
   it('a viewer sees the same columns without the Actions column', async () => {

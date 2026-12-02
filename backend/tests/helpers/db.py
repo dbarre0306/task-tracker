@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
 from app.modules.projects.domain.project import Project
+from app.modules.tasks.domain.task import Task
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
 from app.shared.domain.permissions import Role
@@ -53,3 +54,16 @@ async def insert_project(
     session.add(project)
     await session.flush()
     return project
+
+
+async def insert_task(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    reporter_id: uuid.UUID,
+    number: int,
+    **overrides: object,
+) -> Task:
+    task = Task(project_id, "API", number, f"Task {number}", reporter_id, **overrides)  # type: ignore[arg-type]
+    session.add(task)
+    await session.flush()
+    return task

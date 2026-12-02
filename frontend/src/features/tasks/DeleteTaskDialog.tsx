@@ -3,6 +3,9 @@ import { toast } from 'sonner'
 import { useTasksDeleteMutation } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
 import type { TaskOut } from '@/api/generated'
+
+/** What the dialog needs of a task: a list row or a full task both fit. */
+export type DeletableTask = Pick<TaskOut, 'id' | 'key' | 'title'>
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +18,7 @@ import {
 
 interface Props {
   /** The task awaiting confirmation; the dialog is open while it is set. */
-  task: TaskOut | null
+  task: DeletableTask | null
   onClose: () => void
 }
 
@@ -30,7 +33,7 @@ export function DeleteTaskDialog({ task, onClose }: Props) {
   )
 }
 
-function DeleteTaskBody({ task, onClose }: { task: TaskOut; onClose: () => void }) {
+function DeleteTaskBody({ task, onClose }: { task: DeletableTask; onClose: () => void }) {
   const [deleteTask, { isLoading }] = useTasksDeleteMutation()
   const [error, setError] = useState<string | null>(null)
 

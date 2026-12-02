@@ -28,6 +28,25 @@
         "title": "ApiTestResponse",
         "type": "object"
       },
+      "AssigneeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AssigneeOut",
+        "type": "object"
+      },
       "AuthLoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -766,28 +785,15 @@
       },
       "TaskListItemOut": {
         "properties": {
-          "assignee_id": {
+          "assignee": {
             "anyOf": [
               {
-                "format": "uuid",
-                "type": "string"
+                "$ref": "#/components/schemas/AssigneeOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Assignee Id"
-          },
-          "assignee_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assignee Name"
+            ]
           },
           "description": {
             "title": "Description",
@@ -849,9 +855,8 @@
           "status",
           "priority",
           "reporter_id",
-          "assignee_id",
-          "due_date",
-          "assignee_name"
+          "assignee",
+          "due_date"
         ],
         "title": "TaskListItemOut",
         "type": "object"

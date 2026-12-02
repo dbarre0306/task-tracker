@@ -92,7 +92,8 @@ async def test_each_task_has_all_its_details(db_client: AsyncClient) -> None:
 
     listed = (await _list(db_client, owner, project_id)).json()["tasks"]
 
-    assert listed == [{**created.json()["task"], "assignee_name": "Al"}]
+    expected = {k: v for k, v in created.json()["task"].items() if k != "assignee_id"}
+    assert listed == [{**expected, "assignee": {"id": str(owner.id), "name": "Al"}}]
 
 
 async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
@@ -114,8 +115,8 @@ async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
     listed = (await _list(db_client, viewer, project_id)).json()["tasks"]
 
     by_title = {t["title"]: t for t in listed}
-    assert by_title["Assigned"]["assignee_name"] == "Al"
-    assert by_title["Nobody"]["assignee_name"] is None
+    assert by_title["Assigned"]["assignee"] == {"id": str(owner.id), "name": "Al"}
+    assert by_title["Nobody"]["assignee"] is None
     assert all("email" not in t for t in listed)
 
 

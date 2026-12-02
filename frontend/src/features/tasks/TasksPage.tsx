@@ -3,13 +3,13 @@ import { useState } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import type { TaskListItemOut, TaskOut } from '@/api/generated'
+import type { TaskListItemOut } from '@/api/generated'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateTaskDialog } from './CreateTaskDialog'
-import { DeleteTaskDialog } from './DeleteTaskDialog'
+import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
 import { PRIORITIES, STATUSES } from './schemas'
 
 /** What the task list shares with the detail sheet rendered in its `<Outlet />`. */
@@ -83,7 +83,7 @@ interface ListProps {
 function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
   const { data, isLoading, isError } = useTasksListQuery({ projectId: project.id })
   const [creating, setCreating] = useState(false)
-  const [deleting, setDeleting] = useState<TaskOut | null>(null)
+  const [deleting, setDeleting] = useState<DeletableTask | null>(null)
   const listPath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
   const context: TasksOutletContext = { orgId, listPath }
 
@@ -152,9 +152,8 @@ function formatDueDate(dueDate: string | null): string {
 }
 
 function Assignee({ task }: { task: TaskListItemOut }) {
-  if (task.assignee_name) return <>{task.assignee_name}</>
-  const text = task.assignee_id ? 'Unknown user' : 'Unassigned'
-  return <span className="text-muted-foreground">{text}</span>
+  if (task.assignee) return <>{task.assignee.name}</>
+  return <span className="text-muted-foreground">Unassigned</span>
 }
 
 interface RowsProps {
@@ -163,7 +162,7 @@ interface RowsProps {
   /** Opaque cursor of the page to show; the first page has none. */
   cursor?: string
   /** Set only for people who may delete; without it the rows have no actions. */
-  onDelete?: (task: TaskOut) => void
+  onDelete?: (task: DeletableTask) => void
 }
 
 /**

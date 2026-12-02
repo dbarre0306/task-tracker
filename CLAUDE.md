@@ -60,6 +60,18 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   `get_membership`). Handler tests stub it with `tests/helpers/authz.py::stub_authorize`.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
+**Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
+folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
+`unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`. The handler
+authorizes first (as in the modules) and calls the query through a protocol, so it is tested with
+fakes; `query.py` holds the SQL and is tested against Postgres. `app/queries` may import every
+module's `persistence/tables.py`, its `domain` value types and the `local_endpoint.py` of its
+features, but never repositories, mappers or other features. It only reads, and nothing in
+`app/modules`, `app/shared` or `app/persistence` imports it (`.importlinter`,
+`tests/architecture/test_queries_architecture.py`). A Core select on a `Table` skips the ORM
+soft-delete listener, so a query must filter `<table>.c.deleted_at.is_(None)` itself
+(`tests/architecture/test_read_side.py` fails if it doesn't). A query slice never imports another.
+
 No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select()` style only.
 
 ## Testing notes
