@@ -1,7 +1,7 @@
 import { useNavigate, useOutletContext, useParams } from 'react-router'
-import { useOrgsListMembersQuery, useTasksGetByKeyQuery } from '@/api/enhanced'
+import { useTasksGetByKeyQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import type { TaskOut } from '@/api/generated'
+import type { TaskDetailOut } from '@/api/generated'
 import {
   Sheet,
   SheetContent,
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PRIORITIES } from './schemas'
 import type { TasksOutletContext } from './TasksPage'
 
-const STATUS_LABELS: Record<TaskOut['status'], string> = {
+const STATUS_LABELS: Record<TaskDetailOut['status'], string> = {
   todo: 'To do',
   in_progress: 'In progress',
   done: 'Done',
@@ -26,13 +26,11 @@ export function TaskSheet() {
   const { orgId, listPath } = useOutletContext<TasksOutletContext>()
   const navigate = useNavigate()
   const { data, isLoading, error } = useTasksGetByKeyQuery({ orgId, key: taskKey })
-  const { data: membersData } = useOrgsListMembersQuery({ orgId })
-  const assignee = membersData?.members.find((m) => m.user_id === data?.task.assignee_id)
 
   return (
     <Sheet open onOpenChange={(open) => !open && void navigate(listPath)}>
       <SheetContent>
-        {data && <TaskDetails task={data.task} assigneeName={assignee?.full_name} />}
+        {data && <TaskDetails task={data.task} />}
         {isLoading && <Skeleton className="h-8 w-48" />}
         {error && <TaskError missing={isMissingTask(error)} />}
       </SheetContent>
@@ -59,7 +57,7 @@ function TaskError({ missing }: { missing: boolean }) {
   )
 }
 
-function TaskDetails({ task, assigneeName }: { task: TaskOut; assigneeName?: string }) {
+function TaskDetails({ task }: { task: TaskDetailOut }) {
   const priority = PRIORITIES.find((p) => p.value === task.priority)?.label ?? task.priority
   return (
     <>
@@ -73,7 +71,7 @@ function TaskDetails({ task, assigneeName }: { task: TaskOut; assigneeName?: str
         <dt className="text-muted-foreground">Priority</dt>
         <dd>{priority}</dd>
         <dt className="text-muted-foreground">Assignee</dt>
-        <dd>{task.assignee_id ? (assigneeName ?? 'Unknown user') : 'Unassigned'}</dd>
+        <dd>{task.assignee ? task.assignee.name : 'Unassigned'}</dd>
         <dt className="text-muted-foreground">Due date</dt>
         <dd>{task.due_date ?? 'No due date'}</dd>
         <dt className="text-muted-foreground">Description</dt>

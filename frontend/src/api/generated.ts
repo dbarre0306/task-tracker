@@ -542,7 +542,7 @@ export type TasksGetResponse = {
 };
 export type TasksGetByKeyResponse = {
   ok?: true;
-  task: TaskOut;
+  task: TaskDetailOut;
 };
 export type TaskListItemOut = {
   assignee: AssigneeOut | null;

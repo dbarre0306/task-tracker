@@ -1,9 +1,9 @@
 import uuid
 from dataclasses import dataclass
 
-from app.modules.tasks.domain.task import Task
-from app.modules.tasks.features.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWork
-from app.modules.tasks.shared.task_key import parse_task_key
+from app.queries.tasks.get_task_by_key.model import TaskDetail
+from app.queries.tasks.get_task_by_key.task_key import parse_task_key
+from app.queries.tasks.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
@@ -16,8 +16,8 @@ class GetTaskByKey:
     key: str
 
 
-async def handle(cmd: GetTaskByKey, actor: Actor, uow: GetTaskByKeyUnitOfWork) -> Task:
-    """The org's task with this key, such as `API-7`, for anyone in the org.
+async def handle(cmd: GetTaskByKey, actor: Actor, uow: GetTaskByKeyUnitOfWork) -> TaskDetail:
+    """The org's task with this key, such as `API-7`, and its assignee, for anyone in the org.
 
     A malformed key, an unknown project and an unknown number are all the same `NotFound`.
     """
@@ -29,7 +29,7 @@ async def handle(cmd: GetTaskByKey, actor: Actor, uow: GetTaskByKeyUnitOfWork) -
     project = await uow.find_project_by_key(cmd.org_id, project_key)
     if project is None:
         raise NotFound("task")
-    task = await uow.tasks.get_by_number(project.id, number)
+    task = await uow.task_detail.get_by_number(project.id, number)
     if task is None:
         raise NotFound("task")
     return task

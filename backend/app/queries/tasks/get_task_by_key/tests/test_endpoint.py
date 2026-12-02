@@ -44,6 +44,11 @@ async def _create_task(c: AsyncClient, user: AuthedUser, project_id: str) -> dic
     return task
 
 
+def _as_detail(created: dict[str, object], assignee: dict[str, str] | None) -> dict[str, object]:
+    """What `tasks.create` returned, as `tasks.getByKey` shows it: the assignee grouped."""
+    return {**{k: v for k, v in created.items() if k != "assignee_id"}, "assignee": assignee}
+
+
 async def _by_key(c: AsyncClient, user: AuthedUser, org_id: str, key: str) -> Response:
     return await c.get(
         "/api/tasks.getByKey", params={"org_id": org_id, "key": key}, headers=user.headers
@@ -65,7 +70,7 @@ async def test_every_member_finds_a_task_by_its_key(db_client: AsyncClient, role
     r = await _by_key(db_client, member, org_id, "API-2")
 
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "task": second}
+    assert r.json() == {"ok": True, "task": _as_detail(second, None)}
     assert second["key"] == "API-2"
 
 
@@ -155,4 +160,21 @@ async def test_deleted_task_is_not_found_by_its_key_and_the_next_one_still_is_fo
 
     assert gone.status_code == 404
     assert gone.json()["error"] == "not_found"
-    assert next_one.json()["task"] == kept
+    assert next_one.json()["task"] == _as_detail(kept, None)
+
+
+async def test_the_assignee_is_returned_with_their_name(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    created = await db_client.post(
+        "/api/tasks.create",
+        json={"project_id": project_id, "title": "Fix login", "assignee_id": str(owner.id)},
+        headers=owner.headers,
+    )
+    assert created.status_code == 200
+
+    r = await _by_key(db_client, owner, org_id, "API-1")
+
+    assert r.json()["task"]["assignee"] == {"id": str(owner.id), "name": "Al"}
+    assert "assignee_id" not in r.json()["task"]

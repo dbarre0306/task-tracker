@@ -17,7 +17,12 @@ class TasksGetByKeyRequest(RpcRequest):
     key: str
 
 
-class TaskOut(BaseModel):
+class AssigneeOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class TaskDetailOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
     number: int
@@ -27,9 +32,9 @@ class TaskOut(BaseModel):
     status: TaskStatus
     priority: Priority
     reporter_id: uuid.UUID
-    assignee_id: uuid.UUID | None
+    assignee: AssigneeOut | None
     due_date: date | None
 
 
 class TasksGetByKeyResponse(OkResponse):
-    task: TaskOut
+    task: TaskDetailOut

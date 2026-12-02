@@ -342,7 +342,7 @@ describe('TasksPage', () => {
             task: task(7, {
               description: 'Write it down',
               priority: 'high',
-              assignee_id: ada.user_id,
+              assignee: { id: ada.user_id, name: 'Ada Lovelace' },
               due_date: '2026-12-31',
             }),
           })

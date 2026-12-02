@@ -80,3 +80,26 @@ def test_detects_an_unlisted_read_slice(tmp_path: Path) -> None:
     (tmp_path / "routers.py").write_text("ROUTERS = []\n")
 
     assert unlisted_endpoints(tmp_path) == ["tasks.list_tasks"]
+
+
+def shared_packages(root: Path) -> list[str]:
+    """Areas with a `shared` package: use cases share no code, so each reads on its own."""
+    return [str(p.relative_to(root)) for p in sorted(root.glob("*/shared")) if p.is_dir()]
+
+
+def test_read_side_has_no_shared_code() -> None:
+    assert shared_packages(QUERIES) == []
+
+
+def test_detects_a_shared_package_and_a_slice_importing_it(tmp_path: Path) -> None:
+    for name in ("shared", "a"):
+        (tmp_path / "tasks" / name).mkdir(parents=True)
+        (tmp_path / "tasks" / name / "__init__.py").write_text("")
+    (tmp_path / "tasks" / "a" / "handler.py").write_text(
+        "from app.queries.tasks.shared.assignee import Assignee\n"
+    )
+
+    assert shared_packages(tmp_path) == ["tasks/shared"]
+    assert sibling_slice_imports(tmp_path) == [
+        "tasks/a/handler.py imports app.queries.tasks.shared"
+    ]

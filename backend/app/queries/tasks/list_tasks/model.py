@@ -10,7 +10,7 @@ from app.modules.tasks.domain.task import Priority, TaskStatus
 
 @dataclass(frozen=True)
 class Assignee:
-    """The user a task is assigned to: the id, and the name a table row shows."""
+    """The user a task is assigned to: the id, and the name a screen shows."""
 
     id: uuid.UUID
     name: str

@@ -46,25 +46,14 @@ async def test_duplicate_number_in_a_project_violates_uq_tasks_project_id_number
         await repository.add(Task(task.project_id, "API", 1, "Other", task.reporter_id))
 
 
-async def _project_with_tasks(
-    session: AsyncSession, numbers: tuple[int, ...]
-) -> tuple[uuid.UUID, SqlTaskRepository]:
-    """A project with tasks of these numbers, and a repository over the session."""
-    project_id, first = await _project_and_reporter(session)
-    repository = SqlTaskRepository(session)
-    for number in numbers:
-        await repository.add(Task(project_id, "API", number, f"Task {number}", first.reporter_id))
-    return project_id, repository
-
-
-async def test_deleted_tasks_are_not_returned_by_any_lookup(db_session: AsyncSession) -> None:
-    project_id, repository = await _project_with_tasks(db_session, (1, 2, 3))
-    live = await repository.get_by_number(project_id, 1)
-    doomed = await repository.get_by_number(project_id, 2)
-    assert live is not None and doomed is not None
+async def test_deleted_tasks_are_not_returned_by_get(db_session: AsyncSession) -> None:
+    _, live = await _project_and_reporter(db_session)
+    doomed = Task(live.project_id, "API", 2, "Doomed", live.reporter_id)
+    repository = SqlTaskRepository(db_session)
+    await repository.add(live)
+    await repository.add(doomed)
     doomed.deleted_at = datetime.now(UTC)
     await db_session.flush()
 
     assert await repository.get(doomed.id) is None
-    assert await repository.get_by_number(project_id, doomed.number) is None
     assert await repository.get(live.id) is live

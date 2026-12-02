@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.modules.tasks.features.get_task_by_key import handler
-from app.modules.tasks.features.get_task_by_key.schemas import (
-    TaskOut,
+from app.queries.tasks.get_task_by_key import handler
+from app.queries.tasks.get_task_by_key.schemas import (
+    TaskDetailOut,
     TasksGetByKeyRequest,
     TasksGetByKeyResponse,
 )
-from app.modules.tasks.features.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWork, get_uow
+from app.queries.tasks.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_get
@@ -23,4 +23,4 @@ async def tasks_get_by_key(
     actor: Actor = Depends(current_actor),
 ) -> TasksGetByKeyResponse:
     task = await handler.handle(handler.GetTaskByKey(params.org_id, params.key), actor, uow)
-    return TasksGetByKeyResponse(task=TaskOut.model_validate(task, from_attributes=True))
+    return TasksGetByKeyResponse(task=TaskDetailOut.model_validate(task, from_attributes=True))

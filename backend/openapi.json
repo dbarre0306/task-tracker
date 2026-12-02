@@ -1138,7 +1138,7 @@
             "type": "boolean"
           },
           "task": {
-            "$ref": "#/components/schemas/TaskOut"
+            "$ref": "#/components/schemas/TaskDetailOut"
           }
         },
         "required": [
