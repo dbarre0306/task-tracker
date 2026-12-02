@@ -2,9 +2,9 @@ import uuid
 
 from app.modules.orgs.features.get_membership.local_endpoint import MembershipDTO, get_membership
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO, find_project
-from app.modules.tasks.domain.repositories import TaskRepository
-from app.modules.tasks.persistence.repositories import SqlTaskRepository
 from app.persistence.unit_of_work import UnitOfWork, uow_dependency
+from app.queries.tasks.get_task.model import TaskDetailQuery
+from app.queries.tasks.get_task.query import SqlTaskDetailQuery
 
 
 class OrgMemberships:
@@ -19,8 +19,8 @@ class OrgMemberships:
 
 class GetTaskUnitOfWork(UnitOfWork):
     @property
-    def tasks(self) -> TaskRepository:
-        return self.repo(SqlTaskRepository)
+    def task_detail(self) -> TaskDetailQuery:
+        return self.repo(SqlTaskDetailQuery)
 
     @property
     def memberships(self) -> OrgMemberships:

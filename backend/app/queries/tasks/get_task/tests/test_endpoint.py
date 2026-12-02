@@ -87,10 +87,20 @@ async def test_every_member_opens_a_task_with_all_its_details(
             "status": "todo",
             "priority": "urgent",
             "reporter_id": str(owner.id),
-            "assignee_id": str(owner.id),
+            "assignee": {"id": str(owner.id), "name": "Al"},
             "due_date": "2027-01-31",
         },
     }
+
+
+async def test_an_unassigned_task_has_no_assignee(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+
+    r = await _get(db_client, owner, task_id)
+
+    assert r.json()["task"]["assignee"] is None
 
 
 async def test_unknown_task_is_not_found(db_client: AsyncClient) -> None:

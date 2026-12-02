@@ -519,17 +519,30 @@ export type TasksDeleteResponse = {
 export type TasksDeleteRequest = {
   task_id: string;
 };
+export type AssigneeOut = {
+  id: string;
+  name: string;
+};
+export type TaskDetailOut = {
+  assignee: AssigneeOut | null;
+  description: string;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
+  title: string;
+};
 export type TasksGetResponse = {
   ok?: true;
-  task: TaskOut;
+  task: TaskDetailOut;
 };
 export type TasksGetByKeyResponse = {
   ok?: true;
   task: TaskOut;
-};
-export type AssigneeOut = {
-  id: string;
-  name: string;
 };
 export type TaskListItemOut = {
   assignee: AssigneeOut | null;

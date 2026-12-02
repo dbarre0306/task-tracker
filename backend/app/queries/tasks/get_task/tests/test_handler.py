@@ -4,10 +4,11 @@ from dataclasses import dataclass
 import pytest
 
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
-from app.modules.tasks.domain.task import Task
-from app.modules.tasks.features.get_task import handler
-from app.modules.tasks.features.get_task.handler import GetTask
-from app.modules.tasks.features.get_task.unit_of_work import GetTaskUnitOfWork
+from app.modules.tasks.domain.task import Priority, TaskStatus
+from app.queries.tasks.get_task import handler
+from app.queries.tasks.get_task.handler import GetTask
+from app.queries.tasks.get_task.model import Assignee, TaskDetail
+from app.queries.tasks.get_task.unit_of_work import GetTaskUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Role
@@ -16,11 +17,11 @@ from tests.helpers.uow import fake_uow
 ACTOR = Actor(uuid.uuid4())
 
 
-class FakeTasks:
-    def __init__(self, *tasks: Task) -> None:
+class FakeTaskDetail:
+    def __init__(self, *tasks: TaskDetail) -> None:
         self._tasks = {t.id: t for t in tasks}
 
-    async def get(self, task_id: uuid.UUID) -> Task | None:
+    async def get(self, task_id: uuid.UUID) -> TaskDetail | None:
         return self._tasks.get(task_id)
 
 
@@ -37,17 +38,31 @@ class FakeMemberships:
         return FakeMembership(self._role) if self._role is not None else None
 
 
-def _task(project_id: uuid.UUID) -> Task:
-    return Task(project_id, "API", 7, "Fix login", reporter_id=uuid.uuid4())
+def _task(project_id: uuid.UUID, assignee: Assignee | None = None) -> TaskDetail:
+    return TaskDetail(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        number=7,
+        key="API-7",
+        title="Fix login",
+        description="",
+        status=TaskStatus.TODO,
+        priority=Priority.MEDIUM,
+        reporter_id=uuid.uuid4(),
+        assignee=assignee,
+        due_date=None,
+    )
 
 
-def _uow(task: Task | None, project: ProjectDTO | None, role: Role | None) -> GetTaskUnitOfWork:
+def _uow(
+    task: TaskDetail | None, project: ProjectDTO | None, role: Role | None
+) -> GetTaskUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
 
     return fake_uow(
         GetTaskUnitOfWork,
-        tasks=FakeTasks(*([task] if task else [])),
+        task_detail=FakeTaskDetail(*([task] if task else [])),
         memberships=FakeMemberships(role),
         find_project=find_project,
     )
@@ -64,6 +79,16 @@ async def test_every_member_of_the_org_gets_the_task(role: Role) -> None:
     uow = _uow(task, _project(project_id), role)
 
     assert await handler.handle(GetTask(task.id), ACTOR, uow) is task
+
+
+async def test_returns_the_assignee_as_the_query_gave_it() -> None:
+    project_id = uuid.uuid4()
+    task = _task(project_id, Assignee(uuid.uuid4(), "Ada Lovelace"))
+    uow = _uow(task, _project(project_id), Role.VIEWER)
+
+    found = await handler.handle(GetTask(task.id), ACTOR, uow)
+
+    assert found.assignee == task.assignee
 
 
 async def test_unknown_task_is_not_found() -> None:
