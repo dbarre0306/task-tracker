@@ -10,6 +10,8 @@ import { OrgPage } from '@/features/orgs/OrgPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { ProjectPage } from '@/features/projects/ProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { TaskSheet } from '@/features/tasks/TaskSheet'
+import { TasksPage } from '@/features/tasks/TasksPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -28,6 +30,11 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
       { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectPage /> },
+      {
+        path: 'orgs/:orgSlug/projects/:projectKey/tasks',
+        element: <TasksPage />,
+        children: [{ path: ':taskKey', element: <TaskSheet /> }],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

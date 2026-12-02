@@ -1,0 +1,346 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it, vi } from 'vitest'
+import { renderApp } from '@/test/render'
+import { server } from '@/test/server'
+
+const acme = {
+  id: '00000000-0000-4000-8000-000000000010',
+  name: 'Acme',
+  slug: 'acme',
+  role: 'owner',
+}
+const api = {
+  id: '00000000-0000-4000-8000-000000000101',
+  key: 'API',
+  name: 'Public API',
+  org_id: acme.id,
+}
+const ada = {
+  user_id: '00000000-0000-4000-8000-000000000001',
+  email: 'a@b.co',
+  full_name: 'Ada Lovelace',
+  role: 'owner',
+}
+const vic = {
+  ...ada,
+  user_id: '00000000-0000-4000-8000-000000000002',
+  full_name: 'Vic',
+  role: 'viewer',
+}
+
+const task = (n: number, over: object = {}) => ({
+  id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`,
+  project_id: api.id,
+  number: n,
+  key: `API-${n}`,
+  title: `Task ${n}`,
+  description: '',
+  status: 'todo',
+  priority: 'medium',
+  reporter_id: ada.user_id,
+  assignee_id: null,
+  due_date: null,
+  ...over,
+})
+
+const page = (tasks: unknown[], next = '') => ({
+  ok: true,
+  tasks,
+  response_metadata: { next_cursor: next },
+})
+
+const base = (role = 'owner') => [
+  http.get('/api/orgs.list', () =>
+    HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+  ),
+  http.get('/api/projects.get', () => HttpResponse.json({ ok: true, project: api })),
+  http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada, vic] })),
+]
+
+const reject = (status: number, error: string, details: unknown = null) =>
+  HttpResponse.json({ ok: false, error, message: 'x', details }, { status })
+
+const url = '/orgs/acme/projects/API/tasks'
+
+describe('TasksPage', () => {
+  it('lists the tasks with their key and title', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('project_id')).toBe(api.id)
+        return HttpResponse.json(page([task(2), task(1)]))
+      }),
+    )
+    renderApp([url])
+    const table = await screen.findByRole('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Key', 'Title', 'Actions'])
+    expect(await within(table).findByRole('row', { name: /API-2 Task 2/ })).toBeInTheDocument()
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+  })
+
+  it('shows not-found for a project that does not exist', async () => {
+    server.use(
+      http.get('/api/projects.get', () => reject(404, 'not_found')),
+      ...base(),
+    )
+    renderApp([url])
+    expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
+  })
+
+  it('loads more tasks on request', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor')
+        return HttpResponse.json(cursor ? page([task(1)]) : page([task(2)], 'next'))
+      }),
+    )
+    renderApp([url])
+    const u = userEvent.setup()
+    await screen.findByText('Task 2')
+    expect(screen.queryByText('Task 1')).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /load more/i }))
+    expect(await screen.findByText('Task 1')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+  })
+
+  describe('creating', () => {
+    it('Cancel closes the dialog without calling the API', async () => {
+      const spy = vi.fn()
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.post('/api/tasks.create', () => {
+          spy()
+          return HttpResponse.json({ ok: true, task: task(1) })
+        }),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Title'), 'Nope')
+      await u.click(screen.getByRole('button', { name: /^cancel$/i }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('creates with the defaults and shows the new task with its key', async () => {
+      let created = false
+      let body: unknown
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page(created ? [task(1)] : []))),
+        http.post('/api/tasks.create', async ({ request }) => {
+          body = await request.json()
+          created = true
+          return HttpResponse.json({ ok: true, task: task(1) })
+        }),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Title'), '  Task 1 ')
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      expect(await screen.findByRole('row', { name: /API-1 Task 1/ })).toBeInTheDocument()
+      expect(body).toEqual({
+        project_id: api.id,
+        title: 'Task 1',
+        description: '',
+        priority: 'medium',
+        assignee_id: null,
+        due_date: null,
+      })
+    })
+
+    it('shows an empty title next to the field and keeps what was typed', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Description'), 'keep me')
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      expect(await screen.findByText('Title is required')).toBeInTheDocument()
+      expect(screen.getByLabelText('Description')).toHaveValue('keep me')
+    })
+
+    it('offers the optional details and sends them', async () => {
+      let body: unknown
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.post('/api/tasks.create', async ({ request }) => {
+          body = await request.json()
+          return HttpResponse.json({ ok: true, task: task(1) })
+        }),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Title'), 'Full')
+      await u.type(screen.getByLabelText('Description'), 'Details')
+      await u.selectOptions(screen.getByLabelText('Priority'), 'urgent')
+      const assignee = screen.getByLabelText('Assignee')
+      // Viewers cannot be assigned, so only contributors and owners are offered.
+      await waitFor(() => expect(within(assignee).getByText('Ada Lovelace')).toBeInTheDocument())
+      expect(within(assignee).queryByText('Vic')).not.toBeInTheDocument()
+      await u.selectOptions(assignee, ada.user_id)
+      await u.type(screen.getByLabelText('Due date'), '2026-12-31')
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      await waitFor(() =>
+        expect(body).toEqual({
+          project_id: api.id,
+          title: 'Full',
+          description: 'Details',
+          priority: 'urgent',
+          assignee_id: ada.user_id,
+          due_date: '2026-12-31',
+        }),
+      )
+    })
+
+    it('shows a server problem next to its field', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.post('/api/tasks.create', () =>
+          reject(422, 'invalid_arguments', {
+            fields: [{ field: 'due_date', message: 'Input should be a valid date' }],
+          }),
+        ),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Title'), 'X')
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      expect(await screen.findByText('Input should be a valid date')).toBeInTheDocument()
+      expect(screen.getByLabelText('Title')).toHaveValue('X')
+    })
+
+    it('shows a refused assignee next to the assignee field', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.post('/api/tasks.create', () => reject(409, 'invalid_assignee')),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: /create task/i }))
+      await u.type(await screen.findByLabelText('Title'), 'X')
+      await u.click(screen.getByRole('button', { name: /^create$/i }))
+      expect(await screen.findByText(/choose a contributor or owner/i)).toBeInTheDocument()
+    })
+  })
+
+  describe('opening a task by its address', () => {
+    it('links each row to its address and shows all details read-only', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([task(7)]))),
+        http.get('/api/tasks.getByKey', ({ request }) => {
+          const q = new URL(request.url).searchParams
+          expect(q.get('org_id')).toBe(acme.id)
+          expect(q.get('key')).toBe('API-7')
+          return HttpResponse.json({
+            ok: true,
+            task: task(7, {
+              description: 'Write it down',
+              priority: 'high',
+              assignee_id: ada.user_id,
+              due_date: '2026-12-31',
+            }),
+          })
+        }),
+      )
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('link', { name: 'API-7' }))
+      expect(router.state.location.pathname).toBe(`${url}/API-7`)
+      const sheet = await screen.findByRole('dialog')
+      expect(await within(sheet).findByText('Write it down')).toBeInTheDocument()
+      expect(sheet).toHaveTextContent('Task 7')
+      expect(sheet).toHaveTextContent('High')
+      expect(sheet).toHaveTextContent('To do')
+      expect(await within(sheet).findByText('Ada Lovelace')).toBeInTheDocument()
+      expect(sheet).toHaveTextContent('2026-12-31')
+      expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
+      // The list stays behind the sheet; closing returns to it.
+      await u.click(within(sheet).getByRole('button', { name: /close/i }))
+      await waitFor(() => expect(router.state.location.pathname).toBe(url))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('shows not found for a deleted or unknown task', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.get('/api/tasks.getByKey', () => reject(404, 'not_found')),
+      )
+      renderApp([`${url}/API-99`])
+      expect(await screen.findByText('Task not found')).toBeInTheDocument()
+    })
+  })
+
+  describe('deleting', () => {
+    it('confirms first; Cancel changes nothing', async () => {
+      const spy = vi.fn()
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
+        http.post('/api/tasks.delete', () => {
+          spy()
+          return HttpResponse.json({ ok: true })
+        }),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: 'Delete API-1' }))
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/delete API-1: Task 1\?/i)
+      await u.click(screen.getByRole('button', { name: /^cancel$/i }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(spy).not.toHaveBeenCalled()
+      expect(screen.getByText('Task 1')).toBeInTheDocument()
+    })
+
+    it('removes the task from the list once confirmed', async () => {
+      let deleted = false
+      let body: unknown
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page(deleted ? [] : [task(1)]))),
+        http.post('/api/tasks.delete', async ({ request }) => {
+          body = await request.json()
+          deleted = true
+          return HttpResponse.json({ ok: true })
+        }),
+      )
+      renderApp([url])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('button', { name: 'Delete API-1' }))
+      await u.click(await screen.findByRole('button', { name: /^delete$/i }))
+      await waitFor(() => expect(screen.queryByText('Task 1')).not.toBeInTheDocument())
+      expect(body).toEqual({ task_id: task(1).id })
+    })
+  })
+
+  it('gives viewers the list and the sheet but no create or delete controls', async () => {
+    server.use(
+      ...base('viewer'),
+      http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
+    )
+    renderApp([url])
+    expect(await screen.findByRole('link', { name: 'API-1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /create task/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /actions/i })).not.toBeInTheDocument()
+  })
+})

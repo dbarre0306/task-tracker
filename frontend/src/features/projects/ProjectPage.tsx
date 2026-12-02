@@ -38,9 +38,12 @@ function ProjectDetails({ orgId, orgSlug, projectKey }: DetailsProps) {
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{data.project.name}</h1>
         <p className="font-mono text-muted-foreground">{data.project.key}</p>
-        <Button variant="outline" render={<Link to={`/orgs/${orgSlug}/projects`} />}>
-          All projects
-        </Button>
+        <div className="flex gap-2">
+          <Button render={<Link to="tasks" />}>Tasks</Button>
+          <Button variant="outline" render={<Link to={`/orgs/${orgSlug}/projects`} />}>
+            All projects
+          </Button>
+        </div>
       </section>
     )
   }

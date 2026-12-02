@@ -7,3 +7,14 @@ export function apiError(err: unknown): { status?: number; code?: string } {
     code: typeof e.data?.error === 'string' ? e.data.error : undefined,
   }
 }
+
+/** The per-field problems of a 422 `invalid_arguments` error, or none for any other error. */
+export function apiFieldErrors(err: unknown): { field: string; message: string }[] {
+  if (typeof err !== 'object' || err === null) return []
+  const fields = (err as { data?: { details?: { fields?: unknown } } }).data?.details?.fields
+  if (!Array.isArray(fields)) return []
+  return fields.filter(
+    (f): f is { field: string; message: string } =>
+      typeof f?.field === 'string' && typeof f?.message === 'string',
+  )
+}
