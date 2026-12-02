@@ -1,9 +1,9 @@
 import uuid
 
 from app.modules.orgs.features.get_membership.local_endpoint import MembershipDTO, get_membership
-from app.modules.projects.domain.repositories import ProjectRepository
-from app.modules.projects.persistence.repositories import SqlProjectRepository
 from app.persistence.unit_of_work import UnitOfWork, uow_dependency
+from app.queries.projects.list_projects.model import ProjectListQuery
+from app.queries.projects.list_projects.query import SqlProjectListQuery
 
 
 class OrgMemberships:
@@ -18,8 +18,8 @@ class OrgMemberships:
 
 class ListProjectsUnitOfWork(UnitOfWork):
     @property
-    def projects(self) -> ProjectRepository:
-        return self.repo(SqlProjectRepository)
+    def project_list(self) -> ProjectListQuery:
+        return self.repo(SqlProjectListQuery)
 
     @property
     def memberships(self) -> OrgMemberships:

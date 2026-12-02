@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.modules.projects.features.list_projects import handler
-from app.modules.projects.features.list_projects.schemas import (
+from app.queries.projects.list_projects import handler
+from app.queries.projects.list_projects.schemas import (
     ProjectOut,
     ProjectsListRequest,
     ProjectsListResponse,
 )
-from app.modules.projects.features.list_projects.unit_of_work import ListProjectsUnitOfWork, get_uow
+from app.queries.projects.list_projects.unit_of_work import ListProjectsUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
 from app.shared.http.pagination import ResponseMetadata
@@ -24,8 +24,8 @@ async def projects_list(
     actor: Actor = Depends(current_actor),
 ) -> ProjectsListResponse:
     cmd = handler.ListProjects(params.org_id, params.cursor, params.limit)
-    projects, next_cursor = await handler.handle(cmd, actor, uow)
+    page = await handler.handle(cmd, actor, uow)
     return ProjectsListResponse(
-        projects=[ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name) for p in projects],
-        response_metadata=ResponseMetadata(next_cursor=next_cursor),
+        projects=[ProjectOut.model_validate(p, from_attributes=True) for p in page.projects],
+        response_metadata=ResponseMetadata(next_cursor=page.next_cursor),
     )

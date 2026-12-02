@@ -33,3 +33,13 @@ async def purge_committed_orgs(db_client: AsyncClient) -> AsyncIterator[None]:
         for table in ("audit_log", "memberships", "organizations"):
             await session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
         await commit_session(session)
+
+
+@pytest.fixture
+async def purge_committed_projects(db_client: AsyncClient) -> AsyncIterator[None]:
+    """For tests whose requests commit for real: other DB tests expect these tables empty."""
+    yield
+    async with get_sessionmaker()() as session:
+        for table in ("projects", "audit_log", "memberships", "organizations"):
+            await session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
+        await commit_session(session)
