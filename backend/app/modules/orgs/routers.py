@@ -6,12 +6,10 @@ from app.modules.orgs.features.add_member.rpc_endpoint import router as add_memb
 from app.modules.orgs.features.change_member_role.rpc_endpoint import router as change_member_role
 from app.modules.orgs.features.create_org.rpc_endpoint import router as create_org
 from app.modules.orgs.features.get_org.rpc_endpoint import router as get_org
-from app.modules.orgs.features.list_my_orgs.rpc_endpoint import router as list_my_orgs
 from app.modules.orgs.features.remove_member.rpc_endpoint import router as remove_member
 
 ROUTERS: list[APIRouter] = [
     create_org,
-    list_my_orgs,
     get_org,
     add_member,
     change_member_role,

@@ -9,7 +9,6 @@ from app.modules.orgs.persistence.repositories import (
     SqlOrganizationRepository,
 )
 from app.persistence.errors import translate
-from app.persistence.keyset import encode_cursor
 from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.permissions import Role
 from tests.helpers.db import insert_membership, insert_organization, insert_user
@@ -59,88 +58,6 @@ async def test_membership_get_is_scoped_to_user_and_org(db_session: AsyncSession
     assert await repo.get(other.id, org.id) is None
     assert await repo.get(user.id, other_org.id) is None
     assert await repo.get(user.id, org.id) is not None
-
-
-async def _join(
-    session: AsyncSession, user_id: uuid.UUID, name: str, role: Role = Role.OWNER
-) -> uuid.UUID:
-    org = await insert_organization(session, name=name)
-    await insert_membership(session, user_id, org.id, role)
-    return org.id
-
-
-async def test_list_for_user_returns_own_orgs_with_role_ordered_by_name(
-    db_session: AsyncSession,
-) -> None:
-    user = await insert_user(db_session)
-    other = await insert_user(db_session)
-    b = await _join(db_session, user.id, "Bravo", Role.CONTRIBUTOR)
-    a = await _join(db_session, user.id, "Alpha", Role.OWNER)
-    await _join(db_session, other.id, "Charlie")
-
-    items, next_cursor = await SqlMembershipRepository(db_session).list_for_user(
-        user.id, limit=10, cursor=None
-    )
-
-    assert [(i.org.id, i.role) for i in items] == [(a, Role.OWNER), (b, Role.CONTRIBUTOR)]
-    assert next_cursor == ""
-
-
-async def test_list_for_user_pages_without_gaps_or_repeats(db_session: AsyncSession) -> None:
-    user = await insert_user(db_session)
-    # Same name twice: the id breaks the tie, so no row is skipped between pages.
-    ids = [await _join(db_session, user.id, n) for n in ["A", "B", "B", "C", "D"]]
-    repo = SqlMembershipRepository(db_session)
-
-    seen: list[uuid.UUID] = []
-    cursor: str | None = None
-    pages = 0
-    while True:
-        items, next_cursor = await repo.list_for_user(user.id, limit=2, cursor=cursor)
-        seen += [i.org.id for i in items]
-        pages += 1
-        if not next_cursor:
-            break
-        assert len(items) == 2
-        cursor = next_cursor
-
-    assert pages == 3
-    assert sorted(seen) == sorted(ids)
-    assert len(set(seen)) == 5
-
-
-async def test_list_for_user_exact_page_has_no_next_cursor(db_session: AsyncSession) -> None:
-    user = await insert_user(db_session)
-    await _join(db_session, user.id, "A")
-    await _join(db_session, user.id, "B")
-
-    items, next_cursor = await SqlMembershipRepository(db_session).list_for_user(
-        user.id, limit=2, cursor=None
-    )
-
-    assert len(items) == 2
-    assert next_cursor == ""
-
-
-async def test_list_for_user_empty(db_session: AsyncSession) -> None:
-    user = await insert_user(db_session)
-
-    result = await SqlMembershipRepository(db_session).list_for_user(user.id, limit=5, cursor=None)
-
-    assert result == ([], "")
-
-
-@pytest.mark.parametrize(
-    "cursor",
-    ["not-a-cursor", encode_cursor(["only-one"]), encode_cursor(["Name", "not-a-uuid"])],
-)
-async def test_list_for_user_rejects_bad_cursor(db_session: AsyncSession, cursor: str) -> None:
-    user = await insert_user(db_session)
-
-    with pytest.raises(DomainValidationError) as exc:
-        await SqlMembershipRepository(db_session).list_for_user(user.id, limit=5, cursor=cursor)
-
-    assert exc.value.code == "invalid_cursor"
 
 
 async def test_duplicate_slug_translates_to_slug_taken(db_session: AsyncSession) -> None:
