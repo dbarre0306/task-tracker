@@ -63,7 +63,8 @@ async def insert_task(
     number: int,
     **overrides: object,
 ) -> Task:
-    task = Task(project_id, "API", number, f"Task {number}", reporter_id, **overrides)  # type: ignore[arg-type]
+    title = str(overrides.pop("title", f"Task {number}"))
+    task = Task(project_id, "API", number, title, reporter_id, **overrides)  # type: ignore[arg-type]
     session.add(task)
     await session.flush()
     return task

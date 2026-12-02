@@ -45,11 +45,7 @@ const task = (n: number, over: object = {}) => ({
   ...over,
 })
 
-const page = (tasks: unknown[], next = '') => ({
-  ok: true,
-  tasks,
-  response_metadata: { next_cursor: next },
-})
+const page = (tasks: unknown[], hasMore = false) => ({ ok: true, tasks, has_more: hasMore })
 
 const base = (role = 'owner') => [
   http.get('/api/orgs.list', () =>
@@ -180,21 +176,128 @@ describe('TasksPage', () => {
     expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   })
 
-  it('loads more tasks on request', async () => {
+  it('loads more tasks by asking for 25 more rows in the address', async () => {
+    const limits: (string | null)[] = []
     server.use(
       ...base(),
       http.get('/api/tasks.list', ({ request }) => {
-        const cursor = new URL(request.url).searchParams.get('cursor')
-        return HttpResponse.json(cursor ? page([task(1)]) : page([task(2)], 'next'))
+        const limit = new URL(request.url).searchParams.get('limit')
+        limits.push(limit)
+        return HttpResponse.json(limit === '25' ? page([task(2)], true) : page([task(2), task(1)]))
       }),
     )
-    renderApp([url])
+    const { router } = renderApp([url])
     const u = userEvent.setup()
     await screen.findByText('Task 2')
     expect(screen.queryByText('Task 1')).not.toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: /load more/i }))
     expect(await screen.findByText('Task 1')).toBeInTheDocument()
+    expect(limits).toEqual(['25', '50'])
+    expect(router.state.location.search).toBe('?rows=50')
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+  })
+
+  it('stops offering more at 100 rows and says to filter', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)], true))),
+    )
+    renderApp([`${url}?rows=100`])
+    expect(await screen.findByText(/first 100 tasks.*filter/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+  })
+
+  describe('sorting', () => {
+    const asked = () => {
+      const calls: URLSearchParams[] = []
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', ({ request }) => {
+          calls.push(new URL(request.url).searchParams)
+          return HttpResponse.json(page([task(2), task(1)]))
+        }),
+      )
+      return calls
+    }
+
+    it('shows the key sorted newest first when the address has no sort', async () => {
+      const calls = asked()
+      renderApp([url])
+      await screen.findByText('Task 2')
+      expect(Object.fromEntries(calls[0])).toMatchObject({ sort: 'key', dir: 'desc' })
+      expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('aria-sort'))).toEqual([
+        'descending',
+        'none',
+        null,
+        'none',
+        'none',
+        'none',
+        'none',
+        null,
+      ])
+    })
+
+    it('opens a copied address in the same sort and size', async () => {
+      const calls = asked()
+      renderApp([`${url}?sort=title&dir=desc&rows=50`])
+      await screen.findByText('Task 2')
+      expect(Object.fromEntries(calls[0])).toMatchObject({
+        sort: 'title',
+        dir: 'desc',
+        limit: '50',
+      })
+      expect(screen.getByRole('columnheader', { name: 'Title' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      )
+    })
+
+    it('falls back to the default view for nonsense in the address', async () => {
+      const calls = asked()
+      renderApp([`${url}?sort=description&dir=up&rows=abc`])
+      await screen.findByText('Task 2')
+      expect(Object.fromEntries(calls[0])).toMatchObject({ sort: 'key', dir: 'desc', limit: '25' })
+    })
+
+    it('sorts ascending, then descending, then back to the default on header clicks', async () => {
+      const calls = asked()
+      const { router } = renderApp([`${url}?rows=50`])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      const header = () => screen.getByRole('button', { name: 'Due date' })
+
+      await u.click(header())
+      await waitFor(() => expect(router.state.location.search).toBe('?sort=due_date&dir=asc'))
+      await u.click(header())
+      await waitFor(() => expect(router.state.location.search).toBe('?sort=due_date&dir=desc'))
+      expect(calls.at(-1)?.get('sort')).toBe('due_date')
+      await u.click(header())
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+      await waitFor(() => expect(calls.at(-1)?.get('sort')).toBe('key'))
+      expect(calls.at(-1)?.get('limit')).toBe('25')
+    })
+
+    it('flips the key between newest first and oldest first', async () => {
+      asked()
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      const header = () => screen.getByRole('button', { name: 'Key' })
+
+      await u.click(header())
+      await waitFor(() => expect(router.state.location.search).toBe('?sort=key&dir=asc'))
+      await u.click(header())
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+    })
+
+    it('keeps the sort when a task is opened and closed', async () => {
+      asked()
+      const { router } = renderApp([`${url}?sort=title&dir=asc`])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('link', { name: 'API-2' }))
+      expect(router.state.location.pathname).toBe(`${url}/API-2`)
+      expect(router.state.location.search).toBe('?sort=title&dir=asc')
+    })
   })
 
   describe('creating', () => {

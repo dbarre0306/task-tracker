@@ -126,7 +126,7 @@ async def test_project_without_tasks_lists_nothing(db_client: AsyncClient) -> No
 
     r = await _list(db_client, owner, project_id)
 
-    assert r.json() == {"ok": True, "tasks": [], "response_metadata": {"next_cursor": ""}}
+    assert r.json() == {"ok": True, "tasks": [], "has_more": False}
 
 
 async def test_unknown_foreign_and_deleted_projects_are_the_same_not_found(
@@ -157,34 +157,46 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
     assert r.status_code == 401
 
 
-async def test_pages_through_the_list_until_no_cursor_is_left(db_client: AsyncClient) -> None:
+async def test_limit_returns_the_first_tasks_and_says_whether_more_follow(
+    db_client: AsyncClient,
+) -> None:
     owner = await register_and_login(db_client)
     project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
-    for i in range(1, 6):
+    for i in range(1, 4):
         await _create_task(db_client, owner, project_id, f"Task {i}")
 
-    keys: list[str] = []
-    cursor = ""
-    for _ in range(10):
-        body = (await _list(db_client, owner, project_id, limit=2, cursor=cursor)).json()
-        keys += [t["key"] for t in body["tasks"]]
-        cursor = body["response_metadata"]["next_cursor"]
-        if not cursor:
-            break
+    first = (await _list(db_client, owner, project_id, limit=2)).json()
+    exact = (await _list(db_client, owner, project_id, limit=3)).json()
 
-    assert keys == ["API-5", "API-4", "API-3", "API-2", "API-1"]
+    assert [t["key"] for t in first["tasks"]] == ["API-3", "API-2"]
+    assert first["has_more"] is True
+    assert len(exact["tasks"]) == 3
+    assert exact["has_more"] is False
 
 
-async def test_exact_fit_last_page_has_no_cursor(db_client: AsyncClient) -> None:
+async def test_sorts_by_the_asked_column_and_direction(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
-    for i in range(1, 3):
-        await _create_task(db_client, owner, project_id, f"Task {i}")
+    for title in ["b", "c", "a"]:
+        await _create_task(db_client, owner, project_id, title)
 
-    body = (await _list(db_client, owner, project_id, limit=2)).json()
+    asc = await _list(db_client, owner, project_id, sort="title", dir="asc")
+    desc = await _list(db_client, owner, project_id, sort="title", dir="desc")
 
-    assert len(body["tasks"]) == 2
-    assert body["response_metadata"] == {"next_cursor": ""}
+    assert [t["title"] for t in asc.json()["tasks"]] == ["a", "b", "c"]
+    assert [t["title"] for t in desc.json()["tasks"]] == ["c", "b", "a"]
+
+
+@pytest.mark.parametrize("params", [{"sort": "description"}, {"dir": "up"}, {"cursor": "abc"}])
+async def test_unknown_sort_direction_or_argument_is_422(
+    db_client: AsyncClient, params: dict[str, str]
+) -> None:
+    owner = await register_and_login(db_client)
+
+    r = await _list(db_client, owner, str(uuid.uuid4()), **params)
+
+    assert r.status_code == 422
+    assert r.json()["error"] == "invalid_arguments"
 
 
 @pytest.mark.parametrize("limit", [0, 101])
@@ -195,17 +207,6 @@ async def test_out_of_range_limit_is_422(db_client: AsyncClient, limit: int) -> 
 
     assert r.status_code == 422
     assert r.json()["error"] == "invalid_arguments"
-
-
-@pytest.mark.parametrize("cursor", ["%%%garbage", "bm90LWpzb24", "WzFd", "WyI5OTk5OTk5OTk5OTk5Il0"])
-async def test_bad_cursor_is_rejected(db_client: AsyncClient, cursor: str) -> None:
-    owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
-
-    r = await _list(db_client, owner, project_id, cursor=cursor)
-
-    assert 400 <= r.status_code < 500
-    assert r.json()["error"] == "invalid_cursor"
 
 
 async def _delete(c: AsyncClient, user: AuthedUser, task_id: str) -> None:
@@ -224,25 +225,6 @@ async def test_deleted_tasks_drop_out_of_the_list(db_client: AsyncClient) -> Non
     assert keys == ["API-3", "API-1"]
 
 
-async def test_deleted_tasks_drop_out_of_the_pages_without_breaking_them(
-    db_client: AsyncClient,
-) -> None:
-    owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
-    ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 6)]
-    first = (await _list(db_client, owner, project_id, limit=2)).json()
-    assert [t["key"] for t in first["tasks"]] == ["API-5", "API-4"]
-    cursor = first["response_metadata"]["next_cursor"]
-
-    # The task the next page starts with, and the one the cursor points at, both go away.
-    await _delete(db_client, owner, ids[2])
-    await _delete(db_client, owner, ids[3])
-
-    second = (await _list(db_client, owner, project_id, limit=2, cursor=cursor)).json()
-    assert [t["key"] for t in second["tasks"]] == ["API-2", "API-1"]
-    assert second["response_metadata"] == {"next_cursor": ""}
-
-
 async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
     db_client: AsyncClient,
 ) -> None:
@@ -252,4 +234,4 @@ async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
 
     r = await _list(db_client, owner, project_id)
 
-    assert r.json() == {"ok": True, "tasks": [], "response_metadata": {"next_cursor": ""}}
+    assert r.json() == {"ok": True, "tasks": [], "has_more": False}

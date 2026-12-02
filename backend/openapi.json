@@ -783,6 +783,14 @@
         "title": "Role",
         "type": "string"
       },
+      "SortDirection": {
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "title": "SortDirection",
+        "type": "string"
+      },
       "TaskDetailOut": {
         "properties": {
           "assignee": {
@@ -1019,6 +1027,19 @@
         "title": "TaskOut",
         "type": "object"
       },
+      "TaskSort": {
+        "description": "The columns the table can be sorted by. `KEY` orders by the task number within a project.",
+        "enum": [
+          "key",
+          "title",
+          "assignee",
+          "status",
+          "priority",
+          "due_date"
+        ],
+        "title": "TaskSort",
+        "type": "string"
+      },
       "TaskStatus": {
         "enum": [
           "todo",
@@ -1167,14 +1188,15 @@
       },
       "TasksListResponse": {
         "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
           "ok": {
             "const": true,
             "default": true,
             "title": "Ok",
             "type": "boolean"
-          },
-          "response_metadata": {
-            "$ref": "#/components/schemas/ResponseMetadata"
           },
           "tasks": {
             "items": {
@@ -1186,7 +1208,7 @@
         },
         "required": [
           "tasks",
-          "response_metadata"
+          "has_more"
         ],
         "title": "TasksListResponse",
         "type": "object"
@@ -3436,12 +3458,30 @@
         "parameters": [
           {
             "in": "query",
-            "name": "cursor",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
             "required": false,
             "schema": {
-              "default": "",
-              "title": "Cursor",
-              "type": "string"
+              "$ref": "#/components/schemas/TaskSort",
+              "default": "key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection",
+              "default": "desc"
             }
           },
           {
@@ -3454,16 +3494,6 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "project_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Project Id",
-              "type": "string"
             }
           }
         ],

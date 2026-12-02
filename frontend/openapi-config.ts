@@ -9,9 +9,7 @@ const config: ConfigFile = {
   outputFile: './src/api/generated.ts',
   exportName: 'generatedApi',
   hooks: true,
-  endpointOverrides: [
-    { pattern: /(List|Info|LookupByKey|Deliveries)$|^apiTest$/, type: 'query' },
-  ],
+  endpointOverrides: [{ pattern: /(List|Info|LookupByKey|Deliveries)$|^apiTest$/, type: 'query' }],
 }
 
 export default config

@@ -7,17 +7,30 @@ column is filtered here by hand.
 """
 
 import uuid
+from typing import Any
 
-from sqlalchemy import RowMapping, select
+from sqlalchemy import ColumnElement, RowMapping, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
 from app.modules.users.persistence.tables import users
-from app.persistence.keyset import encode_cursor, parse_cursor
-from app.queries.tasks.list_tasks.model import Assignee, TaskListItem
-from app.shared.domain.errors import DomainValidationError
+from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
 
-MAX_TASK_NUMBER = 2**31 - 1  # `tasks.number` is a 32-bit integer
+
+def enum_rank(column: ColumnElement[Any], order: type[Priority] | type[TaskStatus]) -> Any:
+    """A column of enum values as their position in the enum, so they sort by meaning."""
+    return case({member.value: rank for rank, member in enumerate(order)}, value=column)
+
+
+SORT_EXPRESSIONS: dict[TaskSort, Any] = {
+    TaskSort.KEY: tasks.c.number,
+    TaskSort.TITLE: func.lower(tasks.c.title),
+    TaskSort.ASSIGNEE: func.lower(users.c.full_name),
+    TaskSort.STATUS: enum_rank(tasks.c.status, TaskStatus),
+    TaskSort.PRIORITY: enum_rank(tasks.c.priority, Priority),
+    TaskSort.DUE_DATE: tasks.c.due_date,
+}
 
 
 class SqlTaskListQuery:
@@ -25,9 +38,10 @@ class SqlTaskListQuery:
         self._session = session
 
     async def list_for_project(
-        self, project_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[TaskListItem], str]:
-        # Numbers are unique within a project, so the number alone is a total order.
+        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+    ) -> tuple[list[TaskListItem], bool]:
+        expression = SORT_EXPRESSIONS[sort]
+        ordered = expression.desc() if direction is SortDirection.DESC else expression.asc()
         stmt = (
             select(
                 tasks.c.id,
@@ -45,16 +59,12 @@ class SqlTaskListQuery:
             )
             .select_from(tasks.outerjoin(users, users.c.id == tasks.c.assignee_id))
             .where(tasks.c.project_id == project_id, tasks.c.deleted_at.is_(None))
-            .order_by(tasks.c.number.desc())
+            # Numbers are unique within a project, so ending on one makes the order total.
+            .order_by(ordered.nulls_last(), tasks.c.number.asc())
             .limit(limit + 1)
         )
-        if cursor:
-            stmt = stmt.where(tasks.c.number < parse_number_cursor(cursor))
         rows = (await self._session.execute(stmt)).mappings().all()
-        page = [to_task_list_item(row) for row in rows[:limit]]
-        if len(rows) <= limit:
-            return page, ""
-        return page, encode_cursor([str(page[-1].number)])
+        return [to_task_list_item(row) for row in rows[:limit]], len(rows) > limit
 
 
 def to_task_list_item(row: RowMapping) -> TaskListItem:
@@ -66,11 +76,3 @@ def to_task_list_item(row: RowMapping) -> TaskListItem:
     assignee_id, assignee_name = fields.pop("assignee_id"), fields.pop("assignee_name")
     assignee = Assignee(assignee_id, assignee_name) if assignee_id is not None else None
     return TaskListItem(**fields, assignee=assignee)
-
-
-def parse_number_cursor(cursor: str) -> int:
-    """The task number a cursor stands for; a number no task could have is an invalid cursor."""
-    (number,) = parse_cursor(cursor, int)
-    if not 1 <= number <= MAX_TASK_NUMBER:
-        raise DomainValidationError("invalid_cursor", "Cursor is not valid.")
-    return int(number)

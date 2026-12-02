@@ -1,9 +1,9 @@
-import { Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Outlet, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import type { TaskListItemOut } from '@/api/generated'
+import type { TaskListItemOut, TaskSort } from '@/api/generated'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,6 +11,14 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
 import { PRIORITIES, STATUSES } from './schemas'
+import {
+  MAX_ROWS,
+  afterHeaderClick,
+  parseTableView,
+  toSearchParams,
+  withMoreRows,
+  type TableView,
+} from './tableView'
 
 /** What the task list shares with the detail sheet rendered in its `<Outlet />`. */
 export interface TasksOutletContext {
@@ -81,11 +89,21 @@ interface ListProps {
 }
 
 function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
-  const { data, isLoading, isError } = useTasksListQuery({ projectId: project.id })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { search } = useLocation()
+  const view = parseTableView(searchParams)
+  const { data, isLoading, isError } = useTasksListQuery({
+    projectId: project.id,
+    sort: view.sort,
+    dir: view.dir,
+    limit: view.rows,
+  })
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DeletableTask | null>(null)
-  const listPath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
-  const context: TasksOutletContext = { orgId, listPath }
+  const basePath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
+  // Closing the sheet comes back to the same sort and size.
+  const context: TasksOutletContext = { orgId, listPath: basePath + search }
+  const show = (next: TableView) => setSearchParams(toSearchParams(next))
 
   return (
     <section className="space-y-4">
@@ -104,13 +122,13 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
         <table className="w-full text-left text-sm">
           <thead className="border-b text-muted-foreground">
             <tr>
-              <th className="py-2 font-medium">Key</th>
-              <th className="py-2 font-medium">Title</th>
+              <SortHeader column="key" label="Key" view={view} onSort={show} />
+              <SortHeader column="title" label="Title" view={view} onSort={show} />
               <th className="py-2 font-medium">Description</th>
-              <th className="py-2 font-medium">Assignee</th>
-              <th className="py-2 font-medium">Priority</th>
-              <th className="py-2 font-medium">Status</th>
-              <th className="py-2 font-medium">Due date</th>
+              <SortHeader column="assignee" label="Assignee" view={view} onSort={show} />
+              <SortHeader column="priority" label="Priority" view={view} onSort={show} />
+              <SortHeader column="status" label="Status" view={view} onSort={show} />
+              <SortHeader column="due_date" label="Due date" view={view} onSort={show} />
               {canWrite && (
                 <th className="py-2">
                   <span className="sr-only">Actions</span>
@@ -120,12 +138,23 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
           </thead>
           <tbody>
             <TaskRows
-              projectId={project.id}
-              listPath={listPath}
+              tasks={data.tasks}
+              basePath={basePath}
+              search={search}
               onDelete={canWrite ? setDeleting : undefined}
             />
           </tbody>
         </table>
+      )}
+      {data?.has_more && view.rows < MAX_ROWS && (
+        <Button variant="outline" onClick={() => show(withMoreRows(view))}>
+          Load more
+        </Button>
+      )}
+      {data?.has_more && view.rows >= MAX_ROWS && (
+        <p className="text-sm text-muted-foreground">
+          Showing the first {MAX_ROWS} tasks. Filter to narrow the list.
+        </p>
       )}
       <CreateTaskDialog
         open={creating}
@@ -139,8 +168,30 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
   )
 }
 
-/** Key, title, description, assignee, priority, status and due date. */
-const COLUMNS = 7
+interface HeaderProps {
+  column: TaskSort
+  label: string
+  view: TableView
+  onSort: (next: TableView) => void
+}
+
+/** A column header that sorts by its column and shows which way it is sorted. */
+function SortHeader({ column, label, view, onSort }: HeaderProps) {
+  const sorted = view.sort === column
+  const ariaSort = sorted ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none'
+  return (
+    <th aria-sort={ariaSort} className="py-2 font-medium">
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 hover:text-foreground"
+        onClick={() => onSort(afterHeaderClick(view, column))}
+      >
+        {label}
+        {sorted && (view.dir === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />)}
+      </button>
+    </th>
+  )
+}
 
 function labelOf(options: { value: string; label: string }[], value: string): string {
   return options.find((o) => o.value === value)?.label ?? value
@@ -157,30 +208,21 @@ function Assignee({ task }: { task: TaskListItemOut }) {
 }
 
 interface RowsProps {
-  projectId: string
-  listPath: string
-  /** Opaque cursor of the page to show; the first page has none. */
-  cursor?: string
+  tasks: TaskListItemOut[]
+  basePath: string
+  /** The table's `?sort=...` so a row's link keeps it. */
+  search: string
   /** Set only for people who may delete; without it the rows have no actions. */
   onDelete?: (task: DeletableTask) => void
 }
 
-/**
- * The rows of one page. Once the user asks for more, the next page is rendered as another
- * `TaskRows` below, so every loaded page is its own cache entry and refreshes on its own.
- */
-function TaskRows({ projectId, listPath, cursor, onDelete }: RowsProps) {
-  const { data, isError } = useTasksListQuery({ projectId, cursor })
-  const [showNext, setShowNext] = useState(false)
-  const nextCursor = data?.response_metadata.next_cursor
-  const columns = onDelete ? COLUMNS + 1 : COLUMNS
-
+function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
   return (
     <>
-      {data?.tasks.map((t) => (
+      {tasks.map((t) => (
         <tr key={t.id} className="border-b">
           <td className="py-2 font-mono">
-            <Link to={`${listPath}/${t.key}`} className="hover:underline">
+            <Link to={`${basePath}/${t.key}${search}`} className="hover:underline">
               {t.key}
             </Link>
           </td>
@@ -204,30 +246,6 @@ function TaskRows({ projectId, listPath, cursor, onDelete }: RowsProps) {
           )}
         </tr>
       ))}
-      {cursor && isError && !data && (
-        <tr>
-          <td colSpan={columns} role="alert" className="py-2 text-sm text-destructive">
-            Could not load more tasks.
-          </td>
-        </tr>
-      )}
-      {nextCursor && showNext && (
-        <TaskRows
-          projectId={projectId}
-          listPath={listPath}
-          cursor={nextCursor}
-          onDelete={onDelete}
-        />
-      )}
-      {nextCursor && !showNext && (
-        <tr>
-          <td colSpan={columns} className="py-3">
-            <Button variant="outline" onClick={() => setShowNext(true)}>
-              Load more
-            </Button>
-          </td>
-        </tr>
-      )}
     </>
   )
 }

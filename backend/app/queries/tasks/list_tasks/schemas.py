@@ -1,17 +1,20 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.shared.http.pagination import PagedRequest, ResponseMetadata
-from app.shared.http.rpc import OkResponse
+from app.queries.tasks.list_tasks.model import SortDirection, TaskSort
+from app.shared.http.rpc import OkResponse, RpcRequest
 
 
-class TasksListRequest(PagedRequest):
-    """`project_id`, `cursor` and `limit` (1-100, default 25), bound from the query string."""
+class TasksListRequest(RpcRequest):
+    """The project, its sort (default: newest first) and `limit` (1-100, default 25)."""
 
     project_id: uuid.UUID
+    sort: TaskSort = TaskSort.KEY
+    dir: SortDirection = SortDirection.DESC
+    limit: int = Field(default=25, ge=1, le=100)
 
 
 class AssigneeOut(BaseModel):
@@ -35,4 +38,4 @@ class TaskListItemOut(BaseModel):
 
 class TasksListResponse(OkResponse):
     tasks: list[TaskListItemOut]
-    response_metadata: ResponseMetadata
+    has_more: bool

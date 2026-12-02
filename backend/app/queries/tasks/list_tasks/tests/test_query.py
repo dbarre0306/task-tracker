@@ -7,10 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
-from app.persistence.keyset import encode_cursor
-from app.queries.tasks.list_tasks.model import Assignee, TaskListItem
+from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
 from app.queries.tasks.list_tasks.query import SqlTaskListQuery
-from app.shared.domain.errors import DomainValidationError
 from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
 
 pytestmark = pytest.mark.db
@@ -28,9 +26,16 @@ class Project:
     async def add(self, number: int, **fields: object) -> Task:
         return await insert_task(self._session, self.id, self.reporter_id, number, **fields)
 
-    async def list(self, limit: int = 25, cursor: str | None = None) -> tuple[list[int], str]:
-        items, next_cursor = await self.query.list_for_project(self.id, limit=limit, cursor=cursor)
-        return [i.number for i in items], next_cursor
+    async def list(
+        self,
+        sort: TaskSort = TaskSort.KEY,
+        direction: SortDirection = SortDirection.DESC,
+        limit: int = 25,
+    ) -> tuple[list[int], bool]:
+        items, has_more = await self.query.list_for_project(
+            self.id, sort=sort, direction=direction, limit=limit
+        )
+        return [i.number for i in items], has_more
 
 
 async def _project(session: AsyncSession, *numbers: int) -> Project:
@@ -47,9 +52,11 @@ async def test_lists_the_projects_tasks_newest_first(db_session: AsyncSession) -
     project = await _project(db_session, 2, 3, 1)
     elsewhere = await _project(db_session, 1)
 
-    assert await project.list() == ([3, 2, 1], "")
-    assert await elsewhere.list() == ([1], "")
-    assert await project.query.list_for_project(uuid.uuid4(), limit=25, cursor=None) == ([], "")
+    assert await project.list() == ([3, 2, 1], False)
+    assert await elsewhere.list() == ([1], False)
+    assert await project.query.list_for_project(
+        uuid.uuid4(), sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+    ) == ([], False)
 
 
 async def test_each_item_has_all_the_task_columns(db_session: AsyncSession) -> None:
@@ -64,7 +71,9 @@ async def test_each_item_has_all_the_task_columns(db_session: AsyncSession) -> N
         due_date=date(2030, 1, 31),
     )
 
-    items, _ = await project.query.list_for_project(project.id, limit=25, cursor=None)
+    items, _ = await project.query.list_for_project(
+        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+    )
 
     assert items == [
         TaskListItem(
@@ -88,7 +97,9 @@ async def test_an_unassigned_task_is_listed_with_no_assignee(
 ) -> None:
     project = await _project(db_session, 1)
 
-    items, _ = await project.query.list_for_project(project.id, limit=25, cursor=None)
+    items, _ = await project.query.list_for_project(
+        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+    )
 
     assert items[0].assignee is None
 
@@ -101,7 +112,9 @@ async def test_one_assignee_names_all_their_tasks_without_duplicating_rows(
     for number in (1, 2, 3):
         await project.add(number, assignee_id=ada.id if number != 2 else None)
 
-    items, _ = await project.query.list_for_project(project.id, limit=25, cursor=None)
+    items, _ = await project.query.list_for_project(
+        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+    )
 
     assert [(i.number, i.assignee) for i in items] == [
         (3, Assignee(ada.id, "Ada")),
@@ -110,64 +123,91 @@ async def test_one_assignee_names_all_their_tasks_without_duplicating_rows(
     ]
 
 
-async def test_walks_the_pages_without_overlap_or_gaps(db_session: AsyncSession) -> None:
-    project = await _project(db_session, *range(1, 8))
-
-    pages: list[list[int]] = []
-    cursor: str | None = None
-    while True:
-        numbers, next_cursor = await project.list(limit=3, cursor=cursor)
-        pages.append(numbers)
-        if not next_cursor:
-            break
-        cursor = next_cursor
-
-    assert pages == [[7, 6, 5], [4, 3, 2], [1]]
-
-
-async def test_a_page_that_ends_exactly_at_the_last_task_has_no_next_cursor(
+async def test_returns_only_the_first_limit_tasks_and_says_whether_more_follow(
     db_session: AsyncSession,
 ) -> None:
-    project = await _project(db_session, 1, 2, 3, 4)
+    project = await _project(db_session, *range(1, 6))
 
-    numbers, cursor = await project.list(limit=4)
+    assert await project.list(limit=3) == ([5, 4, 3], True)
+    assert await project.list(limit=5) == ([5, 4, 3, 2, 1], False)
+    assert await project.list(limit=6) == ([5, 4, 3, 2, 1], False)
 
-    assert (len(numbers), cursor) == (4, "")
+
+async def test_key_sorts_by_task_number_in_either_direction(db_session: AsyncSession) -> None:
+    project = await _project(db_session, 2, 10, 1)
+
+    assert await project.list(TaskSort.KEY, SortDirection.ASC) == ([1, 2, 10], False)
+    assert await project.list(TaskSort.KEY, SortDirection.DESC) == ([10, 2, 1], False)
 
 
-async def test_a_task_added_after_the_first_page_does_not_shift_the_next_one(
+async def test_title_sorts_ignoring_case(db_session: AsyncSession) -> None:
+    project = await _project(db_session)
+    for number, title in [(1, "banana"), (2, "Cherry"), (3, "apple")]:
+        await project.add(number, title=title)
+
+    assert await project.list(TaskSort.TITLE, SortDirection.ASC) == ([3, 1, 2], False)
+    assert await project.list(TaskSort.TITLE, SortDirection.DESC) == ([2, 1, 3], False)
+
+
+async def test_assignee_sorts_by_name_ignoring_case_with_unassigned_last(
     db_session: AsyncSession,
 ) -> None:
-    project = await _project(db_session, 1, 2, 3, 4)
-    _, cursor = await project.list(limit=2)
-    await project.add(5)
+    project = await _project(db_session)
+    ada = await insert_user(db_session, full_name="ada")
+    bob = await insert_user(db_session, full_name="Bob")
+    await project.add(1, assignee_id=bob.id)
+    await project.add(2)
+    await project.add(3, assignee_id=ada.id)
 
-    numbers, _ = await project.list(limit=2, cursor=cursor)
+    assert await project.list(TaskSort.ASSIGNEE, SortDirection.ASC) == ([3, 1, 2], False)
+    assert await project.list(TaskSort.ASSIGNEE, SortDirection.DESC) == ([1, 3, 2], False)
 
-    assert numbers == [2, 1]
 
-
-@pytest.mark.parametrize(
-    "cursor",
-    [
-        "%%%garbage",  # not base64
-        "bm90LWpzb24",  # base64, not JSON
-        "WzFd",  # JSON, but a number and not a string
-        encode_cursor(["abc"]),  # not a number
-        encode_cursor(["0"]),  # no task has number 0
-        encode_cursor(["-3"]),
-        encode_cursor(["99999999999999999999"]),  # beyond the database integer
-    ],
-)
-async def test_rejects_a_cursor_it_could_not_have_issued(
-    db_session: AsyncSession, cursor: str
+async def test_status_sorts_by_workflow_order_not_alphabetically(
+    db_session: AsyncSession,
 ) -> None:
-    project = await _project(db_session, 1)
+    project = await _project(db_session)
+    for number, status in enumerate(
+        [TaskStatus.CANCELLED, TaskStatus.DONE, TaskStatus.TODO, TaskStatus.IN_PROGRESS], 1
+    ):
+        await project.add(number, status=status)
 
-    with pytest.raises(DomainValidationError) as rejected:
-        await project.list(cursor=cursor)
+    assert await project.list(TaskSort.STATUS, SortDirection.ASC) == ([3, 4, 2, 1], False)
+    assert await project.list(TaskSort.STATUS, SortDirection.DESC) == ([1, 2, 4, 3], False)
 
-    assert rejected.value.code == "invalid_cursor"
+
+async def test_priority_sorts_from_low_to_urgent_not_alphabetically(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session)
+    for number, priority in enumerate(
+        [Priority.HIGH, Priority.LOW, Priority.URGENT, Priority.MEDIUM], 1
+    ):
+        await project.add(number, priority=priority)
+
+    assert await project.list(TaskSort.PRIORITY, SortDirection.ASC) == ([2, 4, 1, 3], False)
+    assert await project.list(TaskSort.PRIORITY, SortDirection.DESC) == ([3, 1, 4, 2], False)
+
+
+async def test_due_date_sorts_with_undated_tasks_last_in_both_directions(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session)
+    await project.add(1, due_date=date(2030, 5, 1))
+    await project.add(2)
+    await project.add(3, due_date=date(2030, 1, 1))
+
+    assert await project.list(TaskSort.DUE_DATE, SortDirection.ASC) == ([3, 1, 2], False)
+    assert await project.list(TaskSort.DUE_DATE, SortDirection.DESC) == ([1, 3, 2], False)
+
+
+async def test_ties_break_on_the_task_number_in_either_direction(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session, 3, 1, 2)
+
+    assert await project.list(TaskSort.PRIORITY, SortDirection.ASC) == ([1, 2, 3], False)
+    assert await project.list(TaskSort.PRIORITY, SortDirection.DESC) == ([1, 2, 3], False)
 
 
 async def test_deleted_tasks_are_not_listed(db_session: AsyncSession) -> None:
@@ -179,4 +219,4 @@ async def test_deleted_tasks_are_not_listed(db_session: AsyncSession) -> None:
         .values(deleted_at=datetime.now(UTC))
     )
 
-    assert await project.list() == ([3, 1], "")
+    assert await project.list() == ([3, 1], False)

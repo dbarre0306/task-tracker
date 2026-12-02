@@ -3,9 +3,26 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 from typing import Protocol
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
+
+
+class TaskSort(StrEnum):
+    """The columns the table can be sorted by. `KEY` orders by the task number within a project."""
+
+    KEY = "key"
+    TITLE = "title"
+    ASSIGNEE = "assignee"
+    STATUS = "status"
+    PRIORITY = "priority"
+    DUE_DATE = "due_date"
+
+
+class SortDirection(StrEnum):
+    ASC = "asc"
+    DESC = "desc"
 
 
 @dataclass(frozen=True)
@@ -35,13 +52,14 @@ class TaskListItem:
 
 class TaskListQuery(Protocol):
     async def list_for_project(
-        self, project_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[TaskListItem], str]:
-        """One page of the project's tasks that are not deleted, newest first.
+        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+    ) -> tuple[list[TaskListItem], bool]:
+        """The first `limit` tasks of the project that are not deleted, in the given order.
 
-        Numbers are unique within a project and only grow, so ordering by number is a steady
-        order that never ties. `assignee` is the user's id and full name, or None when the task is
-        unassigned. Returns the page and an opaque cursor for the next one, `""` on the last
-        page.
+        Title and assignee name sort case-insensitively; status and priority sort by their
+        meaning (todo before done, low before urgent), not alphabetically. Tasks with no assignee
+        or no due date come last in both directions. Ties break on the task number, so the order
+        never wobbles. `assignee` is the user's id and full name, or None when unassigned.
+        Returns the tasks and whether more follow them.
         """
         ...

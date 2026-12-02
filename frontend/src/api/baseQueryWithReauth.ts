@@ -6,12 +6,7 @@ import type {
 } from '@reduxjs/toolkit/query'
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { Mutex } from 'async-mutex'
-import {
-  type AuthState,
-  clearSession,
-  selectAccessToken,
-  setAccessToken,
-} from '@/auth/authSlice'
+import { type AuthState, clearSession, selectAccessToken, setAccessToken } from '@/auth/authSlice'
 
 const REFRESH_URL = '/api/auth.refresh'
 const NO_REAUTH_URLS = new Set([
@@ -77,16 +72,19 @@ export async function refreshAccessToken(
   }
 }
 
-export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
-  async (args, api, extraOptions) => {
-    // Let any in-flight refresh finish so we send the freshest token.
-    await mutex.waitForUnlock()
-    const tokenUsed = selectAccessToken(stateAuth(api.getState))
-    let result = await rawBaseQuery(args, api, extraOptions)
+export const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  // Let any in-flight refresh finish so we send the freshest token.
+  await mutex.waitForUnlock()
+  const tokenUsed = selectAccessToken(stateAuth(api.getState))
+  let result = await rawBaseQuery(args, api, extraOptions)
 
-    if (needsReauth(args, result.error)) {
-      if (!(await refreshAccessToken(api, tokenUsed, extraOptions))) return result
-      result = await rawBaseQuery(args, api, extraOptions)
-    }
-    return result
+  if (needsReauth(args, result.error)) {
+    if (!(await refreshAccessToken(api, tokenUsed, extraOptions))) return result
+    result = await rawBaseQuery(args, api, extraOptions)
   }
+  return result
+}

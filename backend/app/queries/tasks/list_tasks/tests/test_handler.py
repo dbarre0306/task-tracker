@@ -7,7 +7,7 @@ from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.queries.tasks.list_tasks import handler
 from app.queries.tasks.list_tasks.handler import ListTasks
-from app.queries.tasks.list_tasks.model import Assignee, TaskListItem
+from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
 from app.queries.tasks.list_tasks.unit_of_work import ListTasksUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
@@ -19,17 +19,17 @@ PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Publ
 
 
 class FakeTaskList:
-    """Returns the project's tasks and the cursor "next", and remembers what it was asked."""
+    """Returns the project's tasks and `has_more` true, and remembers what it was asked."""
 
     def __init__(self, *tasks: TaskListItem) -> None:
         self._tasks = tasks
-        self.asked: tuple[int, str | None] | None = None
+        self.asked: tuple[TaskSort, SortDirection, int] | None = None
 
     async def list_for_project(
-        self, project_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[TaskListItem], str]:
-        self.asked = (limit, cursor)
-        return [t for t in self._tasks if t.project_id == project_id], "next"
+        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+    ) -> tuple[list[TaskListItem], bool]:
+        self.asked = (sort, direction, limit)
+        return [t for t in self._tasks if t.project_id == project_id], True
 
 
 @dataclass
@@ -79,8 +79,10 @@ def _uow(
     )
 
 
-def _list(cursor: str = "", limit: int = 25) -> ListTasks:
-    return ListTasks(PROJECT.id, cursor, limit)
+def _list(
+    sort: TaskSort = TaskSort.KEY, direction: SortDirection = SortDirection.DESC, limit: int = 25
+) -> ListTasks:
+    return ListTasks(PROJECT.id, sort, direction, limit)
 
 
 @pytest.mark.parametrize("role", [Role.VIEWER, Role.CONTRIBUTOR, Role.OWNER])
@@ -92,21 +94,15 @@ async def test_every_member_lists_the_projects_tasks(role: Role) -> None:
     assert page.tasks == [mine]
 
 
-async def test_passes_the_page_size_and_cursor_on_and_returns_the_next_cursor() -> None:
+async def test_passes_the_sort_and_page_size_on_and_returns_has_more() -> None:
     fake = FakeTaskList(_task(1))
 
-    page = await handler.handle(_list(cursor="abc", limit=5), ACTOR, _uow(fake))
+    page = await handler.handle(
+        _list(TaskSort.DUE_DATE, SortDirection.ASC, limit=5), ACTOR, _uow(fake)
+    )
 
-    assert fake.asked == (5, "abc")
-    assert page.next_cursor == "next"
-
-
-async def test_no_cursor_asks_for_the_first_page() -> None:
-    fake = FakeTaskList()
-
-    await handler.handle(_list(), ACTOR, _uow(fake))
-
-    assert fake.asked == (25, None)
+    assert fake.asked == (TaskSort.DUE_DATE, SortDirection.ASC, 5)
+    assert page.has_more is True
 
 
 async def test_unknown_project_is_not_found() -> None:
