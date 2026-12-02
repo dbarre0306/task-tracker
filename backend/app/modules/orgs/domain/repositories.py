@@ -10,8 +10,6 @@ class OrganizationRepository(Protocol):
         """Persist the org so rows that refer to it can follow."""
         ...
 
-    async def get(self, org_id: uuid.UUID) -> Organization | None: ...
-
 
 class MembershipRepository(Protocol):
     async def add(self, membership: Membership) -> None:

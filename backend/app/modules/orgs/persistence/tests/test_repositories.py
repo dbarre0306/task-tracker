@@ -1,6 +1,5 @@
-import uuid
-
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +7,7 @@ from app.modules.orgs.persistence.repositories import (
     SqlMembershipRepository,
     SqlOrganizationRepository,
 )
+from app.modules.orgs.persistence.tables import organizations
 from app.persistence.errors import translate
 from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.permissions import Role
@@ -17,20 +17,17 @@ from tests.helpers.factories import make_membership, make_organization
 pytestmark = pytest.mark.db
 
 
-async def test_organization_add_then_get(db_session: AsyncSession) -> None:
-    repo = SqlOrganizationRepository(db_session)
+async def test_organization_add_persists_the_org(db_session: AsyncSession) -> None:
     org = make_organization(name="Acme", slug="acme")
 
-    await repo.add(org)
-    db_session.expunge(org)
+    await SqlOrganizationRepository(db_session).add(org)
 
-    stored = await repo.get(org.id)
-    assert stored is not None
-    assert (stored.name, stored.slug) == ("Acme", "acme")
-
-
-async def test_organization_get_unknown_is_none(db_session: AsyncSession) -> None:
-    assert await SqlOrganizationRepository(db_session).get(uuid.uuid4()) is None
+    row = (
+        await db_session.execute(
+            select(organizations.c.name, organizations.c.slug).where(organizations.c.id == org.id)
+        )
+    ).one()
+    assert tuple(row) == ("Acme", "acme")
 
 
 async def test_membership_add_then_get(db_session: AsyncSession) -> None:

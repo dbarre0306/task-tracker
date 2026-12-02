@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.queries.orgs.get_org.rpc_endpoint import router as get_org
 from app.queries.orgs.list_members.rpc_endpoint import router as list_members
 from app.queries.orgs.list_my_orgs.rpc_endpoint import router as list_my_orgs
 from app.queries.projects.get_project.rpc_endpoint import router as get_project
@@ -11,6 +12,7 @@ from app.queries.tasks.get_task_by_key.rpc_endpoint import router as get_task_by
 from app.queries.tasks.list_tasks.rpc_endpoint import router as list_tasks
 
 ROUTERS: list[APIRouter] = [
+    get_org,
     list_members,
     list_my_orgs,
     get_project,
