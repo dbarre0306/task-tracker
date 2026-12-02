@@ -41,6 +41,7 @@ const task = (n: number, over: object = {}) => ({
   priority: 'medium',
   reporter_id: ada.user_id,
   assignee_id: null,
+  assignee_name: null,
   due_date: null,
   ...over,
 })
@@ -79,9 +80,109 @@ describe('TasksPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Key', 'Title', 'Actions'])
+    ).toEqual([
+      'Key',
+      'Title',
+      'Description',
+      'Assignee',
+      'Priority',
+      'Status',
+      'Due date',
+      'Actions',
+    ])
     expect(await within(table).findByRole('row', { name: /API-2 Task 2/ })).toBeInTheDocument()
     expect(within(table).getAllByRole('row')).toHaveLength(3)
+  })
+
+  it('shows description, assignee name, priority, status and due date for each task', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(
+          page([
+            task(1, {
+              description: 'Fix the login',
+              assignee_id: ada.user_id,
+              assignee_name: 'Ada Lovelace',
+              priority: 'high',
+              status: 'in_progress',
+              due_date: '2026-12-24',
+            }),
+          ]),
+        ),
+      ),
+    )
+    renderApp([url])
+    const row = await screen.findByRole('row', { name: /API-1/ })
+    expect(within(row).getByText('Fix the login')).toBeInTheDocument()
+    expect(within(row).getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(within(row).getByText('High')).toBeInTheDocument()
+    expect(within(row).getByText('In progress')).toBeInTheDocument()
+    expect(
+      within(row).getByText(new Date('2026-12-24T00:00:00').toLocaleDateString()),
+    ).toBeInTheDocument()
+  })
+
+  it('shows Unassigned and a dash for a task with no assignee or due date', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
+    )
+    renderApp([url])
+    const row = await screen.findByRole('row', { name: /API-1/ })
+    expect(within(row).getByText('Unassigned')).toBeInTheDocument()
+    expect(within(row).getByText('—')).toBeInTheDocument()
+  })
+
+  it('shows a former member by name', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(page([task(1, { assignee_id: vic.user_id, assignee_name: 'Vic' })])),
+      ),
+    )
+    renderApp([url])
+    const row = await screen.findByRole('row', { name: /API-1/ })
+    expect(within(row).getByText('Vic')).toBeInTheDocument()
+  })
+
+  it('shows Unknown user when the assignee has no user record', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(page([task(1, { assignee_id: vic.user_id })])),
+      ),
+    )
+    renderApp([url])
+    const row = await screen.findByRole('row', { name: /API-1/ })
+    expect(within(row).getByText('Unknown user')).toBeInTheDocument()
+  })
+
+  it('a viewer sees the same columns without the Actions column', async () => {
+    server.use(
+      ...base('viewer'),
+      http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
+    )
+    renderApp([url])
+    const table = await screen.findByRole('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Key', 'Title', 'Description', 'Assignee', 'Priority', 'Status', 'Due date'])
+  })
+
+  it('keeps a multi-line description whole', async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(page([task(1, { description: 'line one\nline two' })])),
+      ),
+    )
+    renderApp([url])
+    const cell = (await screen.findByText(/line one/)).closest('td')
+    expect(cell?.textContent).toBe('line one\nline two')
+    expect(cell).toHaveClass('whitespace-pre-wrap')
   })
 
   it('shows not-found for a project that does not exist', async () => {

@@ -8,6 +8,7 @@ from app.modules.tasks.domain.task import Task
 from app.modules.tasks.features.list_tasks import handler
 from app.modules.tasks.features.list_tasks.handler import ListTasks
 from app.modules.tasks.features.list_tasks.unit_of_work import ListTasksUnitOfWork
+from app.modules.users.features.get_users.local_endpoint import UserDTO
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Role
@@ -44,14 +45,40 @@ class FakeMemberships:
         return FakeMembership(self._role) if self._role is not None else None
 
 
-def _task(number: int, project_id: uuid.UUID = PROJECT.id) -> Task:
-    return Task(project_id, "API", number, f"Task {number}", reporter_id=uuid.uuid4())
+def _task(
+    number: int, project_id: uuid.UUID = PROJECT.id, assignee_id: uuid.UUID | None = None
+) -> Task:
+    return Task(
+        project_id,
+        "API",
+        number,
+        f"Task {number}",
+        reporter_id=uuid.uuid4(),
+        assignee_id=assignee_id,
+    )
+
+
+def _user(name: str) -> UserDTO:
+    return UserDTO(id=uuid.uuid4(), email=f"{name}@x.co", full_name=name, is_active=True)
+
+
+class FakeUsers:
+    """Knows some users and remembers every lookup it was asked for."""
+
+    def __init__(self, *users: UserDTO) -> None:
+        self._users = users
+        self.asked: list[list[uuid.UUID]] = []
+
+    async def __call__(self, user_ids: list[uuid.UUID]) -> list[UserDTO]:
+        self.asked.append(list(user_ids))
+        return [u for u in self._users if u.id in user_ids]
 
 
 def _uow(
     tasks: FakeTasks | None = None,
     project: ProjectDTO | None = PROJECT,
     role: Role | None = Role.VIEWER,
+    users: FakeUsers | None = None,
 ) -> ListTasksUnitOfWork:
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
@@ -61,6 +88,7 @@ def _uow(
         tasks=tasks or FakeTasks(),
         memberships=FakeMemberships(role),
         find_project=find_project,
+        get_users=users or FakeUsers(),
     )
 
 
@@ -72,18 +100,18 @@ def _list(cursor: str = "", limit: int = 25) -> ListTasks:
 async def test_every_member_lists_the_projects_tasks(role: Role) -> None:
     mine, other = _task(1), _task(1, uuid.uuid4())
 
-    tasks, _ = await handler.handle(_list(), ACTOR, _uow(FakeTasks(mine, other), role=role))
+    page = await handler.handle(_list(), ACTOR, _uow(FakeTasks(mine, other), role=role))
 
-    assert tasks == [mine]
+    assert page.tasks == [mine]
 
 
 async def test_passes_the_page_size_and_cursor_on_and_returns_the_next_cursor() -> None:
     fake = FakeTasks(_task(1))
 
-    _, next_cursor = await handler.handle(_list(cursor="abc", limit=5), ACTOR, _uow(fake))
+    page = await handler.handle(_list(cursor="abc", limit=5), ACTOR, _uow(fake))
 
     assert fake.asked == (5, "abc")
-    assert next_cursor == "next"
+    assert page.next_cursor == "next"
 
 
 async def test_no_cursor_asks_for_the_first_page() -> None:
@@ -109,3 +137,42 @@ async def test_non_member_gets_the_same_not_found_as_an_unknown_project() -> Non
 
     assert unknown.value.message == outsider.value.message
     assert fake.asked is None
+
+
+async def test_names_each_assignee_from_the_users_module() -> None:
+    ada, vic = _user("Ada Lovelace"), _user("Vic")
+    tasks = FakeTasks(_task(1, assignee_id=ada.id), _task(2, assignee_id=vic.id), _task(3))
+
+    page = await handler.handle(_list(), ACTOR, _uow(tasks, users=FakeUsers(ada, vic)))
+
+    assert page.assignee_names == {ada.id: "Ada Lovelace", vic.id: "Vic"}
+
+
+async def test_asks_for_each_distinct_assignee_once() -> None:
+    ada, vic = _user("Ada"), _user("Vic")
+    tasks = FakeTasks(
+        _task(1, assignee_id=ada.id), _task(2, assignee_id=ada.id), _task(3, assignee_id=vic.id)
+    )
+    users = FakeUsers(ada, vic)
+
+    await handler.handle(_list(), ACTOR, _uow(tasks, users=users))
+
+    assert len(users.asked) == 1
+    assert sorted(users.asked[0]) == sorted([ada.id, vic.id])
+
+
+async def test_an_assignee_without_a_user_has_no_name() -> None:
+    tasks = FakeTasks(_task(1, assignee_id=uuid.uuid4()))
+
+    page = await handler.handle(_list(), ACTOR, _uow(tasks, users=FakeUsers()))
+
+    assert page.assignee_names == {}
+    assert len(page.tasks) == 1
+
+
+async def test_unassigned_tasks_do_not_look_anyone_up() -> None:
+    users = FakeUsers()
+
+    await handler.handle(_list(), ACTOR, _uow(FakeTasks(_task(1), _task(2)), users=users))
+
+    assert users.asked == []

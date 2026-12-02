@@ -3,13 +3,14 @@ import { useState } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import type { TaskOut } from '@/api/generated'
+import type { TaskListItemOut, TaskOut } from '@/api/generated'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
+import { PRIORITIES, STATUSES } from './schemas'
 
 /** What the task list shares with the detail sheet rendered in its `<Outlet />`. */
 export interface TasksOutletContext {
@@ -105,6 +106,11 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
             <tr>
               <th className="py-2 font-medium">Key</th>
               <th className="py-2 font-medium">Title</th>
+              <th className="py-2 font-medium">Description</th>
+              <th className="py-2 font-medium">Assignee</th>
+              <th className="py-2 font-medium">Priority</th>
+              <th className="py-2 font-medium">Status</th>
+              <th className="py-2 font-medium">Due date</th>
               {canWrite && (
                 <th className="py-2">
                   <span className="sr-only">Actions</span>
@@ -133,6 +139,24 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
   )
 }
 
+/** Key, title, description, assignee, priority, status and due date. */
+const COLUMNS = 7
+
+function labelOf(options: { value: string; label: string }[], value: string): string {
+  return options.find((o) => o.value === value)?.label ?? value
+}
+
+/** Local midnight, so the day doesn't shift with the time zone. */
+function formatDueDate(dueDate: string | null): string {
+  return dueDate ? new Date(`${dueDate}T00:00:00`).toLocaleDateString() : '—'
+}
+
+function Assignee({ task }: { task: TaskListItemOut }) {
+  if (task.assignee_name) return <>{task.assignee_name}</>
+  const text = task.assignee_id ? 'Unknown user' : 'Unassigned'
+  return <span className="text-muted-foreground">{text}</span>
+}
+
 interface RowsProps {
   projectId: string
   listPath: string
@@ -150,7 +174,7 @@ function TaskRows({ projectId, listPath, cursor, onDelete }: RowsProps) {
   const { data, isError } = useTasksListQuery({ projectId, cursor })
   const [showNext, setShowNext] = useState(false)
   const nextCursor = data?.response_metadata.next_cursor
-  const columns = onDelete ? 3 : 2
+  const columns = onDelete ? COLUMNS + 1 : COLUMNS
 
   return (
     <>
@@ -162,6 +186,13 @@ function TaskRows({ projectId, listPath, cursor, onDelete }: RowsProps) {
             </Link>
           </td>
           <td className="py-2">{t.title}</td>
+          <td className="max-w-md whitespace-pre-wrap break-words py-2">{t.description}</td>
+          <td className="py-2">
+            <Assignee task={t} />
+          </td>
+          <td className="py-2">{labelOf(PRIORITIES, t.priority)}</td>
+          <td className="py-2">{labelOf(STATUSES, t.status)}</td>
+          <td className="py-2">{formatDueDate(t.due_date)}</td>
           {onDelete && (
             <td className="py-2 text-right">
               <RowActionButton

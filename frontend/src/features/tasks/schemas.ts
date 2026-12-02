@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Priority } from '@/api/generated'
+import type { Priority, TaskStatus } from '@/api/generated'
 
 // Mirrors the backend's tasks.create rules (the server has the final say).
 export const TITLE_MAX = 200
@@ -9,6 +9,13 @@ export const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'medium', label: 'Medium' },
   { value: 'high', label: 'High' },
   { value: 'urgent', label: 'Urgent' },
+]
+
+export const STATUSES: { value: TaskStatus; label: string }[] = [
+  { value: 'todo', label: 'To do' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'done', label: 'Done' },
+  { value: 'cancelled', label: 'Cancelled' },
 ]
 
 export const createTaskSchema = z.object({

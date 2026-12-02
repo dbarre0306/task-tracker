@@ -92,7 +92,31 @@ async def test_each_task_has_all_its_details(db_client: AsyncClient) -> None:
 
     listed = (await _list(db_client, owner, project_id)).json()["tasks"]
 
-    assert listed == [created.json()["task"]]
+    assert listed == [{**created.json()["task"], "assignee_name": "Al"}]
+
+
+async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
+    db_client: AsyncClient,
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    viewer = await register_and_login(db_client)
+    await _join(org_id, viewer, Role.VIEWER)
+    for title, assignee in [("Assigned", str(owner.id)), ("Nobody", None)]:
+        r = await db_client.post(
+            "/api/tasks.create",
+            json={"project_id": project_id, "title": title, "assignee_id": assignee},
+            headers=owner.headers,
+        )
+        assert r.status_code == 200
+
+    listed = (await _list(db_client, viewer, project_id)).json()["tasks"]
+
+    by_title = {t["title"]: t for t in listed}
+    assert by_title["Assigned"]["assignee_name"] == "Al"
+    assert by_title["Nobody"]["assignee_name"] is None
+    assert all("email" not in t for t in listed)
 
 
 async def test_project_without_tasks_lists_nothing(db_client: AsyncClient) -> None:

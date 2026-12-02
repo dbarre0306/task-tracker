@@ -527,10 +527,24 @@ export type TasksGetByKeyResponse = {
   ok?: true;
   task: TaskOut;
 };
+export type TaskListItemOut = {
+  assignee_id: string | null;
+  assignee_name: string | null;
+  description: string;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
+  title: string;
+};
 export type TasksListResponse = {
   ok?: true;
   response_metadata: ResponseMetadata;
-  tasks: TaskOut[];
+  tasks: TaskListItemOut[];
 };
 export type UsersMeResponse = {
   ok?: true;

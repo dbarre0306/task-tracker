@@ -28,6 +28,10 @@ class TaskOut(BaseModel):
     due_date: date | None
 
 
+class TaskListItemOut(TaskOut):
+    assignee_name: str | None
+
+
 class TasksListResponse(OkResponse):
-    tasks: list[TaskOut]
+    tasks: list[TaskListItemOut]
     response_metadata: ResponseMetadata

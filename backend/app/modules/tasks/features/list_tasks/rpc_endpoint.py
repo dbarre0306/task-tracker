@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.modules.tasks.features.list_tasks import handler
 from app.modules.tasks.features.list_tasks.schemas import (
+    TaskListItemOut,
     TaskOut,
     TasksListRequest,
     TasksListResponse,
@@ -24,8 +25,18 @@ async def tasks_list(
     actor: Actor = Depends(current_actor),
 ) -> TasksListResponse:
     cmd = handler.ListTasks(params.project_id, params.cursor, params.limit)
-    tasks, next_cursor = await handler.handle(cmd, actor, uow)
+    page = await handler.handle(cmd, actor, uow)
     return TasksListResponse(
-        tasks=[TaskOut.model_validate(t, from_attributes=True) for t in tasks],
-        response_metadata=ResponseMetadata(next_cursor=next_cursor),
+        tasks=[
+            TaskListItemOut.model_validate(
+                {
+                    **TaskOut.model_validate(t, from_attributes=True).model_dump(),
+                    "assignee_name": page.assignee_names.get(t.assignee_id)
+                    if t.assignee_id
+                    else None,
+                }
+            )
+            for t in page.tasks
+        ],
+        response_metadata=ResponseMetadata(next_cursor=page.next_cursor),
     )
