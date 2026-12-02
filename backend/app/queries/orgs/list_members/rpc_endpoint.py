@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.modules.orgs.features.list_members import handler
-from app.modules.orgs.features.list_members.schemas import (
+from app.queries.orgs.list_members import handler
+from app.queries.orgs.list_members.schemas import (
     MemberOut,
     OrgsListMembersRequest,
     OrgsListMembersResponse,
 )
-from app.modules.orgs.features.list_members.unit_of_work import ListMembersUnitOfWork, get_uow
+from app.queries.orgs.list_members.unit_of_work import ListMembersUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_get
@@ -24,8 +24,5 @@ async def orgs_list_members(
 ) -> OrgsListMembersResponse:
     members = await handler.handle(handler.ListMembers(params.org_id), actor, uow)
     return OrgsListMembersResponse(
-        members=[
-            MemberOut(user_id=m.user_id, email=m.email, full_name=m.full_name, role=m.role)
-            for m in members
-        ]
+        members=[MemberOut.model_validate(m, from_attributes=True) for m in members]
     )

@@ -34,10 +34,6 @@ class MembershipRepository(Protocol):
         """
         ...
 
-    async def list_for_org(self, org_id: uuid.UUID) -> list[Membership]:
-        """All memberships of the org, earliest joined first."""
-        ...
-
     async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
         """The org's owner memberships, row-locked until the transaction ends.
 

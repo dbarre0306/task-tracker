@@ -62,7 +62,7 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
-`unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`. The handler
+`unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list` and `orgs.listMembers`. The handler
 authorizes first (as in the modules) and calls the query through a protocol, so it is tested with
 fakes; `query.py` holds the SQL and is tested against Postgres. `app/queries` may import every
 module's `persistence/tables.py`, its `domain` value types and the `local_endpoint.py` of its

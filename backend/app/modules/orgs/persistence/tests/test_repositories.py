@@ -1,5 +1,4 @@
 import uuid
-from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -169,27 +168,3 @@ async def test_duplicate_membership_translates_to_already_member(
     assert isinstance(translated, DomainValidationError)
     assert translated.code == "already_member"
     assert translated.message == "That user is already a member."
-
-
-async def test_membership_list_for_org_is_scoped_and_ordered_by_join_time(
-    db_session: AsyncSession,
-) -> None:
-    first = await insert_user(db_session)
-    second = await insert_user(db_session)
-    outsider = await insert_user(db_session)
-    org = await insert_organization(db_session)
-    other_org = await insert_organization(db_session)
-    early, late = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
-    # Inserted out of order on purpose.
-    for user, when in ((second, late), (first, early)):
-        db_session.add(make_membership(user.id, org.id, Role.CONTRIBUTOR, created_at=when))
-    await db_session.flush()
-    await insert_membership(db_session, outsider.id, other_org.id)
-
-    members = await SqlMembershipRepository(db_session).list_for_org(org.id)
-
-    assert [m.user_id for m in members] == [first.id, second.id]
-
-
-async def test_membership_list_for_unknown_org_is_empty(db_session: AsyncSession) -> None:
-    assert await SqlMembershipRepository(db_session).list_for_org(uuid.uuid4()) == []

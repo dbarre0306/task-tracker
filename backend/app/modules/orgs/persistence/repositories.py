@@ -42,14 +42,6 @@ class SqlMembershipRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def list_for_org(self, org_id: uuid.UUID) -> list[Membership]:
-        stmt = (
-            select(Membership)
-            .where(memberships.c.org_id == org_id)
-            .order_by(memberships.c.created_at, memberships.c.id)
-        )
-        return list((await self._session.execute(stmt)).scalars())
-
     async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
         stmt = (
             select(Membership)

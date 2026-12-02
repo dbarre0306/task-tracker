@@ -3,10 +3,9 @@ import uuid
 import pytest
 from httpx import AsyncClient, Response
 
-from app.modules.orgs.persistence.repositories import SqlMembershipRepository
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
-from tests.helpers.factories import make_membership
+from tests.helpers.db import insert_membership
 from tests.helpers.http import AuthedUser, register_and_login
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_orgs")]
@@ -20,8 +19,7 @@ async def _create(c: AsyncClient, user: AuthedUser, name: str, slug: str) -> str
 
 async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        membership = make_membership(user.id, uuid.UUID(org_id), role)
-        await SqlMembershipRepository(session).add(membership)
+        await insert_membership(session, user.id, uuid.UUID(org_id), role)
         await commit_session(session)
 
 
