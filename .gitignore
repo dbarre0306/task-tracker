@@ -25,6 +25,7 @@ coverage/
 
 .claude/worktrees/
 tmp/
+docs/superpowers/
 
 # Project spec (local only)
 task-tracker-spec.md
