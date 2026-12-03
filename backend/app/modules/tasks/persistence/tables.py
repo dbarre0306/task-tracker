@@ -29,6 +29,8 @@ tasks = Table(
     Column("reporter_id", Uuid, ForeignKey("users.id"), nullable=False),
     Column("assignee_id", Uuid, ForeignKey("users.id"), nullable=True, index=True),
     Column("due_date", Date, nullable=True),
+    # Optimistic locking: the mapper's version_id_col, bumped on every update.
+    Column("version", Integer, nullable=False, server_default="1"),
     *timestamps(),
     Column("deleted_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("project_id", "number"),

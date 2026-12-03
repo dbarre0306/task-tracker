@@ -197,6 +197,13 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    tasksUpdate: build.mutation<TasksUpdateApiResponse, TasksUpdateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.update`,
+        method: "POST",
+        body: queryArg.tasksUpdateRequest,
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -332,6 +339,11 @@ export type TasksListApiArg = {
   sort?: TaskSort;
   dir?: SortDirection;
   limit?: number;
+};
+export type TasksUpdateApiResponse =
+  /** status 200 Successful Response */ TasksUpdateResponse;
+export type TasksUpdateApiArg = {
+  tasksUpdateRequest: TasksUpdateRequest;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -512,6 +524,7 @@ export type TaskOut = {
   reporter_id: string;
   status: TaskStatus;
   title: string;
+  version: number;
 };
 export type TasksCreateResponse = {
   ok?: true;
@@ -547,6 +560,7 @@ export type TaskDetailOut = {
   reporter_id: string;
   status: TaskStatus;
   title: string;
+  version: number;
 };
 export type TasksGetResponse = {
   ok?: true;
@@ -578,6 +592,21 @@ export type TasksListResponse = {
 export type TaskSort =
   "key" | "title" | "assignee" | "status" | "priority" | "due_date";
 export type SortDirection = "asc" | "desc";
+export type TasksUpdateResponse = {
+  ok?: true;
+  task: TaskOut;
+};
+export type TasksUpdateRequest = {
+  assignee_id?: string | null;
+  description?: string | null;
+  due_date?: string | null;
+  priority?: Priority | null;
+  status?: TaskStatus | null;
+  task_id: string;
+  title?: string | null;
+  /** The version of the task the edit is based on. */
+  version: number;
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -611,6 +640,7 @@ export const {
   useTasksGetQuery,
   useTasksGetByKeyQuery,
   useTasksListQuery,
+  useTasksUpdateMutation,
   useUsersMeQuery,
   useHealthzQuery,
   useReadyzQuery,

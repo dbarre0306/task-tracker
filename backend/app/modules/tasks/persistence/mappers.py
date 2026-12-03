@@ -11,4 +11,6 @@ def start_mappers() -> None:
     if _started:
         return
     _started = True
-    mapper_registry.map_imperatively(Task, tasks)
+    # version_id_col makes every UPDATE check and bump `version`, so a write based on a stale read
+    # matches no row and fails with StaleDataError (see SqlTaskRepository.save).
+    mapper_registry.map_imperatively(Task, tasks, version_id_col=tasks.c.version)

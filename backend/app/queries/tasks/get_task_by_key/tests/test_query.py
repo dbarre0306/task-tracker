@@ -49,6 +49,7 @@ async def test_returns_all_the_task_columns_with_its_assignee(db_session: AsyncS
         reporter_id=reporter_id,
         assignee=Assignee(ada.id, "Ada Lovelace"),
         due_date=date(2030, 1, 31),
+        version=1,
     )
 
 

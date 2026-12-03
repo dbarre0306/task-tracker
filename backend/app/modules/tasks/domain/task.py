@@ -1,6 +1,10 @@
 import uuid
+from dataclasses import dataclass, fields
 from datetime import date, datetime
-from enum import StrEnum
+from enum import Enum, StrEnum
+from typing import Final
+
+from app.modules.tasks.domain.errors import TaskVersionConflict
 
 
 class TaskStatus(StrEnum):
@@ -33,6 +37,7 @@ class Task:
         id: uuid.UUID | None = None,
         created_at: datetime | None = None,
         updated_at: datetime | None = None,
+        version: int = 1,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
         self.project_id = project_id
@@ -48,3 +53,46 @@ class Task:
         self.created_at = created_at
         self.updated_at = updated_at
         self.deleted_at: datetime | None = None
+        # Bumped by the database mapping on every write (optimistic locking).
+        self.version = version
+
+    def ensure_version(self, seen_version: int) -> None:
+        """Refuse an edit made from an older copy than this one: someone changed it since."""
+        if seen_version != self.version:
+            raise TaskVersionConflict()
+
+    def edit(self, edits: "TaskEdits") -> dict[str, tuple[object, object]]:
+        """Apply the given fields; return each field that really changed as (before, after)."""
+        changed: dict[str, tuple[object, object]] = {}
+        for name, value in edits.given().items():
+            before = getattr(self, name)
+            if before != value:
+                setattr(self, name, value)
+                changed[name] = (before, value)
+        return changed
+
+
+class Unset(Enum):
+    """Marks a field an edit leaves alone, as opposed to setting it to None."""
+
+    UNSET = "unset"
+
+
+UNSET: Final = Unset.UNSET
+
+
+@dataclass(frozen=True)
+class TaskEdits:
+    """The fields an edit sets; the ones left `UNSET` keep their value."""
+
+    title: str | Unset = UNSET
+    description: str | Unset = UNSET
+    status: TaskStatus | Unset = UNSET
+    priority: Priority | Unset = UNSET
+    assignee_id: uuid.UUID | None | Unset = UNSET
+    due_date: date | None | Unset = UNSET
+
+    def given(self) -> dict[str, object]:
+        """The fields this edit sets, by name."""
+        values = {f.name: getattr(self, f.name) for f in fields(self)}
+        return {name: value for name, value in values.items() if value is not UNSET}

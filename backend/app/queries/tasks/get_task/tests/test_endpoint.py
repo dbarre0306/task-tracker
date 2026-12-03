@@ -89,6 +89,7 @@ async def test_every_member_opens_a_task_with_all_its_details(
             "reporter_id": str(owner.id),
             "assignee": {"id": str(owner.id), "name": "Al"},
             "due_date": "2027-01-31",
+            "version": 1,
         },
     }
 

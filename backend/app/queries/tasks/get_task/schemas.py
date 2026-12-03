@@ -30,6 +30,7 @@ class TaskDetailOut(BaseModel):
     reporter_id: uuid.UUID
     assignee: AssigneeOut | None
     due_date: date | None
+    version: int
 
 
 class TasksGetResponse(OkResponse):

@@ -42,6 +42,7 @@ def _task(number: int = 7, assignee: Assignee | None = None) -> TaskDetail:
         reporter_id=uuid.uuid4(),
         assignee=assignee,
         due_date=None,
+        version=1,
     )
 
 

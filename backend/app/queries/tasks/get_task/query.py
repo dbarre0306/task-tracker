@@ -32,6 +32,7 @@ class SqlTaskDetailQuery:
                 tasks.c.assignee_id,
                 users.c.full_name.label("assignee_name"),
                 tasks.c.due_date,
+                tasks.c.version,
             )
             .select_from(tasks.outerjoin(users, users.c.id == tasks.c.assignee_id))
             .where(tasks.c.id == task_id, tasks.c.deleted_at.is_(None))

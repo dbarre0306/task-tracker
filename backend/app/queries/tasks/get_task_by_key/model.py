@@ -31,6 +31,7 @@ class TaskDetail:
     reporter_id: uuid.UUID
     assignee: Assignee | None
     due_date: date | None
+    version: int
 
 
 class TaskDetailQuery(Protocol):
