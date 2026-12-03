@@ -6,7 +6,7 @@ import { useAuthRegisterMutation } from '@/api/enhanced'
 import { useAppSelector } from '@/app/store'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus } from '@/auth/authSlice'
 import { apiError } from '@/api/errors'
 import { registerSchema, type RegisterValues } from './schemas'
@@ -43,54 +43,46 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>Start tracking your tasks.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-            {formError && (
-              <p role="alert" className="text-sm text-destructive">
-                {formError}
-              </p>
-            )}
-            <FormField
-              id="full_name"
-              label="Full name"
-              autoComplete="name"
-              error={errors.full_name?.message}
-              {...register('full_name')}
-            />
-            <FormField
-              id="email"
-              label="Email"
-              type="email"
-              autoComplete="email"
-              error={errors.email?.message}
-              {...register('email')}
-            />
-            <FormField
-              id="password"
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Creating account…' : 'Register'}
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              Already registered?{' '}
-              <Link to="/login" className="underline">
-                Log in
-              </Link>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthLayout title="Create an account" description="Start tracking your tasks.">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+        {formError && (
+          <p role="alert" className="text-sm text-destructive">
+            {formError}
+          </p>
+        )}
+        <FormField
+          id="full_name"
+          label="Full name"
+          autoComplete="name"
+          error={errors.full_name?.message}
+          {...register('full_name')}
+        />
+        <FormField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <FormField
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <Button type="submit" size="lg" className="mt-1" disabled={isLoading}>
+          {isLoading ? 'Creating account…' : 'Register'}
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          Already registered?{' '}
+          <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
+            Log in
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
   )
 }

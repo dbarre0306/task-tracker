@@ -2,11 +2,12 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/bricolage-grotesque/standard.css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
+  --font-heading: 'Bricolage Grotesque Variable', var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -16,6 +17,9 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-surface: var(--surface);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -48,73 +52,75 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Paper and ink, a slate rail for navigation, and one marigold "signal" reserved for where you
+ * are (the active nav item, the current crumb) and keyboard focus. Nothing else uses it.
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #f3f4f1;
+  --foreground: #161b26;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #161b26;
+  --popover: #ffffff;
+  --popover-foreground: #161b26;
+  --primary: #161b26;
+  --primary-foreground: #f3f4f1;
+  --secondary: #e8eae5;
+  --secondary-foreground: #161b26;
+  --muted: #e8eae5;
+  --muted-foreground: #5e6573;
+  --accent: #e8eae5;
+  --accent-foreground: #161b26;
+  --destructive: #c23b3b;
+  --border: #daddd6;
+  --input: #cdd1c9;
+  /* Darker than the signal so the focus ring keeps 3:1 against paper. */
+  --ring: #b07a0a;
+  --signal: #f0b429;
+  --signal-foreground: #1e2533;
+  --chart-1: #3d7bd9;
+  --chart-2: #2e9461;
+  --chart-3: #e08a1e;
+  --chart-4: #d64545;
+  --chart-5: #8a909c;
+  --radius: 0.5rem;
+  --sidebar: #1e2533;
+  --sidebar-foreground: #c9cfda;
+  --sidebar-primary: #f0b429;
+  --sidebar-primary-foreground: #1e2533;
+  --sidebar-accent: #2a3242;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2e3646;
+  --sidebar-ring: #f0b429;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #12161f;
+  --foreground: #e6e8ec;
+  --surface: #181d28;
+  --card: #181d28;
+  --card-foreground: #e6e8ec;
+  --popover: #1e2431;
+  --popover-foreground: #e6e8ec;
+  --primary: #e6e8ec;
+  --primary-foreground: #12161f;
+  --secondary: #232a37;
+  --secondary-foreground: #e6e8ec;
+  --muted: #232a37;
+  --muted-foreground: #98a0ae;
+  --accent: #232a37;
+  --accent-foreground: #e6e8ec;
+  --destructive: #e06666;
+  --border: #2a3140;
+  --input: #343c4c;
+  --ring: #f0b429;
+  --signal: #f0b429;
+  --signal-foreground: #1e2533;
+  --sidebar: #0d1017;
+  --sidebar-foreground: #b9c0cc;
+  --sidebar-accent: #1b2130;
+  --sidebar-border: #1f2533;
 }
 
 @layer base {
@@ -126,6 +132,11 @@
   }
   html {
     @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Dates, counts and task numbers line up in columns. */
+  table {
+    font-variant-numeric: tabular-nums;
   }
   /* Tailwind resets buttons to the arrow cursor; show the hand on anything clickable. */
   :is(

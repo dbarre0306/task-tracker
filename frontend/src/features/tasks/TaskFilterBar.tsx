@@ -10,7 +10,7 @@ import { NO_FILTERS, SEARCH_MAX, UNASSIGNED, hasFilters, type TaskFilters } from
 export const SEARCH_DELAY_MS = 300
 
 const selectClass =
-  'h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none ' +
+  'h-9 rounded-lg border border-input bg-surface px-2.5 text-sm outline-none ' +
   'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 interface Props {
@@ -75,7 +75,7 @@ export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props
         ))}
       </select>
       {canSeeDeleted && (
-        <label className="inline-flex items-center gap-2 text-sm">
+        <label className="ml-1 inline-flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             className="size-4 accent-primary"

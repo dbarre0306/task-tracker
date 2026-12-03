@@ -8,15 +8,21 @@ function Sheet(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="sheet" {...props} />
 }
 
-/** A panel that slides over the right edge of the page. */
-function SheetContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
+/** A panel that slides over the right (default) or left edge of the page. */
+function SheetContent({
+  className,
+  children,
+  side = 'right',
+  ...props
+}: DialogPrimitive.Popup.Props & { side?: 'left' | 'right' }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs" />
       <DialogPrimitive.Popup
         data-slot="sheet-content"
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex w-full flex-col gap-4 overflow-y-auto bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-md',
+          'fixed inset-y-0 z-50 flex w-full flex-col gap-4 overflow-y-auto bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-md',
+          side === 'right' ? 'right-0' : 'left-0',
           className,
         )}
         {...props}

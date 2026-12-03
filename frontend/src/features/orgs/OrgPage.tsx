@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router'
+import { FolderKanban, Users } from 'lucide-react'
+import { useParams } from 'react-router'
 import { useOrgsListQuery } from '@/api/enhanced'
 import { useAppDispatch } from '@/app/store'
-import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PlaceLink } from '@/components/PlaceLink'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { setCurrentOrgSlug } from '@/ui/uiSlice'
@@ -20,19 +22,28 @@ export function OrgPage() {
 
   if (org) {
     return (
-      <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1>
-        <p className="text-muted-foreground">
-          {org.slug} · your role: {org.role}
-        </p>
-        <div className="flex gap-2">
-          <Button variant="outline" render={<Link to={`/orgs/${org.slug}/projects`} />}>
+      <section className="space-y-8">
+        <PageHeader title={org.name} description={`Your role here is ${org.role}.`} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PlaceLink
+            to={`/orgs/${org.slug}/projects`}
+            icon={FolderKanban}
+            hint={
+              org.role === 'viewer'
+                ? 'Browse the projects and their tasks.'
+                : 'Browse projects or start a new one.'
+            }
+          >
             Projects
-          </Button>
+          </PlaceLink>
           {org.role === 'owner' && (
-            <Button variant="outline" render={<Link to={`/orgs/${org.slug}/members`} />}>
+            <PlaceLink
+              to={`/orgs/${org.slug}/members`}
+              icon={Users}
+              hint="Add people and change what they can do."
+            >
               Members
-            </Button>
+            </PlaceLink>
           )}
         </div>
       </section>

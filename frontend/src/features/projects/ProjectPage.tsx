@@ -1,7 +1,10 @@
-import { Link, useParams } from 'react-router'
+import { FolderKanban, ListChecks } from 'lucide-react'
+import { useParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import { Button } from '@/components/ui/button'
+import { KeyStamp } from '@/components/KeyStamp'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PlaceLink } from '@/components/PlaceLink'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 
@@ -34,15 +37,25 @@ function ProjectDetails({ orgId, orgSlug, projectKey }: DetailsProps) {
   const { data, isLoading, error } = useProjectsGetQuery({ orgId, key: projectKey })
 
   if (data) {
+    const { key } = data.project
     return (
-      <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{data.project.name}</h1>
-        <p className="font-mono text-muted-foreground">{data.project.key}</p>
-        <div className="flex gap-2">
-          <Button render={<Link to="tasks" />}>Tasks</Button>
-          <Button variant="outline" render={<Link to={`/orgs/${orgSlug}/projects`} />}>
+      <section className="space-y-8">
+        <PageHeader
+          lead={<KeyStamp projectKey={data.project.key} size="lg" />}
+          title={data.project.name}
+          description={`Its tasks are numbered ${key}-1, ${key}-2 and so on.`}
+        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PlaceLink to="tasks" icon={ListChecks} hint="Browse, filter and create tasks.">
+            Tasks
+          </PlaceLink>
+          <PlaceLink
+            to={`/orgs/${orgSlug}/projects`}
+            icon={FolderKanban}
+            hint="Go back to the organization's project list."
+          >
             All projects
-          </Button>
+          </PlaceLink>
         </div>
       </section>
     )

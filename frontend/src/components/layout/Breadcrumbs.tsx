@@ -1,0 +1,77 @@
+import { ChevronRight } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { cn } from '@/lib/utils'
+import { useCurrentPlace } from './useCurrentPlace'
+
+interface Crumb {
+  label: string
+  to: string
+}
+
+/** The trail from the org down to the current page, built from the address. */
+function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>): Crumb[] {
+  const { org, project } = place
+  if (!org) return []
+  const orgPath = `/orgs/${org.slug}`
+  const rest = pathname.slice(orgPath.length).split('/').filter(Boolean)
+  const crumbs: Crumb[] = [{ label: org.name, to: orgPath }]
+  if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${orgPath}/members` })
+  if (rest[0] === 'projects') {
+    crumbs.push({ label: 'Projects', to: `${orgPath}/projects` })
+    if (project) {
+      const projectPath = `${orgPath}/projects/${project.key}`
+      crumbs.push({ label: project.name, to: projectPath })
+      if (rest[2] === 'tasks') crumbs.push({ label: 'Tasks', to: `${projectPath}/tasks` })
+    }
+  }
+  return crumbs
+}
+
+export function Breadcrumbs() {
+  const { pathname } = useLocation()
+  const place = useCurrentPlace()
+  const crumbs = crumbsFor(pathname, place)
+  if (crumbs.length === 0) return null
+
+  return (
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+        {crumbs.map((c, i) => {
+          const last = i === crumbs.length - 1
+          return (
+            <li
+              key={c.to}
+              // Phones keep only the parent and the current page.
+              className={cn(
+                'flex min-w-0 items-center gap-1.5',
+                i < crumbs.length - 2 && 'max-sm:hidden',
+              )}
+            >
+              {i > 0 && (
+                <ChevronRight
+                  aria-hidden
+                  className={cn(
+                    'size-3.5 shrink-0 opacity-50',
+                    i === crumbs.length - 2 && 'max-sm:hidden',
+                  )}
+                />
+              )}
+              {last ? (
+                <span aria-current="page" className="truncate font-medium text-foreground">
+                  {c.label}
+                </span>
+              ) : (
+                <Link
+                  to={c.to}
+                  className="truncate rounded-sm transition-colors hover:text-foreground"
+                >
+                  {c.label}
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}

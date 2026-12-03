@@ -1,9 +1,8 @@
-import { ChevronsUpDownIcon } from 'lucide-react'
+import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useOrgsListQuery } from '@/api/enhanced'
 import { useAppDispatch, useAppSelector } from '@/app/store'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,8 +14,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { CreateOrgDialog } from '@/features/orgs/CreateOrgDialog'
 import { selectCurrentOrgSlug, setCurrentOrgSlug } from '@/ui/uiSlice'
+import { useCurrentPlace } from './useCurrentPlace'
 
-/** Header menu to switch between the user's organizations or create a new one. */
+/** Sidebar menu to switch between the user's organizations or create a new one. */
 export function OrgSwitcher() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -25,16 +25,25 @@ export function OrgSwitcher() {
   const [createOpen, setCreateOpen] = useState(false)
 
   const orgs = data?.orgs ?? []
-  const current = orgs.find((o) => o.slug === currentSlug)
+  // The org in the address wins; elsewhere (home, not found) show the remembered one.
+  const current = useCurrentPlace().org ?? orgs.find((o) => o.slug === currentSlug)
 
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" />}>
-          {current?.name ?? 'Select organization'}
-          <ChevronsUpDownIcon aria-hidden />
+        <DropdownMenuTrigger
+          className={
+            'flex h-11 w-full items-center gap-2.5 rounded-lg border border-sidebar-border ' +
+            'bg-sidebar-accent/40 px-2 text-left text-sm font-medium text-white outline-none ' +
+            'transition-colors hover:bg-sidebar-accent focus-visible:ring-2 ' +
+            'focus-visible:ring-sidebar-ring'
+          }
+        >
+          <OrgMonogram name={current?.name} />
+          <span className="min-w-0 flex-1 truncate">{current?.name ?? 'Select organization'}</span>
+          <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 opacity-60" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="min-w-56">
           {orgs.length > 0 && (
             <>
               <DropdownMenuGroup>
@@ -48,6 +57,9 @@ export function OrgSwitcher() {
                     }}
                   >
                     {org.name}
+                    {org.slug === current?.slug && (
+                      <CheckIcon aria-hidden className="ml-auto size-4" />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuGroup>
@@ -55,11 +67,35 @@ export function OrgSwitcher() {
             </>
           )}
           <DropdownMenuItem onClick={() => setCreateOpen(true)}>
+            <PlusIcon aria-hidden className="size-4" />
             Create organization…
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <CreateOrgDialog open={createOpen} onOpenChange={setCreateOpen} />
     </>
+  )
+}
+
+/** The org's first letter on a marigold tile; a dashed tile while none is chosen. */
+function OrgMonogram({ name }: { name?: string }) {
+  if (!name) {
+    return (
+      <span
+        aria-hidden
+        className="size-7 shrink-0 rounded-md border border-dashed border-white/30"
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden
+      className={
+        'grid size-7 shrink-0 place-items-center rounded-md bg-signal font-heading text-sm ' +
+        'font-bold text-signal-foreground'
+      }
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
   )
 }

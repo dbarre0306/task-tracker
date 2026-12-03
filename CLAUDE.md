@@ -93,8 +93,12 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   `members`, `projects`: the project list with create, rename and delete, and a single-project
   page; `tasks`: a project's task list with create and delete, and the read-only detail sheet);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
-  `src/auth`; shell widgets (`AppShell`, `UserMenu`) in `src/components/layout`; shared row-action
-  icon buttons with tooltips (`RowActionButton`) in `src/components`.
+  `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
+  `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
+  shared pieces (`RowActionButton`, `DataTable`, `KeyStamp`, `PlaceLink`) in `src/components`.
+- Theme tokens are in `src/index.css`: paper/ink, a slate `sidebar` rail and one marigold `signal`
+  used only for "you are here" and focus. Headings use `font-heading` (Bricolage Grotesque).
+  The rail renders once (aside on `lg`+, drawer below), so tests never see duplicate nav links.
 - Server state lives in RTK Query (generated hooks injected into `baseApi`, enhanced in `src/api/enhanced.ts`); Redux slices hold client state only. Read methods are `GET` and so are queries by verb; the operation-id regex in `openapi-config.ts` that forces POST reads to queries should go away once all reads are `GET` (until then, extend it for any remaining POST read).
 - Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
 - shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.

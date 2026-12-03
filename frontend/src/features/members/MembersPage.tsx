@@ -7,10 +7,13 @@ import {
   useOrgsListQuery,
   useOrgsRemoveMemberMutation,
 } from '@/api/enhanced'
+import { DataTable, TD, TH, TR } from '@/components/DataTable'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { cn } from '@/lib/utils'
 import { apiError } from '@/api/errors'
 import type { MemberOut, Role } from '@/api/generated'
 import { AddMemberDialog } from './AddMemberForm'
@@ -42,10 +45,14 @@ export function MembersPage() {
 
 function NotAvailable({ orgSlug }: { orgSlug: string }) {
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Members not available</h1>
-      <p className="text-muted-foreground">Only organization owners can manage members.</p>
-      <Button render={<Link to={`/orgs/${orgSlug}`} />}>Back to organization</Button>
+    <section className="space-y-6">
+      <PageHeader
+        title="Members not available"
+        description="Only organization owners can manage members."
+      />
+      <Button variant="outline" render={<Link to={`/orgs/${orgSlug}`} />}>
+        Back to organization
+      </Button>
     </section>
   )
 }
@@ -83,11 +90,12 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
   const soleOwnerId = findSoleOwnerId(data?.members ?? [])
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Members of {orgName}</h1>
-        <AddMemberDialog orgId={orgId} orgName={orgName} />
-      </div>
+    <section className="space-y-6">
+      <PageHeader
+        title="Members"
+        description={`People in ${orgName} and what they can do.`}
+        actions={<AddMemberDialog orgId={orgId} orgName={orgName} />}
+      />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">
@@ -100,30 +108,36 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
         </p>
       )}
       {data && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
+        <DataTable>
+          <thead>
             <tr>
-              <th className="py-2 font-medium">Name</th>
-              <th className="py-2 font-medium">Email</th>
-              <th className="py-2 font-medium">Role</th>
-              <th className="py-2">
+              <th className={TH}>Name</th>
+              <th className={TH}>Email</th>
+              <th className={TH}>Role</th>
+              <th className={TH}>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {data.members.map((m) => (
-              <tr key={m.user_id} className="border-b">
-                <td className="py-2">{m.full_name}</td>
-                <td className="py-2">{m.email}</td>
-                <td className="py-2">
+              <tr key={m.user_id} className={TR}>
+                <td className={cn(TD, 'align-middle font-medium whitespace-nowrap')}>
+                  {m.full_name}
+                </td>
+                <td className={cn(TD, 'align-middle text-muted-foreground')}>{m.email}</td>
+                <td className={cn(TD, 'py-2 align-middle')}>
                   <select
                     aria-label={`Role for ${m.full_name}`}
                     disabled={m.user_id === soleOwnerId}
                     aria-describedby={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
                     value={m.role}
                     onChange={(e) => void onRoleChange(m.user_id, e.target.value as Role)}
-                    className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm"
+                    className={
+                      'h-8 rounded-lg border border-input bg-surface px-2 text-sm outline-none ' +
+                      'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ' +
+                      'disabled:opacity-60'
+                    }
                   >
                     {ROLES.map((role) => (
                       <option key={role} value={role}>
@@ -132,7 +146,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
                     ))}
                   </select>
                 </td>
-                <td className="py-2 text-right">
+                <td className={cn(TD, 'py-1 text-right align-middle')}>
                   <RowActionButton
                     icon={Trash2}
                     tooltip="Remove"
@@ -145,7 +159,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
       {soleOwnerId && (
         <p id={SOLE_OWNER_NOTE_ID} className="text-sm text-muted-foreground">

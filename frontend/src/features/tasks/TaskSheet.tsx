@@ -10,15 +10,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PRIORITIES } from './schemas'
+import { PriorityMark, StatusMark } from './TaskMarks'
 import type { TasksOutletContext } from './TasksPage'
-
-const STATUS_LABELS: Record<TaskDetailOut['status'], string> = {
-  todo: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
-  cancelled: 'Cancelled',
-}
 
 /** The detail sheet over the task list, opened by the task's address; closing returns to the list. */
 export function TaskSheet() {
@@ -58,25 +51,36 @@ function TaskError({ missing }: { missing: boolean }) {
 }
 
 function TaskDetails({ task }: { task: TaskDetailOut }) {
-  const priority = PRIORITIES.find((p) => p.value === task.priority)?.label ?? task.priority
   return (
     <>
-      <SheetHeader>
-        <SheetDescription className="font-mono">{task.key}</SheetDescription>
-        <SheetTitle>{task.title}</SheetTitle>
+      <SheetHeader className="gap-2 border-b pb-5">
+        <SheetDescription className="font-heading text-sm font-semibold text-muted-foreground">
+          {task.key}
+        </SheetDescription>
+        <SheetTitle className="pr-8 font-heading text-2xl leading-tight font-semibold">
+          {task.title}
+        </SheetTitle>
       </SheetHeader>
-      <dl className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-3">
+      <dl className="grid grid-cols-[6.5rem_1fr] items-center gap-x-4 gap-y-4">
         <dt className="text-muted-foreground">Status</dt>
-        <dd>{STATUS_LABELS[task.status]}</dd>
+        <dd>
+          <StatusMark status={task.status} />
+        </dd>
         <dt className="text-muted-foreground">Priority</dt>
-        <dd>{priority}</dd>
+        <dd>
+          <PriorityMark priority={task.priority} />
+        </dd>
         <dt className="text-muted-foreground">Assignee</dt>
         <dd>{task.assignee ? task.assignee.name : 'Unassigned'}</dd>
         <dt className="text-muted-foreground">Due date</dt>
         <dd>{task.due_date ?? 'No due date'}</dd>
-        <dt className="text-muted-foreground">Description</dt>
-        <dd className="whitespace-pre-wrap">{task.description || 'No description'}</dd>
       </dl>
+      <section className="border-t pt-5">
+        <h3 className="mb-2 text-muted-foreground">Description</h3>
+        <p className="leading-relaxed whitespace-pre-wrap">
+          {task.description || 'No description'}
+        </p>
+      </section>
     </>
   )
 }

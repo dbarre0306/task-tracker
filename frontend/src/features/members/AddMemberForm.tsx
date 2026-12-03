@@ -1,3 +1,4 @@
+import { UserPlus } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -27,7 +28,10 @@ export function AddMemberDialog({ orgId, orgName }: DialogProps) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button onClick={() => setOpen(true)}>Add member</Button>
+      <Button size="lg" onClick={() => setOpen(true)}>
+        <UserPlus aria-hidden />
+        Add member
+      </Button>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add member</DialogTitle>

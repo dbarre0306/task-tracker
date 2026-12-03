@@ -1,12 +1,16 @@
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ProjectOut } from '@/api/generated'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
+import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
+import { KeyStamp } from '@/components/KeyStamp'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { cn } from '@/lib/utils'
 import { CreateProjectDialog } from './CreateProjectDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { RenameProjectDialog } from './RenameProjectDialog'
@@ -52,28 +56,34 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
   const onDelete = canDelete ? setDeleting : undefined
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Projects of {orgName}</h1>
-        {canCreate && <Button onClick={() => setCreating(true)}>Create project</Button>}
-      </div>
+    <section className="space-y-6">
+      <PageHeader
+        title="Projects"
+        description={`Every project in ${orgName}.`}
+        actions={
+          canCreate && (
+            <Button size="lg" onClick={() => setCreating(true)}>
+              <Plus aria-hidden />
+              Create project
+            </Button>
+          )
+        }
+      />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">
           Could not load projects.
         </p>
       )}
-      {data && data.projects.length === 0 && (
-        <p className="text-muted-foreground">No projects yet.</p>
-      )}
+      {data && data.projects.length === 0 && <EmptyState>No projects yet.</EmptyState>}
       {data && data.projects.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
+        <DataTable>
+          <thead>
             <tr>
-              <th className="py-2 font-medium">Key</th>
-              <th className="py-2 font-medium">Name</th>
+              <th className={cn(TH, 'w-28')}>Key</th>
+              <th className={TH}>Name</th>
               {onRename && (
-                <th className="py-2">
+                <th className={TH}>
                   <span className="sr-only">Actions</span>
                 </th>
               )}
@@ -82,7 +92,7 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
           <tbody>
             <ProjectRows orgId={orgId} onRename={onRename} onDelete={onDelete} />
           </tbody>
-        </table>
+        </DataTable>
       )}
       <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
       <RenameProjectDialog project={renaming} onClose={() => setRenaming(null)} />
@@ -113,15 +123,20 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
   return (
     <>
       {data?.projects.map((p) => (
-        <tr key={p.id} className="border-b">
-          <td className="py-2 font-mono">
-            <Link to={p.key} className="hover:underline">
-              {p.key}
+        <tr key={p.id} className={TR}>
+          <td className={cn(TD, 'py-2.5 align-middle')}>
+            <Link
+              to={p.key}
+              className={
+                'inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring'
+              }
+            >
+              <KeyStamp projectKey={p.key} className="transition-transform hover:-translate-y-px" />
             </Link>
           </td>
-          <td className="py-2">{p.name}</td>
+          <td className={cn(TD, 'align-middle font-medium')}>{p.name}</td>
           {onRename && (
-            <td className="py-2 text-right">
+            <td className={cn(TD, 'py-1 text-right align-middle whitespace-nowrap')}>
               <RowActionButton
                 icon={Pencil}
                 tooltip="Rename"
@@ -142,7 +157,7 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
       ))}
       {cursor && isError && !data && (
         <tr>
-          <td colSpan={onRename ? 3 : 2} role="alert" className="py-2 text-sm text-destructive">
+          <td colSpan={onRename ? 3 : 2} role="alert" className={cn(TD, 'text-destructive')}>
             Could not load more projects.
           </td>
         </tr>
@@ -152,7 +167,7 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
       )}
       {nextCursor && !showNext && (
         <tr>
-          <td colSpan={onRename ? 3 : 2} className="py-3">
+          <td colSpan={onRename ? 3 : 2} className={cn(TD, 'border-t')}>
             <Button variant="outline" onClick={() => setShowNext(true)}>
               Load more
             </Button>

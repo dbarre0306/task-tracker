@@ -1,16 +1,20 @@
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
 import type { TaskListItemOut, TaskSort } from '@/api/generated'
+import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
+import { KeyStamp } from '@/components/KeyStamp'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { cn } from '@/lib/utils'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
-import { PRIORITIES, STATUSES } from './schemas'
+import { PriorityMark, StatusMark } from './TaskMarks'
 import { TaskFilterBar } from './TaskFilterBar'
 import {
   MAX_ROWS,
@@ -130,11 +134,19 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
   const filtered = hasFilters(view.filters)
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Tasks of {project.name}</h1>
-        {canWrite && <Button onClick={() => setCreating(true)}>Create task</Button>}
-      </div>
+    <section className="space-y-6">
+      <PageHeader
+        lead={<KeyStamp projectKey={project.key} size="lg" />}
+        title={project.name}
+        actions={
+          canWrite && (
+            <Button size="lg" onClick={() => setCreating(true)}>
+              <Plus aria-hidden />
+              Create task
+            </Button>
+          )
+        }
+      />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">
@@ -148,23 +160,21 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
         onChange={(filters, typing) => show(withFilters(view, filters), typing)}
       />
       {data && data.tasks.length === 0 && (
-        <p className="text-muted-foreground">
-          {filtered ? 'No tasks match these filters.' : 'No tasks yet.'}
-        </p>
+        <EmptyState>{filtered ? 'No tasks match these filters.' : 'No tasks yet.'}</EmptyState>
       )}
       {data && data.tasks.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b text-muted-foreground">
+        <DataTable>
+          <thead>
             <tr>
               <SortHeader column="key" label="Key" view={view} onSort={show} />
               <SortHeader column="title" label="Title" view={view} onSort={show} />
-              <th className="py-2 font-medium">Description</th>
+              <th className={cn(TH, 'hidden min-[88rem]:table-cell')}>Description</th>
               <SortHeader column="assignee" label="Assignee" view={view} onSort={show} />
               <SortHeader column="priority" label="Priority" view={view} onSort={show} />
               <SortHeader column="status" label="Status" view={view} onSort={show} />
               <SortHeader column="due_date" label="Due date" view={view} onSort={show} />
               {canWrite && (
-                <th className="py-2">
+                <th className={TH}>
                   <span className="sr-only">Actions</span>
                 </th>
               )}
@@ -178,7 +188,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
               onDelete={canWrite ? setDeleting : undefined}
             />
           </tbody>
-        </table>
+        </DataTable>
       )}
       {data?.has_more && view.rows < MAX_ROWS && (
         <Button variant="outline" onClick={() => show(withMoreRows(view))}>
@@ -214,21 +224,21 @@ function SortHeader({ column, label, view, onSort }: HeaderProps) {
   const sorted = view.sort === column
   const ariaSort = sorted ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none'
   return (
-    <th aria-sort={ariaSort} className="py-2 font-medium">
+    <th aria-sort={ariaSort} className={TH}>
       <button
         type="button"
-        className="inline-flex items-center gap-1 hover:text-foreground"
+        className={cn(
+          '-mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 whitespace-nowrap',
+          'outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+          sorted && 'text-foreground',
+        )}
         onClick={() => onSort(afterHeaderClick(view, column))}
       >
         {label}
-        {sorted && (view.dir === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />)}
+        {sorted && (view.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
       </button>
     </th>
   )
-}
-
-function labelOf(options: { value: string; label: string }[], value: string): string {
-  return options.find((o) => o.value === value)?.label ?? value
 }
 
 /** Local midnight, so the day doesn't shift with the time zone. */
@@ -256,27 +266,48 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
   return (
     <>
       {tasks.map((t) => (
-        <tr key={t.id} className={isDeleted(t) ? 'border-b text-muted-foreground' : 'border-b'}>
-          <td className="py-2 font-mono">
+        <tr key={t.id} className={cn(TR, isDeleted(t) && 'text-muted-foreground')}>
+          <td className={cn(TD, 'whitespace-nowrap')}>
             {/* The detail sheet only opens live tasks, so a deleted one's key is plain text. */}
             {isDeleted(t) ? (
-              t.key
+              <span className="font-heading font-semibold line-through">{t.key}</span>
             ) : (
-              <Link to={`${basePath}/${t.key}${search}`} className="hover:underline">
+              <Link
+                to={`${basePath}/${t.key}${search}`}
+                className={cn(
+                  'rounded-sm font-heading font-semibold underline-offset-4 outline-none',
+                  'hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+                )}
+              >
                 {t.key}
               </Link>
             )}
           </td>
-          <td className="py-2">{t.title}</td>
-          <td className="max-w-md whitespace-pre-wrap break-words py-2">{t.description}</td>
-          <td className="py-2">
+          <td className={cn(TD, 'min-w-52 font-medium', !isDeleted(t) && 'text-foreground')}>
+            {t.title}
+          </td>
+          <td
+            className={cn(
+              TD,
+              'hidden max-w-sm min-w-56 whitespace-pre-wrap break-words text-muted-foreground',
+              // Shown only where the table has room for it beside the rail.
+              'min-[88rem]:table-cell',
+            )}
+          >
+            <div className="line-clamp-2">{t.description}</div>
+          </td>
+          <td className={cn(TD, 'whitespace-nowrap')}>
             <Assignee task={t} />
           </td>
-          <td className="py-2">{labelOf(PRIORITIES, t.priority)}</td>
-          <td className="py-2">{labelOf(STATUSES, t.status)}</td>
-          <td className="py-2">{formatDueDate(t.due_date)}</td>
+          <td className={TD}>
+            <PriorityMark priority={t.priority} />
+          </td>
+          <td className={TD}>
+            <StatusMark status={t.status} />
+          </td>
+          <td className={cn(TD, 'whitespace-nowrap')}>{formatDueDate(t.due_date)}</td>
           {onDelete && (
-            <td className="py-2 text-right">
+            <td className={cn(TD, 'py-1 text-right')}>
               {/* A deleted task cannot be deleted again. */}
               {!isDeleted(t) && (
                 <RowActionButton
