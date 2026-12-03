@@ -42,7 +42,7 @@ describe('ProjectsPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Key', 'Name'])
+    ).toEqual(['ID', 'Name'])
     const row = within(await within(table).findByRole('row', { name: /WEB/ }))
     expect(row.getByText('Website')).toBeInTheDocument()
     expect(within(table).getAllByRole('row')).toHaveLength(3)
@@ -117,7 +117,7 @@ describe('ProjectsPage', () => {
 
     await u.click(await screen.findByRole('button', { name: /create project/i }))
     await u.type(await screen.findByLabelText('Name'), 'Website')
-    await u.type(screen.getByLabelText('Key'), 'WEB')
+    await u.type(screen.getByLabelText('ID'), 'WEB')
     await u.click(screen.getByRole('button', { name: /^create$/i }))
 
     expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()

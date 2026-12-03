@@ -80,7 +80,7 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
         <DataTable>
           <thead>
             <tr>
-              <th className={cn(TH, 'w-28')}>Key</th>
+              <th className={cn(TH, 'w-28')}>ID</th>
               <th className={TH}>Name</th>
               {onRename && (
                 <th className={TH}>

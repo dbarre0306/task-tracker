@@ -28,7 +28,7 @@ export function CreateProjectDialog({ open, orgId, onOpenChange }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create project</DialogTitle>
-          <DialogDescription>Give the project a name and a short key, like API.</DialogDescription>
+          <DialogDescription>Give the project a name and a short ID, like API.</DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
         <CreateProjectForm orgId={orgId} onDone={() => onOpenChange(false)} />
@@ -69,7 +69,7 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
     } catch (err) {
       const { status, code } = apiError(err)
       if (code === 'key_taken') {
-        setError('key', { message: 'That project key is already taken.' })
+        setError('key', { message: 'That project ID is already taken.' })
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {
@@ -94,7 +94,7 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
       />
       <FormField
         id="project-key"
-        label="Key"
+        label="ID"
         autoComplete="off"
         error={errors.key?.message}
         {...keyField}
