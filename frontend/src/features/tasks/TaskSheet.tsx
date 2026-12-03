@@ -10,7 +10,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PriorityMark, StatusMark } from './TaskMarks'
+import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
 import type { TasksOutletContext } from './TasksPage'
 
 /** The detail sheet over the task list, opened by the task's address; closing returns to the list. */
@@ -73,7 +73,7 @@ function TaskDetails({ task }: { task: TaskDetailOut }) {
         <dt className="text-muted-foreground">Assignee</dt>
         <dd>{task.assignee ? task.assignee.name : 'Unassigned'}</dd>
         <dt className="text-muted-foreground">Due date</dt>
-        <dd>{task.due_date ?? 'No due date'}</dd>
+        <dd>{task.due_date ? <DueDate task={task} /> : 'No due date'}</dd>
       </dl>
       <section className="border-t pt-5">
         <h3 className="mb-2 text-muted-foreground">Description</h3>

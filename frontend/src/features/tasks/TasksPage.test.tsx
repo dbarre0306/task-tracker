@@ -109,6 +109,30 @@ describe('TasksPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('flags overdue and due-soon dates of open tasks, not of finished ones', async () => {
+    const today = new Date()
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-` +
+      String(d.getDate()).padStart(2, '0')
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(
+          page([
+            task(3, { due_date: '2020-01-01', status: 'done' }),
+            task(2, { due_date: iso(today) }),
+            task(1, { due_date: '2020-01-01' }),
+          ]),
+        ),
+      ),
+    )
+    renderApp([url])
+    const row = async (name: RegExp) => within(await screen.findByRole('row', { name }))
+    expect((await row(/API-1 /)).getByText('(overdue)')).toBeInTheDocument()
+    expect((await row(/API-2 /)).getByText('(due soon)')).toBeInTheDocument()
+    expect((await row(/API-3 /)).queryByText(/overdue|due soon/)).not.toBeInTheDocument()
+  })
+
   it('shows Unassigned and a dash for a task with no assignee or due date', async () => {
     server.use(
       ...base(),
@@ -711,12 +735,25 @@ describe('TasksPage', () => {
       expect(sheet).toHaveTextContent('High')
       expect(sheet).toHaveTextContent('To do')
       expect(await within(sheet).findByText('Ada Lovelace')).toBeInTheDocument()
-      expect(sheet).toHaveTextContent('2026-12-31')
+      expect(sheet).toHaveTextContent(new Date('2026-12-31T00:00:00').toLocaleDateString())
       expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
       // The list stays behind the sheet; closing returns to it.
       await u.click(within(sheet).getByRole('button', { name: /close/i }))
       await waitFor(() => expect(router.state.location.pathname).toBe(url))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('flags an overdue due date in the sheet too', async () => {
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', () => HttpResponse.json(page([]))),
+        http.get('/api/tasks.getByKey', () =>
+          HttpResponse.json({ ok: true, task: task(7, { due_date: '2020-01-01' }) }),
+        ),
+      )
+      renderApp([`${url}/API-7`])
+      const sheet = await screen.findByRole('dialog')
+      expect(await within(sheet).findByText('(overdue)')).toBeInTheDocument()
     })
 
     it('shows not found for a deleted or unknown task', async () => {

@@ -14,7 +14,7 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
-import { PriorityMark, StatusMark } from './TaskMarks'
+import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
 import { TaskFilterBar } from './TaskFilterBar'
 import {
   MAX_ROWS,
@@ -240,11 +240,6 @@ function SortHeader({ column, label, view, onSort }: HeaderProps) {
   )
 }
 
-/** Local midnight, so the day doesn't shift with the time zone. */
-function formatDueDate(dueDate: string | null): string {
-  return dueDate ? new Date(`${dueDate}T00:00:00`).toLocaleDateString() : '—'
-}
-
 const isDeleted = (task: TaskListItemOut) => task.deleted_at !== null
 
 function Assignee({ task }: { task: TaskListItemOut }) {
@@ -294,7 +289,9 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
           <td className={TD}>
             <StatusMark status={t.status} />
           </td>
-          <td className={cn(TD, 'whitespace-nowrap')}>{formatDueDate(t.due_date)}</td>
+          <td className={cn(TD, 'whitespace-nowrap')}>
+            <DueDate task={t} />
+          </td>
           {onDelete && (
             <td className={cn(TD, 'py-1 text-right')}>
               {/* A deleted task cannot be deleted again. */}

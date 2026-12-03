@@ -1,5 +1,7 @@
+import { CircleAlert, Clock } from 'lucide-react'
 import type { Priority, TaskStatus } from '@/api/generated'
 import { cn } from '@/lib/utils'
+import { dueStateOf, type DueTask } from './dueDate'
 import { PRIORITIES, STATUSES } from './schemas'
 
 const labelOf = (options: { value: string; label: string }[], value: string) =>
@@ -74,6 +76,35 @@ export function PriorityMark({ priority }: { priority: Priority }) {
         ))}
       </svg>
       {labelOf(PRIORITIES, priority)}
+    </span>
+  )
+}
+
+/** Local midnight, so the day doesn't shift with the time zone. */
+function formatDueDate(dueDate: string | null): string {
+  return dueDate ? new Date(`${dueDate}T00:00:00`).toLocaleDateString() : '—'
+}
+
+const DUE_LOOK = {
+  overdue: {
+    icon: CircleAlert,
+    label: 'Overdue',
+    className: 'font-medium text-[#c93c3c] dark:text-[#ee7a7a]',
+  },
+  soon: { icon: Clock, label: 'Due soon', className: 'text-[#a35d06] dark:text-[#eea04a]' },
+}
+
+/** The due date, flagged in red when an open task is overdue and in amber when it is due soon. */
+export function DueDate({ task }: { task: DueTask }) {
+  const state = dueStateOf(task)
+  const date = formatDueDate(task.due_date)
+  if (!state) return <>{date}</>
+  const { icon: Icon, label, className } = DUE_LOOK[state]
+  return (
+    <span title={label} className={cn('inline-flex items-center gap-1.5', className)}>
+      <Icon aria-hidden className="size-3.5" />
+      <span>{date}</span>
+      <span className="sr-only">({label.toLowerCase()})</span>
     </span>
   )
 }
