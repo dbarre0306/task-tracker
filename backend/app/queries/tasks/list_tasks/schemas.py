@@ -17,7 +17,7 @@ class TasksListRequest(RpcRequest):
     """The project, its filters, sort (default: newest first) and `limit` (1-100, default 25).
 
     Each filter left out lets every task through. `assignee` is a user id or `unassigned`;
-    `search` is matched, ignoring case, against the key, title and description.
+    `search` is matched, ignoring case, against the key and title (not the description).
     `deleted` (owners only) lists only the deleted tasks.
     """
 

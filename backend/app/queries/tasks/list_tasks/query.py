@@ -65,12 +65,9 @@ def filter_conditions(filters: TaskFilter) -> list[ColumnElement[bool]]:
 
 
 def matches_text(text: str) -> ColumnElement[bool]:
-    """The key, title or description holds `text`, ignoring case; `%` and `_` match literally."""
+    """The key or title holds `text`, ignoring case; `%` and `_` match literally."""
     return or_(
-        *(
-            column.icontains(text, autoescape=True)
-            for column in (tasks.c.key, tasks.c.title, tasks.c.description)
-        )
+        *(column.icontains(text, autoescape=True) for column in (tasks.c.key, tasks.c.title))
     )
 
 

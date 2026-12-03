@@ -129,7 +129,7 @@ function SearchBox({ search, onSearch }: SearchProps) {
     <Input
       type="search"
       aria-label="Search tasks"
-      placeholder="Search ID, title or description"
+      placeholder="Search ID or title"
       className="w-72 max-w-full"
       maxLength={SEARCH_MAX}
       value={draft}

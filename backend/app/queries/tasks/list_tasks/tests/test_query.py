@@ -274,16 +274,15 @@ async def test_assignee_filter_keeps_one_users_tasks_or_the_unassigned_ones(
     assert await _filter(project, TaskFilter(assignee=uuid.uuid4())) == []
 
 
-async def test_text_matches_key_title_or_description_ignoring_case(
-    db_session: AsyncSession,
-) -> None:
+async def test_text_matches_key_or_title_ignoring_case(db_session: AsyncSession) -> None:
     project = await _project(db_session)
     await project.add(1, title="Fix LOGIN page")
+    # The description is not searched.
     await project.add(2, title="Other", description="the login times out")
     await project.add(3, title="Unrelated")
     await project.add(12, title="Twelve")
 
-    assert await _filter(project, TaskFilter(text="login")) == [2, 1]
+    assert await _filter(project, TaskFilter(text="login")) == [1]
     assert await _filter(project, TaskFilter(text="api-1")) == [12, 1]
     assert await _filter(project, TaskFilter(text="API-12")) == [12]
     assert await _filter(project, TaskFilter(text="nothing like it")) == []
