@@ -168,7 +168,6 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
             <tr>
               <SortHeader column="key" label="Key" view={view} onSort={show} />
               <SortHeader column="title" label="Title" view={view} onSort={show} />
-              <th className={cn(TH, 'hidden min-[88rem]:table-cell')}>Description</th>
               <SortHeader column="assignee" label="Assignee" view={view} onSort={show} />
               <SortHeader column="priority" label="Priority" view={view} onSort={show} />
               <SortHeader column="status" label="Status" view={view} onSort={show} />
@@ -285,16 +284,6 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
           </td>
           <td className={cn(TD, 'min-w-52 font-medium', !isDeleted(t) && 'text-foreground')}>
             {t.title}
-          </td>
-          <td
-            className={cn(
-              TD,
-              'hidden max-w-sm min-w-56 whitespace-pre-wrap break-words text-muted-foreground',
-              // Shown only where the table has room for it beside the rail.
-              'min-[88rem]:table-cell',
-            )}
-          >
-            <div className="line-clamp-2">{t.description}</div>
           </td>
           <td className={cn(TD, 'whitespace-nowrap')}>
             <Assignee task={t} />

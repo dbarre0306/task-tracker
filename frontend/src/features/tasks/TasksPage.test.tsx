@@ -76,21 +76,12 @@ describe('TasksPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual([
-      'Key',
-      'Title',
-      'Description',
-      'Assignee',
-      'Priority',
-      'Status',
-      'Due date',
-      'Actions',
-    ])
+    ).toEqual(['Key', 'Title', 'Assignee', 'Priority', 'Status', 'Due date', 'Actions'])
     expect(await within(table).findByRole('row', { name: /API-2 Task 2/ })).toBeInTheDocument()
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
 
-  it('shows description, assignee name, priority, status and due date for each task', async () => {
+  it('shows assignee name, priority, status and due date for each task, not the description', async () => {
     server.use(
       ...base(),
       http.get('/api/tasks.list', () =>
@@ -109,7 +100,7 @@ describe('TasksPage', () => {
     )
     renderApp([url])
     const row = await screen.findByRole('row', { name: /API-1/ })
-    expect(within(row).getByText('Fix the login')).toBeInTheDocument()
+    expect(within(row).queryByText('Fix the login')).not.toBeInTheDocument()
     expect(within(row).getByText('Ada Lovelace')).toBeInTheDocument()
     expect(within(row).getByText('High')).toBeInTheDocument()
     expect(within(row).getByText('In progress')).toBeInTheDocument()
@@ -152,20 +143,7 @@ describe('TasksPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Key', 'Title', 'Description', 'Assignee', 'Priority', 'Status', 'Due date'])
-  })
-
-  it('keeps a multi-line description whole', async () => {
-    server.use(
-      ...base(),
-      http.get('/api/tasks.list', () =>
-        HttpResponse.json(page([task(1, { description: 'line one\nline two' })])),
-      ),
-    )
-    renderApp([url])
-    const cell = (await screen.findByText(/line one/)).closest('td')
-    expect(cell?.textContent).toBe('line one\nline two')
-    expect(cell).toHaveClass('whitespace-pre-wrap')
+    ).toEqual(['Key', 'Title', 'Assignee', 'Priority', 'Status', 'Due date'])
   })
 
   it('shows not-found for a project that does not exist', async () => {
@@ -229,7 +207,6 @@ describe('TasksPage', () => {
       expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('aria-sort'))).toEqual([
         'descending',
         'none',
-        null,
         'none',
         'none',
         'none',
