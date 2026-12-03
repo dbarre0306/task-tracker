@@ -48,6 +48,27 @@ describe('ProjectsPage', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
 
+  it("opens a project's task list from its key", async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/projects.list', () =>
+        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+      ),
+      http.get('/api/projects.get', () => HttpResponse.json({ ok: true, project: api })),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json({ ok: true, tasks: [], has_more: false }),
+      ),
+    )
+    const { router } = renderApp(['/orgs/acme/projects'])
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('link', { name: 'API' }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/orgs/acme/projects/API/tasks'),
+    )
+    expect(await screen.findByRole('heading', { name: 'Public API' })).toBeInTheDocument()
+  })
+
   it('says so when the org has no projects', async () => {
     server.use(
       orgs([acme]),

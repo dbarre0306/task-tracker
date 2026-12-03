@@ -126,7 +126,7 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
         <tr key={p.id} className={TR}>
           <td className={cn(TD, 'py-2.5 align-middle')}>
             <Link
-              to={p.key}
+              to={`${p.key}/tasks`}
               className={
                 'inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring'
               }

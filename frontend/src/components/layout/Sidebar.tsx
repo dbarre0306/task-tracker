@@ -1,11 +1,4 @@
-import {
-  FolderKanban,
-  LayoutDashboard,
-  ListChecks,
-  type LucideIcon,
-  SquareDashedKanban,
-  Users,
-} from 'lucide-react'
+import { FolderKanban, LayoutDashboard, type LucideIcon, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { tintFor } from '@/components/keyTint'
@@ -19,7 +12,6 @@ import { useCurrentPlace } from './useCurrentPlace'
 export function Sidebar() {
   const { org, project } = useCurrentPlace()
   const orgPath = org ? `/orgs/${org.slug}` : ''
-  const projectPath = project ? `${orgPath}/projects/${project.key}` : ''
 
   return (
     <div className="flex h-full flex-col gap-6 bg-sidebar px-3 py-4 text-sidebar-foreground">
@@ -43,17 +35,14 @@ export function Sidebar() {
         </nav>
       )}
       {project && (
-        <nav aria-label={project.name} className="border-t border-sidebar-border pt-5">
-          <p className="mb-2 flex items-center gap-2 px-2.5 text-sm font-medium text-white">
-            <span aria-hidden className={cn('size-2.5 rounded-[3px]', tintFor(project.key))} />
-            <span className="truncate">{project.name}</span>
-          </p>
-          <ul className="space-y-0.5">
-            <RailLink to={projectPath} icon={SquareDashedKanban}>
-              Summary
-            </RailLink>
-            <RailLink to={`${projectPath}/tasks`} icon={ListChecks} partial>
-              Tasks
+        <nav aria-label="Project" className="border-t border-sidebar-border pt-5">
+          <ul>
+            <RailLink to={`${orgPath}/projects/${project.key}/tasks`} partial>
+              <span
+                aria-hidden
+                className={cn('size-2.5 shrink-0 rounded-[3px]', tintFor(project.key))}
+              />
+              <span className="truncate">{project.name}</span>
             </RailLink>
           </ul>
         </nav>
@@ -88,7 +77,8 @@ export function Brand() {
 
 interface RailLinkProps {
   to: string
-  icon: LucideIcon
+  /** Left out when the children bring their own mark (the project's color). */
+  icon?: LucideIcon
   children: ReactNode
   /** Stay highlighted on pages below this one (e.g. an open task under Tasks). */
   partial?: boolean
@@ -119,7 +109,7 @@ function RailLink({ to, icon: Icon, children, partial }: RailLinkProps) {
                 className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-signal"
               />
             )}
-            <Icon aria-hidden className="size-4 opacity-80" />
+            {Icon && <Icon aria-hidden className="size-4 opacity-80" />}
             {children}
           </>
         )}

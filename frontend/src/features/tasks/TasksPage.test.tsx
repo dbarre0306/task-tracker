@@ -146,6 +146,25 @@ describe('TasksPage', () => {
     ).toEqual(['Key', 'Title', 'Assignee', 'Priority', 'Status', 'Due date'])
   })
 
+  it("goes to the task list from the project's own address", async () => {
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
+    )
+    const { router } = renderApp(['/orgs/acme/projects/API'])
+    expect(await screen.findByRole('link', { name: 'API-1' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(url)
+  })
+
+  it('shows not-found at the project address for a project that does not exist', async () => {
+    server.use(
+      http.get('/api/projects.get', () => reject(404, 'not_found')),
+      ...base(),
+    )
+    renderApp(['/orgs/acme/projects/GONE'])
+    expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
+  })
+
   it('shows not-found for a project that does not exist', async () => {
     server.use(
       http.get('/api/projects.get', () => reject(404, 'not_found')),

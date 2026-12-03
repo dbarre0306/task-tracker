@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { LoginPage } from '@/features/login/LoginPage'
@@ -8,7 +8,6 @@ import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
 import { MembersPage } from '@/features/members/MembersPage'
-import { ProjectPage } from '@/features/projects/ProjectPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { TaskSheet } from '@/features/tasks/TaskSheet'
 import { TasksPage } from '@/features/tasks/TasksPage'
@@ -29,7 +28,11 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
-      { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectPage /> },
+      // A project is its task list; the project's own address goes there.
+      {
+        path: 'orgs/:orgSlug/projects/:projectKey',
+        element: <Navigate to="tasks" replace />,
+      },
       {
         path: 'orgs/:orgSlug/projects/:projectKey/tasks',
         element: <TasksPage />,

@@ -90,8 +90,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
-  `members`, `projects`: the project list with create, rename and delete, and a single-project
-  page; `tasks`: a project's task list with create and delete, and the read-only detail sheet);
+  `members`, `projects`: the project list with create, rename and delete (a project's own
+  address redirects to its tasks); `tasks`: a project's task list with create and delete, and the read-only detail sheet);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
