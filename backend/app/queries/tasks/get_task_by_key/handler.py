@@ -5,7 +5,6 @@ from app.queries.tasks.get_task_by_key.model import TaskDetail
 from app.queries.tasks.get_task_by_key.task_key import parse_task_key
 from app.queries.tasks.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Action
 
@@ -21,7 +20,7 @@ async def handle(cmd: GetTaskByKey, actor: Actor, uow: GetTaskByKeyUnitOfWork) -
 
     A malformed key, an unknown project and an unknown number are all the same `NotFound`.
     """
-    await authorize(uow, actor, Action.ORG_READ, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.ORG_READ, org_id=cmd.org_id)
     parsed = parse_task_key(cmd.key)
     if parsed is None:
         raise NotFound("task")

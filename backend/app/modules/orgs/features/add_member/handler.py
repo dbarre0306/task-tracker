@@ -5,7 +5,6 @@ from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.org_member import OrgMember
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import DomainValidationError
 from app.shared.domain.permissions import Action, Role
 
@@ -33,7 +32,7 @@ async def record_member_added(
 
 async def handle(cmd: AddMember, actor: Actor, uow: AddMemberUnitOfWork) -> OrgMember:
     """Give the existing user with this email the role in the org, audited."""
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.ORG_MANAGE, org_id=cmd.org_id)
     user = await uow.get_user_by_email(cmd.email)
     if user is None:
         raise DomainValidationError("user_not_found", "No user has that email address.")

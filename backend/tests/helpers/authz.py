@@ -1,12 +1,30 @@
-"""Stand in for `authorize` in a handler test, so it can focus on the handler's own rules."""
+"""Stand in for `AuthUnitOfWork.authorize` in a handler test, so it can focus on its own rules."""
 
 import uuid
-from typing import Any
 
 import pytest
 
+from app.persistence.authorization import AuthUnitOfWork, check_role
 from app.shared.actor import Actor
-from app.shared.domain.permissions import Action
+from app.shared.domain.permissions import Action, Role
+
+
+class AuthorizeAs:
+    """`authorize` for a caller whose role in every org is `role` (None: not a member).
+
+    Applies the real `check_role`, so a test can show which roles a handler admits. Pass it to
+    `fake_uow(..., authorize=authorize_as(role))`.
+    """
+
+    def __init__(self, role: Role | None) -> None:
+        self.role = role
+
+    async def __call__(self, actor: Actor, action: Action, *, org_id: uuid.UUID) -> None:
+        check_role(self.role, action)
+
+
+def authorize_as(role: Role | None) -> AuthorizeAs:
+    return AuthorizeAs(role)
 
 
 class AuthorizeSpy:
@@ -16,16 +34,18 @@ class AuthorizeSpy:
         self.error = error
         self.calls: list[tuple[Actor, Action, uuid.UUID]] = []
 
-    async def __call__(self, uow: Any, actor: Actor, action: Action, *, org_id: uuid.UUID) -> None:
+    async def __call__(self, actor: Actor, action: Action, *, org_id: uuid.UUID) -> None:
         self.calls.append((actor, action, org_id))
         if self.error is not None:
             raise self.error
 
 
-def stub_authorize(
-    monkeypatch: pytest.MonkeyPatch, handler_module: object, error: Exception | None = None
-) -> AuthorizeSpy:
-    """Replace the `authorize` the handler module imported."""
+def stub_authorize(monkeypatch: pytest.MonkeyPatch, error: Exception | None = None) -> AuthorizeSpy:
+    """Replace `authorize` on every unit of work for the test.
+
+    The spy is a callable object, not a function, so it isn't bound: `uow.authorize(...)` calls
+    it without `self`.
+    """
     spy = AuthorizeSpy(error)
-    monkeypatch.setattr(handler_module, "authorize", spy)
+    monkeypatch.setattr(AuthUnitOfWork, "authorize", spy)
     return spy

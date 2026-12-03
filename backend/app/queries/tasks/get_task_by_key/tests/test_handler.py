@@ -1,5 +1,4 @@
 import uuid
-from dataclasses import dataclass
 
 import pytest
 
@@ -12,6 +11,7 @@ from app.queries.tasks.get_task_by_key.unit_of_work import GetTaskByKeyUnitOfWor
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Role
+from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
@@ -27,19 +27,6 @@ class FakeTaskDetail:
         return next(
             (t for t in self._tasks if (t.project_id, t.number) == (project_id, number)), None
         )
-
-
-@dataclass
-class FakeMembership:
-    role: Role
-
-
-class FakeMemberships:
-    def __init__(self, role: Role | None) -> None:
-        self._role = role
-
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> FakeMembership | None:
-        return FakeMembership(self._role) if self._role is not None else None
 
 
 def _task(number: int = 7, assignee: Assignee | None = None) -> TaskDetail:
@@ -65,7 +52,7 @@ def _uow(*tasks: TaskDetail, role: Role | None = Role.VIEWER) -> GetTaskByKeyUni
     return fake_uow(
         GetTaskByKeyUnitOfWork,
         task_detail=FakeTaskDetail(*tasks),
-        memberships=FakeMemberships(role),
+        authorize=authorize_as(role),
         find_project_by_key=find_project_by_key,
     )
 

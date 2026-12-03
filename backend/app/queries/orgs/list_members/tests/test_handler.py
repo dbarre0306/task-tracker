@@ -35,7 +35,7 @@ def _member(name: str, role: Role = Role.VIEWER) -> Member:
 
 @pytest.fixture
 def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, handler)
+    stub_authorize(monkeypatch)
 
 
 async def test_returns_the_members_as_the_query_gave_them_in_its_order() -> None:
@@ -56,7 +56,7 @@ async def test_denied_actor_is_rejected_before_the_query_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
-    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    spy = stub_authorize(monkeypatch, PermissionDenied())
     fake = FakeMemberList()
     uow = fake_uow(ListMembersUnitOfWork, member_list=fake)
 

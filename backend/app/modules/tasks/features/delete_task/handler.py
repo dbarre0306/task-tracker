@@ -6,7 +6,6 @@ from app.modules.tasks.domain.task import Task
 from app.modules.tasks.features.delete_task.events import TASK_DELETED, task_deleted_payload
 from app.modules.tasks.features.delete_task.unit_of_work import DeleteTaskUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Action
 
@@ -43,7 +42,7 @@ async def handle(cmd: DeleteTask, actor: Actor, uow: DeleteTaskUnitOfWork) -> No
     project = await uow.find_project(task.project_id) if task is not None else None
     if task is None or project is None:
         raise NotFound("organization")
-    await authorize(uow, actor, Action.TASK_WRITE, org_id=project.org_id)
+    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
     task.deleted_at = cmd.deleted_at
     await record_task_deleted(uow, actor, project.org_id, task)
     payload = task_deleted_payload(task, cmd.deleted_at)

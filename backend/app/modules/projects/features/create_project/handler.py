@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from app.modules.projects.domain.project import Project
 from app.modules.projects.features.create_project.unit_of_work import CreateProjectUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.permissions import Action
 
 
@@ -31,7 +30,7 @@ async def record_project_created(
 
 async def handle(cmd: CreateProject, actor: Actor, uow: CreateProjectUnitOfWork) -> Project:
     """Create the project in the org, audited."""
-    await authorize(uow, actor, Action.PROJECT_WRITE, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.PROJECT_WRITE, org_id=cmd.org_id)
     project = Project(org_id=cmd.org_id, key=cmd.key, name=cmd.name)
     await uow.projects.add(project)
     await record_project_created(uow, actor, project)

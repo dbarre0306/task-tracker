@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from app.queries.tasks.list_tasks.model import SortDirection, TaskListItem, TaskSort
 from app.queries.tasks.list_tasks.unit_of_work import ListTasksUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Action
 
@@ -35,7 +34,7 @@ async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> Task
     project = await uow.find_project(cmd.project_id)
     if project is None:
         raise NotFound("organization")
-    await authorize(uow, actor, Action.ORG_READ, org_id=project.org_id)
+    await uow.authorize(actor, Action.ORG_READ, org_id=project.org_id)
     tasks, has_more = await uow.task_list.list_for_project(
         project.id, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
     )

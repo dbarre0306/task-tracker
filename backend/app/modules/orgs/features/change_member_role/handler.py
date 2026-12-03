@@ -5,7 +5,6 @@ from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.org_member import OrgMember
 from app.modules.orgs.features.change_member_role.unit_of_work import ChangeMemberRoleUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Action, Role
 
@@ -47,7 +46,7 @@ async def record_role_changed(
 
 async def handle(cmd: ChangeMemberRole, actor: Actor, uow: ChangeMemberRoleUnitOfWork) -> OrgMember:
     """Give the org's member a new role, audited when it actually changes."""
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.ORG_MANAGE, org_id=cmd.org_id)
     owners = await uow.memberships.lock_owners(cmd.org_id)
     membership = await uow.memberships.get(cmd.user_id, cmd.org_id)
     user = await uow.get_user(cmd.user_id) if membership is not None else None

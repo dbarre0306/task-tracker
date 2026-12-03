@@ -7,7 +7,6 @@ from app.modules.tasks.domain.task import Priority, Task
 from app.modules.tasks.features.create_task.events import TASK_CREATED, task_created_payload
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Action
 
@@ -33,7 +32,7 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
     project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
     project = await find_project(uow, cmd.project_id)
-    await authorize(uow, actor, Action.TASK_WRITE, org_id=project.org_id)
+    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
     await validate_assignee(uow, cmd.assignee_id, project.org_id)
     number = await uow.allocate_task_number(project.id)
     task = Task(
@@ -94,5 +93,5 @@ async def is_unassignable(
     """
     if user_id is None:
         return False
-    membership = await uow.memberships.get(user_id, org_id)
-    return membership is None or not membership.role.can(Action.TASK_WRITE)
+    role = await uow.org_roles.get(user_id, org_id)
+    return role is None or not role.can(Action.TASK_WRITE)

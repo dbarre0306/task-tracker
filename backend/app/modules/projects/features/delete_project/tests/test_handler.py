@@ -82,14 +82,14 @@ async def test_same_key_in_another_org_is_not_found_and_untouched() -> None:
 
 @pytest.fixture
 def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, handler)
+    stub_authorize(monkeypatch)
 
 
 async def test_denied_actor_is_rejected_before_anything_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
-    spy = stub_authorize(monkeypatch, handler, PermissionDenied())
+    spy = stub_authorize(monkeypatch, PermissionDenied())
     uow = fake_uow(DeleteProjectUnitOfWork)  # no fakes: any repository access would fail
 
     with pytest.raises(PermissionDenied):

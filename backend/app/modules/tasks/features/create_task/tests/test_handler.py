@@ -1,5 +1,4 @@
 import uuid
-from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -13,6 +12,7 @@ from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOf
 from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
+from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 
@@ -24,20 +24,14 @@ class FakeTasks:
         self.added.append(task)
 
 
-@dataclass
-class FakeMembership:
-    role: Role
-
-
-class FakeMemberships:
+class FakeOrgRoles:
     def __init__(self, role: Role | None, others: dict[uuid.UUID, Role | None] | None = None):
         """`role` is everyone's role unless `others` gives a user their own (None: not a member)."""
         self._role = role
         self._others = others or {}
 
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> FakeMembership | None:
-        role = self._others.get(user_id, self._role)
-        return FakeMembership(role) if role is not None else None
+    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Role | None:
+        return self._others.get(user_id, self._role)
 
 
 class Events:
@@ -80,7 +74,8 @@ def _uow(
     return fake_uow(
         CreateTaskUnitOfWork,
         tasks=tasks,
-        memberships=FakeMemberships(role, others),
+        authorize=authorize_as(role),
+        org_roles=FakeOrgRoles(role, others),
         find_project=find_project,
         allocate_task_number=allocate_task_number,
         enqueue_event=events or Events(),

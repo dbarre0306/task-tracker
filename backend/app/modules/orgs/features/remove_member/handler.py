@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.features.remove_member.unit_of_work import RemoveMemberUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import DomainValidationError, NotFound
 from app.shared.domain.permissions import Action
 
@@ -36,7 +35,7 @@ async def record_member_removed(
 
 async def handle(cmd: RemoveMember, actor: Actor, uow: RemoveMemberUnitOfWork) -> None:
     """Take the user out of the org, which ends their access to it, audited."""
-    await authorize(uow, actor, Action.ORG_MANAGE, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.ORG_MANAGE, org_id=cmd.org_id)
     owners = await uow.memberships.lock_owners(cmd.org_id)
     membership = await uow.memberships.get(cmd.user_id, cmd.org_id)
     if membership is None:

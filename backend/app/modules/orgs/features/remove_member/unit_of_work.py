@@ -4,10 +4,11 @@ from typing import Any
 from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.orgs.domain.repositories import MembershipRepository
 from app.modules.orgs.persistence.repositories import SqlMembershipRepository
-from app.persistence.unit_of_work import UnitOfWork, uow_dependency
+from app.persistence.authorization import AuthUnitOfWork
+from app.persistence.unit_of_work import uow_dependency
 
 
-class RemoveMemberUnitOfWork(UnitOfWork):
+class RemoveMemberUnitOfWork(AuthUnitOfWork):
     @property
     def memberships(self) -> MembershipRepository:
         return self.repo(SqlMembershipRepository)

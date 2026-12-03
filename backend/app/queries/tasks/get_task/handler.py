@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from app.queries.tasks.get_task.model import TaskDetail
 from app.queries.tasks.get_task.unit_of_work import GetTaskUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.authorization import authorize
 from app.shared.domain.errors import NotFound
 from app.shared.domain.permissions import Action
 
@@ -24,5 +23,5 @@ async def handle(cmd: GetTask, actor: Actor, uow: GetTaskUnitOfWork) -> TaskDeta
     project = await uow.find_project(task.project_id) if task is not None else None
     if task is None or project is None:
         raise NotFound("organization")
-    await authorize(uow, actor, Action.ORG_READ, org_id=project.org_id)
+    await uow.authorize(actor, Action.ORG_READ, org_id=project.org_id)
     return task

@@ -1,5 +1,4 @@
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,6 +12,7 @@ from app.modules.tasks.features.delete_task.unit_of_work import DeleteTaskUnitOf
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
+from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
@@ -26,19 +26,6 @@ class FakeTasks:
 
     async def get(self, task_id: uuid.UUID) -> Task | None:
         return self._tasks.get(task_id)
-
-
-@dataclass
-class FakeMembership:
-    role: Role
-
-
-class FakeMemberships:
-    def __init__(self, role: Role | None) -> None:
-        self._role = role
-
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> FakeMembership | None:
-        return FakeMembership(self._role) if self._role is not None else None
 
 
 class Events:
@@ -76,7 +63,7 @@ def _uow(
     return fake_uow(
         DeleteTaskUnitOfWork,
         tasks=FakeTasks(*tasks),
-        memberships=FakeMemberships(role),
+        authorize=authorize_as(role),
         find_project=find_project,
         enqueue_event=events or Events(),
         record_entry=audit or FakeAudit(),
