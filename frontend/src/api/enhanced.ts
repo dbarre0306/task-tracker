@@ -20,6 +20,7 @@ export const api = generatedApi.enhanceEndpoints({
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
     tasksDelete: { invalidatesTags: ['Tasks'] },
+    tasksUpdate: { invalidatesTags: ['Tasks'] },
   },
 })
 
@@ -45,4 +46,5 @@ export const {
   useTasksGetByKeyQuery,
   useTasksCreateMutation,
   useTasksDeleteMutation,
+  useTasksUpdateMutation,
 } = api

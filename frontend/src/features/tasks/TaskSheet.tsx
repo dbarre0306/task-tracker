@@ -1,3 +1,5 @@
+import { Pencil } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
 import { useTasksGetByKeyQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
@@ -9,21 +11,46 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EditTaskForm } from './EditTaskForm'
 import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
 import type { TasksOutletContext } from './TasksPage'
 
 /** The detail sheet over the task list, opened by the task's address; closing returns to the list. */
 export function TaskSheet() {
   const { taskKey = '' } = useParams()
-  const { orgId, listPath } = useOutletContext<TasksOutletContext>()
+  const { orgId, listPath, canWrite } = useOutletContext<TasksOutletContext>()
   const navigate = useNavigate()
-  const { data, isLoading, error } = useTasksGetByKeyQuery({ orgId, key: taskKey })
+  const { data, isLoading, error, refetch } = useTasksGetByKeyQuery({ orgId, key: taskKey })
+  // The task as it was when editing began, frozen so a background refetch can't move the version
+  // the save is checked against (that would silently overwrite someone else's changes).
+  const [editing, setEditing] = useState<TaskDetailOut | null>(null)
+  const reload = async () => (await refetch().unwrap()).task
 
   return (
     <Sheet open onOpenChange={(open) => !open && void navigate(listPath)}>
-      <SheetContent>
-        {data && <TaskDetails task={data.task} />}
+      <SheetContent className="overflow-y-auto">
+        {editing && (
+          <>
+            <SheetHeader className="border-b pb-5">
+              <SheetDescription className="font-heading text-sm font-semibold text-muted-foreground">
+                {editing.key}
+              </SheetDescription>
+              <SheetTitle className="font-heading text-2xl font-semibold">Edit task</SheetTitle>
+            </SheetHeader>
+            <EditTaskForm
+              key={editing.id}
+              task={editing}
+              orgId={orgId}
+              reload={reload}
+              onDone={() => setEditing(null)}
+            />
+          </>
+        )}
+        {data && !editing && (
+          <TaskDetails task={data.task} onEdit={canWrite ? setEditing : undefined} />
+        )}
         {isLoading && <Skeleton className="h-8 w-48" />}
         {error && <TaskError missing={isMissingTask(error)} />}
       </SheetContent>
@@ -50,7 +77,13 @@ function TaskError({ missing }: { missing: boolean }) {
   )
 }
 
-function TaskDetails({ task }: { task: TaskDetailOut }) {
+interface DetailsProps {
+  task: TaskDetailOut
+  /** Set only for people who may edit; without it the sheet is read-only. */
+  onEdit?: (task: TaskDetailOut) => void
+}
+
+function TaskDetails({ task, onEdit }: DetailsProps) {
   return (
     <>
       <SheetHeader className="gap-2 border-b pb-5">
@@ -81,6 +114,14 @@ function TaskDetails({ task }: { task: TaskDetailOut }) {
           {task.description || 'No description'}
         </p>
       </section>
+      {onEdit && (
+        <div className="border-t pt-5">
+          <Button variant="outline" onClick={() => onEdit(task)}>
+            <Pencil aria-hidden />
+            Edit
+          </Button>
+        </div>
+      )}
     </>
   )
 }

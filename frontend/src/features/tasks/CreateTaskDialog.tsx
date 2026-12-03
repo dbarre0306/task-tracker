@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { selectClass } from './formStyles'
 import { createTaskSchema, PRIORITIES, taskDefaults, type CreateTaskValues } from './schemas'
 
 interface Props {
@@ -46,10 +47,6 @@ const FIELD_NAMES: Record<string, keyof CreateTaskValues> = {
   assignee_id: 'assigneeId',
   due_date: 'dueDate',
 }
-
-const selectClass =
-  'h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none ' +
-  'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 function CreateTaskForm({
   orgId,

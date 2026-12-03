@@ -43,6 +43,7 @@ const task = (n: number, over: object = {}) => ({
   assignee: null,
   due_date: null,
   deleted_at: null,
+  version: 1,
   ...over,
 })
 

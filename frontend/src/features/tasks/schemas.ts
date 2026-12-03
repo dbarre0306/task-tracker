@@ -40,3 +40,9 @@ export const taskDefaults: CreateTaskValues = {
   assigneeId: '',
   dueDate: '',
 }
+
+// Mirrors the backend's tasks.update rules: the create fields plus the status.
+export const editTaskSchema = createTaskSchema.extend({
+  status: z.enum(['todo', 'in_progress', 'done', 'cancelled']),
+})
+export type EditTaskValues = z.infer<typeof editTaskSchema>

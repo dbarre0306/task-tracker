@@ -32,6 +32,8 @@ export interface TasksOutletContext {
   orgId: string
   /** Where closing the sheet goes back to. */
   listPath: string
+  /** Whether the user may edit the task (viewers may not). */
+  canWrite: boolean
 }
 
 export function TasksPage() {
@@ -128,7 +130,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
   const [deleting, setDeleting] = useState<DeletableTask | null>(null)
   const basePath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
   // Closing the sheet comes back to the same filters, sort and size.
-  const context: TasksOutletContext = { orgId, listPath: basePath + search }
+  const context: TasksOutletContext = { orgId, listPath: basePath + search, canWrite }
   const show = (next: TableView, replace = false) =>
     setSearchParams(toSearchParams(next), { replace })
   const filtered = hasFilters(view.filters)
