@@ -166,7 +166,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
         <DataTable>
           <thead>
             <tr>
-              <SortHeader column="key" label="Key" view={view} onSort={show} />
+              <SortHeader column="key" label="ID" view={view} onSort={show} />
               <SortHeader column="title" label="Title" view={view} onSort={show} />
               <SortHeader column="assignee" label="Assignee" view={view} onSort={show} />
               <SortHeader column="priority" label="Priority" view={view} onSort={show} />

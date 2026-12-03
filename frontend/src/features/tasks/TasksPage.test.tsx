@@ -76,7 +76,7 @@ describe('TasksPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Key', 'Title', 'Assignee', 'Priority', 'Status', 'Due date', 'Actions'])
+    ).toEqual(['ID', 'Title', 'Assignee', 'Priority', 'Status', 'Due date', 'Actions'])
     expect(await within(table).findByRole('row', { name: /API-2 Task 2/ })).toBeInTheDocument()
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
@@ -143,7 +143,7 @@ describe('TasksPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Key', 'Title', 'Assignee', 'Priority', 'Status', 'Due date'])
+    ).toEqual(['ID', 'Title', 'Assignee', 'Priority', 'Status', 'Due date'])
   })
 
   it("goes to the task list from the project's own address", async () => {
@@ -279,7 +279,7 @@ describe('TasksPage', () => {
       const { router } = renderApp([url])
       const u = userEvent.setup()
       await screen.findByText('Task 2')
-      const header = () => screen.getByRole('button', { name: 'Key' })
+      const header = () => screen.getByRole('button', { name: 'ID' })
 
       await u.click(header())
       await waitFor(() => expect(router.state.location.search).toBe('?sort=key&dir=asc'))
