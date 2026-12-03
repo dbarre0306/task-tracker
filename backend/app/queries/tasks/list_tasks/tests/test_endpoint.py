@@ -93,7 +93,8 @@ async def test_each_task_has_all_its_details(db_client: AsyncClient) -> None:
     listed = (await _list(db_client, owner, project_id)).json()["tasks"]
 
     expected = {k: v for k, v in created.json()["task"].items() if k != "assignee_id"}
-    assert listed == [{**expected, "assignee": {"id": str(owner.id), "name": "Al"}}]
+    assignee = {"id": str(owner.id), "name": "Al"}
+    assert listed == [{**expected, "assignee": assignee, "deleted_at": None}]
 
 
 async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
@@ -281,3 +282,46 @@ async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
     r = await _list(db_client, owner, project_id)
 
     assert r.json() == {"ok": True, "tasks": [], "has_more": False}
+
+
+async def test_an_owner_can_list_only_the_deleted_tasks(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 4)]
+    await _delete(db_client, owner, ids[1])
+
+    r = await _list(db_client, owner, project_id, deleted="true")
+
+    assert r.status_code == 200
+    listed = r.json()["tasks"]
+    assert [t["key"] for t in listed] == ["API-2"]
+    assert listed[0]["deleted_at"] is not None
+    live = (await _list(db_client, owner, project_id)).json()["tasks"]
+    assert [t["key"] for t in live] == ["API-3", "API-1"]
+
+
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
+async def test_contributors_and_viewers_may_not_list_deleted_tasks(
+    db_client: AsyncClient, role: Role
+) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    member = await register_and_login(db_client)
+    await _join(org_id, member, role)
+
+    r = await _list(db_client, member, project_id, deleted="true")
+
+    assert r.status_code == 403
+    assert r.json()["error"] == "permission_denied"
+
+
+async def test_a_deleted_task_cannot_be_deleted_again(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, project_id, "Gone")
+    await _delete(db_client, owner, task_id)
+
+    r = await db_client.post("/api/tasks.delete", json={"task_id": task_id}, headers=owner.headers)
+
+    assert r.status_code == 404

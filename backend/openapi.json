@@ -881,6 +881,18 @@
               }
             ]
           },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -942,7 +954,8 @@
           "priority",
           "reporter_id",
           "assignee",
-          "due_date"
+          "due_date",
+          "deleted_at"
         ],
         "title": "TaskListItemOut",
         "type": "object"
@@ -3528,6 +3541,16 @@
               "maxLength": 200,
               "title": "Search",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Deleted",
+              "type": "boolean"
             }
           },
           {

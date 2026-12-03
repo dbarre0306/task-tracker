@@ -42,6 +42,7 @@ export function TasksPage() {
         orgSlug={org.slug}
         projectKey={projectKey}
         canWrite={org.role !== 'viewer'}
+        isOwner={org.role === 'owner'}
       />
     )
   }
@@ -61,13 +62,23 @@ interface ProjectProps {
   orgSlug: string
   projectKey: string
   canWrite: boolean
+  /** Only owners may see the deleted tasks. */
+  isOwner: boolean
 }
 
-function ProjectTasks({ orgId, orgSlug, projectKey, canWrite }: ProjectProps) {
+function ProjectTasks({ orgId, orgSlug, projectKey, canWrite, isOwner }: ProjectProps) {
   const { data, isLoading, error } = useProjectsGetQuery({ orgId, key: projectKey })
 
   if (data) {
-    return <TasksList orgId={orgId} orgSlug={orgSlug} project={data.project} canWrite={canWrite} />
+    return (
+      <TasksList
+        orgId={orgId}
+        orgSlug={orgSlug}
+        project={data.project}
+        canWrite={canWrite}
+        isOwner={isOwner}
+      />
+    )
   }
   if (isLoading) return <Skeleton className="h-8 w-48" />
   if (isMissingProject(error)) return <NotFoundPage />
@@ -89,13 +100,14 @@ interface ListProps {
   orgSlug: string
   project: { id: string; key: string; name: string }
   canWrite: boolean
+  isOwner: boolean
 }
 
-function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
+function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
-  const view = parseTableView(searchParams)
-  const { search: text, status, priority, assignee } = view.filters
+  const view = parseTableView(searchParams, isOwner)
+  const { search: text, status, priority, assignee, deleted } = view.filters
   const { data, isLoading, isError } = useTasksListQuery({
     projectId: project.id,
     // Unset filters are left out of the request rather than sent empty.
@@ -103,6 +115,7 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
     status,
     priority,
     assignee,
+    deleted,
     sort: view.sort,
     dir: view.dir,
     limit: view.rows,
@@ -130,6 +143,7 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
       )}
       <TaskFilterBar
         orgId={orgId}
+        canSeeDeleted={isOwner}
         filters={view.filters}
         onChange={(filters, typing) => show(withFilters(view, filters), typing)}
       />
@@ -222,6 +236,8 @@ function formatDueDate(dueDate: string | null): string {
   return dueDate ? new Date(`${dueDate}T00:00:00`).toLocaleDateString() : '—'
 }
 
+const isDeleted = (task: TaskListItemOut) => task.deleted_at !== null
+
 function Assignee({ task }: { task: TaskListItemOut }) {
   if (task.assignee) return <>{task.assignee.name}</>
   return <span className="text-muted-foreground">Unassigned</span>
@@ -240,11 +256,16 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
   return (
     <>
       {tasks.map((t) => (
-        <tr key={t.id} className="border-b">
+        <tr key={t.id} className={isDeleted(t) ? 'border-b text-muted-foreground' : 'border-b'}>
           <td className="py-2 font-mono">
-            <Link to={`${basePath}/${t.key}${search}`} className="hover:underline">
-              {t.key}
-            </Link>
+            {/* The detail sheet only opens live tasks, so a deleted one's key is plain text. */}
+            {isDeleted(t) ? (
+              t.key
+            ) : (
+              <Link to={`${basePath}/${t.key}${search}`} className="hover:underline">
+                {t.key}
+              </Link>
+            )}
           </td>
           <td className="py-2">{t.title}</td>
           <td className="max-w-md whitespace-pre-wrap break-words py-2">{t.description}</td>
@@ -256,12 +277,15 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
           <td className="py-2">{formatDueDate(t.due_date)}</td>
           {onDelete && (
             <td className="py-2 text-right">
-              <RowActionButton
-                icon={Trash2}
-                tooltip="Delete"
-                label={`Delete ${t.key}`}
-                onClick={() => onDelete(t)}
-              />
+              {/* A deleted task cannot be deleted again. */}
+              {!isDeleted(t) && (
+                <RowActionButton
+                  icon={Trash2}
+                  tooltip="Delete"
+                  label={`Delete ${t.key}`}
+                  onClick={() => onDelete(t)}
+                />
+              )}
             </td>
           )}
         </tr>

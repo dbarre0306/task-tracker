@@ -40,9 +40,17 @@ SORT_EXPRESSIONS: dict[TaskSort, Any] = {
 }
 
 
+def is_live() -> ColumnElement[bool]:
+    return tasks.c.deleted_at.is_(None)
+
+
+def is_deleted() -> ColumnElement[bool]:
+    return tasks.c.deleted_at.is_not(None)
+
+
 def filter_conditions(filters: TaskFilter) -> list[ColumnElement[bool]]:
-    """The `WHERE` terms for the filters that are set; an empty filter adds none."""
-    conditions: list[ColumnElement[bool]] = []
+    """The `WHERE` terms: live or deleted tasks, then one term per filter that is set."""
+    conditions: list[ColumnElement[bool]] = [is_deleted() if filters.deleted else is_live()]
     if filters.status is not None:
         conditions.append(tasks.c.status == filters.status.value)
     if filters.priority is not None:
@@ -95,13 +103,10 @@ class SqlTaskListQuery:
                 tasks.c.assignee_id,
                 users.c.full_name.label("assignee_name"),
                 tasks.c.due_date,
+                tasks.c.deleted_at,
             )
             .select_from(tasks.outerjoin(users, users.c.id == tasks.c.assignee_id))
-            .where(
-                tasks.c.project_id == project_id,
-                tasks.c.deleted_at.is_(None),
-                *filter_conditions(filters),
-            )
+            .where(tasks.c.project_id == project_id, *filter_conditions(filters))
             # Numbers are unique within a project, so ending on one makes the order total.
             .order_by(ordered.nulls_last(), tasks.c.number.asc())
             .limit(limit + 1)

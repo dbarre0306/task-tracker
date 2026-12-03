@@ -15,13 +15,15 @@ const selectClass =
 
 interface Props {
   orgId: string
+  /** Offer the "Deleted only" toggle (owners only). */
+  canSeeDeleted: boolean
   filters: TaskFilters
   /** `typing` is set for search keystrokes, so they replace the address instead of piling up. */
   onChange: (filters: TaskFilters, typing?: boolean) => void
 }
 
 /** The search box and the status, priority and assignee filters above the task table. */
-export function TaskFilterBar({ orgId, filters, onChange }: Props) {
+export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props) {
   const { data } = useOrgsListMembersQuery({ orgId })
   const members = [...(data?.members ?? [])].sort((a, b) => a.full_name.localeCompare(b.full_name))
   const set = (changed: Partial<TaskFilters>) => onChange({ ...filters, ...changed })
@@ -72,6 +74,17 @@ export function TaskFilterBar({ orgId, filters, onChange }: Props) {
           </option>
         ))}
       </select>
+      {canSeeDeleted && (
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={!!filters.deleted}
+            onChange={(e) => set({ deleted: e.target.checked || undefined })}
+          />
+          Deleted only
+        </label>
+      )}
       {hasFilters(filters) && (
         <Button variant="ghost" size="sm" onClick={() => onChange(NO_FILTERS)}>
           Clear filters

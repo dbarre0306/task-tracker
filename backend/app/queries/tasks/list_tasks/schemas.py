@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -18,6 +18,7 @@ class TasksListRequest(RpcRequest):
 
     Each filter left out lets every task through. `assignee` is a user id or `unassigned`;
     `search` is matched, ignoring case, against the key, title and description.
+    `deleted` (owners only) lists only the deleted tasks.
     """
 
     project_id: uuid.UUID
@@ -25,12 +26,13 @@ class TasksListRequest(RpcRequest):
     priority: Priority | None = None
     assignee: uuid.UUID | Literal["unassigned"] | None = None
     search: SearchText = ""
+    deleted: bool = False
     sort: TaskSort = TaskSort.KEY
     dir: SortDirection = SortDirection.DESC
     limit: int = Field(default=25, ge=1, le=100)
 
     def filters(self) -> TaskFilter:
-        return TaskFilter(self.status, self.priority, self.assignee, self.search)
+        return TaskFilter(self.status, self.priority, self.assignee, self.search, self.deleted)
 
 
 class AssigneeOut(BaseModel):
@@ -50,6 +52,7 @@ class TaskListItemOut(BaseModel):
     reporter_id: uuid.UUID
     assignee: AssigneeOut | None
     due_date: date | None
+    deleted_at: datetime | None
 
 
 class TasksListResponse(OkResponse):

@@ -27,11 +27,14 @@ export interface TaskFilters {
   priority?: Priority
   /** A user id, or `UNASSIGNED`. */
   assignee?: string
+  /** List only the deleted tasks instead of the live ones (owners only). */
+  deleted?: boolean
 }
 
 /**
  * What the address says about the table:
- * `?search=login&status=todo&priority=high&assignee=<id>&sort=title&dir=asc&rows=50`.
+ * `?search=login&status=todo&priority=high&assignee=<id>&deleted=true&sort=title&dir=asc
+ * &rows=50`.
  */
 export interface TableView {
   filters: TaskFilters
@@ -62,10 +65,17 @@ const isAssignee = (value: string | null): value is string =>
   value === UNASSIGNED || (value !== null && UUID_PATTERN.test(value))
 
 export const hasFilters = (filters: TaskFilters) =>
-  filters.search !== '' || !!filters.status || !!filters.priority || !!filters.assignee
+  filters.search !== '' ||
+  !!filters.status ||
+  !!filters.priority ||
+  !!filters.assignee ||
+  !!filters.deleted
 
-/** Filters the server would reject are read as not set, so a bad address still shows tasks. */
-function parseFilters(params: URLSearchParams): TaskFilters {
+/**
+ * Filters the server would reject are read as not set, so a bad address still shows tasks; that
+ * includes the deleted tasks for someone who may not see them.
+ */
+function parseFilters(params: URLSearchParams, canSeeDeleted: boolean): TaskFilters {
   const status = params.get('status')
   const priority = params.get('priority')
   const assignee = params.get('assignee')
@@ -74,6 +84,7 @@ function parseFilters(params: URLSearchParams): TaskFilters {
     ...(isStatus(status) && { status }),
     ...(isPriority(priority) && { priority }),
     ...(isAssignee(assignee) && { assignee }),
+    ...(canSeeDeleted && params.get('deleted') === 'true' && { deleted: true }),
   }
 }
 
@@ -84,9 +95,9 @@ function parseRows(value: string | null): number {
   return Math.min(MAX_ROWS, Math.ceil(rows / PAGE_SIZE) * PAGE_SIZE)
 }
 
-export function parseTableView(params: URLSearchParams): TableView {
+export function parseTableView(params: URLSearchParams, canSeeDeleted: boolean): TableView {
   const sort = params.get('sort')
-  const filters = parseFilters(params)
+  const filters = parseFilters(params, canSeeDeleted)
   const rows = parseRows(params.get('rows'))
   if (!isSort(sort)) return { ...DEFAULT_VIEW, filters, rows }
   return { filters, sort, dir: params.get('dir') === 'desc' ? 'desc' : 'asc', rows }
@@ -95,11 +106,12 @@ export function parseTableView(params: URLSearchParams): TableView {
 /** Unset filters and the default order stay out of the address; a bare one is the default. */
 export function toSearchParams(view: TableView): URLSearchParams {
   const params = new URLSearchParams()
-  const { search, status, priority, assignee } = view.filters
+  const { search, status, priority, assignee, deleted } = view.filters
   if (search) params.set('search', search)
   if (status) params.set('status', status)
   if (priority) params.set('priority', priority)
   if (assignee) params.set('assignee', assignee)
+  if (deleted) params.set('deleted', 'true')
   if (!isDefaultOrder(view)) {
     params.set('sort', view.sort)
     params.set('dir', view.dir)

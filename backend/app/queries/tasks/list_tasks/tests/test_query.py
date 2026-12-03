@@ -103,6 +103,7 @@ async def test_each_item_has_all_the_task_columns(db_session: AsyncSession) -> N
             reporter_id=project.reporter_id,
             assignee=Assignee(ada.id, "Ada Lovelace"),
             due_date=date(2030, 1, 31),
+            deleted_at=None,
         )
     ]
 
@@ -307,3 +308,28 @@ async def test_filters_combine_with_the_sort_and_limit(db_session: AsyncSession)
     assert await project.list(
         TaskSort.TITLE, SortDirection.ASC, limit=2, filters=TaskFilter(text="bug")
     ) == ([2, 1], True)
+
+
+async def test_deleted_lists_only_the_deleted_tasks_and_says_when_they_were_deleted(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session, 1, 2, 3, 4)
+    deleted_at = datetime(2030, 2, 1, 12, tzinfo=UTC)
+    await db_session.execute(
+        update(tasks)
+        .where(tasks.c.project_id == project.id, tasks.c.number.in_([2, 3]))
+        .values(deleted_at=deleted_at)
+    )
+
+    items, _ = await project.query.list_for_project(
+        project.id,
+        filters=TaskFilter(deleted=True),
+        sort=TaskSort.KEY,
+        direction=SortDirection.DESC,
+        limit=25,
+    )
+
+    assert [(i.number, i.deleted_at) for i in items] == [(3, deleted_at), (2, deleted_at)]
+    assert await _filter(project, TaskFilter()) == [4, 1]
+    assert await _filter(project, TaskFilter(deleted=True, text="Task 2")) == [2]
+    assert await _filter(project, TaskFilter(deleted=True, text="Task 1")) == []

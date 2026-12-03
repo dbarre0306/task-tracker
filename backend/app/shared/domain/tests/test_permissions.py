@@ -28,5 +28,11 @@ def test_member_cannot_delete_projects_or_manage_org() -> None:
     assert not Role.CONTRIBUTOR.can(Action.ORG_MANAGE)
 
 
+def test_only_owners_see_deleted_tasks() -> None:
+    assert Role.OWNER.can(Action.TASK_VIEW_DELETED)
+    assert not Role.CONTRIBUTOR.can(Action.TASK_VIEW_DELETED)
+    assert not Role.VIEWER.can(Action.TASK_VIEW_DELETED)
+
+
 def test_role_values_are_stored_names() -> None:
     assert [r.value for r in Role] == ["owner", "contributor", "viewer"]

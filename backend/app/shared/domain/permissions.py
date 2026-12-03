@@ -9,6 +9,7 @@ class Action(StrEnum):
     COMMENT_WRITE = "comment:write"
     PROJECT_WRITE = "project:write"
     PROJECT_DELETE = "project:delete"
+    TASK_VIEW_DELETED = "task:view_deleted"
     ORG_MANAGE = "org:manage"  # members, webhooks, audit log
 
 

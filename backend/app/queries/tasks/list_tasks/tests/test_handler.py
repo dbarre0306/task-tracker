@@ -15,7 +15,7 @@ from app.queries.tasks.list_tasks.model import (
 )
 from app.queries.tasks.list_tasks.unit_of_work import ListTasksUnitOfWork
 from app.shared.actor import Actor
-from app.shared.domain.errors import NotFound
+from app.shared.domain.errors import NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
 from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
@@ -62,6 +62,7 @@ def _task(
         reporter_id=uuid.uuid4(),
         assignee=Assignee(uuid.uuid4(), assignee_name) if assignee_name else None,
         due_date=None,
+        deleted_at=None,
     )
 
 
@@ -137,3 +138,23 @@ async def test_returns_the_tasks_with_their_assignee_names_as_the_query_gave_the
         "Ada Lovelace",
         None,
     ]
+
+
+@pytest.mark.parametrize("role", [Role.VIEWER, Role.CONTRIBUTOR])
+async def test_only_owners_may_list_deleted_tasks(role: Role) -> None:
+    fake = FakeTaskList(_task(1))
+
+    with pytest.raises(PermissionDenied):
+        await handler.handle(_list(filters=TaskFilter(deleted=True)), ACTOR, _uow(fake, role=role))
+    assert fake.asked is None
+
+
+async def test_an_owner_lists_deleted_tasks() -> None:
+    fake = FakeTaskList(_task(1))
+
+    page = await handler.handle(
+        _list(filters=TaskFilter(deleted=True)), ACTOR, _uow(fake, role=Role.OWNER)
+    )
+
+    assert fake.asked is not None and fake.asked[0].deleted is True
+    assert len(page.tasks) == 1

@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
 
@@ -33,13 +33,15 @@ class TaskFilter:
     """Which tasks the table shows; every field left empty lets all tasks through.
 
     `assignee` is a user's id, or `UNASSIGNED` for the tasks nobody is assigned to. `text` is
-    matched, ignoring case, anywhere in the key, title or description.
+    matched, ignoring case, anywhere in the key, title or description. `deleted` lists only
+    the deleted tasks instead of the live ones.
     """
 
     status: TaskStatus | None = None
     priority: Priority | None = None
     assignee: uuid.UUID | Literal["unassigned"] | None = None
     text: str = ""
+    deleted: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class TaskListItem:
     reporter_id: uuid.UUID
     assignee: Assignee | None
     due_date: date | None
+    deleted_at: datetime | None
 
 
 class TaskListQuery(Protocol):
@@ -77,7 +80,9 @@ class TaskListQuery(Protocol):
         direction: SortDirection,
         limit: int,
     ) -> tuple[list[TaskListItem], bool]:
-        """The first `limit` undeleted tasks of the project that pass `filters`, in that order.
+        """The first `limit` tasks of the project that pass `filters`, in that order.
+
+        Only live tasks, or with `filters.deleted` only deleted ones (`deleted_at` says when).
 
         Title and assignee name sort case-insensitively; status and priority sort by their
         meaning (todo before done, low before urgent), not alphabetically. Tasks with no assignee

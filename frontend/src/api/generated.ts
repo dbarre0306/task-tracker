@@ -190,6 +190,7 @@ const injectedRtkApi = api.injectEndpoints({
           priority: queryArg.priority,
           assignee: queryArg.assignee,
           search: queryArg.search,
+          deleted: queryArg.deleted,
           sort: queryArg.sort,
           dir: queryArg.dir,
           limit: queryArg.limit,
@@ -327,6 +328,7 @@ export type TasksListApiArg = {
   priority?: Priority | null;
   assignee?: string | "unassigned" | null;
   search?: string;
+  deleted?: boolean;
   sort?: TaskSort;
   dir?: SortDirection;
   limit?: number;
@@ -556,6 +558,7 @@ export type TasksGetByKeyResponse = {
 };
 export type TaskListItemOut = {
   assignee: AssigneeOut | null;
+  deleted_at: string | null;
   description: string;
   due_date: string | null;
   id: string;

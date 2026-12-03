@@ -42,6 +42,7 @@ const task = (n: number, over: object = {}) => ({
   reporter_id: ada.user_id,
   assignee: null,
   due_date: null,
+  deleted_at: null,
   ...over,
 })
 
@@ -486,6 +487,71 @@ describe('TasksPage', () => {
         expect(router.state.location.search).toBe('?priority=low&sort=title&dir=asc'),
       )
     })
+  })
+
+  describe('deleted tasks', () => {
+    const gone = task(2, { title: 'Gone', deleted_at: '2026-12-01T10:00:00Z' })
+    const asked = (role = 'owner') => {
+      const calls: URLSearchParams[] = []
+      server.use(
+        ...base(role),
+        http.get('/api/tasks.list', ({ request }) => {
+          const params = new URL(request.url).searchParams
+          calls.push(params)
+          const deleted = params.get('deleted') === 'true'
+          return HttpResponse.json(page(deleted ? [gone] : [task(3), task(1)]))
+        }),
+      )
+      return calls
+    }
+
+    it('an owner switches to only the deleted tasks, with the toggle in the address', async () => {
+      const calls = asked()
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await screen.findByText('Task 3')
+      expect(calls[0].get('deleted')).toBeNull()
+      expect(screen.queryByText('Gone')).not.toBeInTheDocument()
+
+      await u.click(screen.getByRole('checkbox', { name: 'Deleted only' }))
+      await waitFor(() => expect(router.state.location.search).toBe('?deleted=true'))
+      expect(await screen.findByRole('row', { name: /API-2 Gone/ })).toBeInTheDocument()
+      expect(calls.at(-1)?.get('deleted')).toBe('true')
+      expect(screen.queryByText('Task 3')).not.toBeInTheDocument()
+      expect(screen.queryByText('Task 1')).not.toBeInTheDocument()
+    })
+
+    it('a deleted task has no delete button and does not open the detail sheet', async () => {
+      asked()
+      renderApp([`${url}?deleted=true`])
+      const row = await screen.findByRole('row', { name: /API-2 Gone/ })
+      expect(within(row).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+      expect(within(row).queryByRole('link')).not.toBeInTheDocument()
+    })
+
+    it('opens a copied address with the toggle on, and clears it with the rest', async () => {
+      asked()
+      const { router } = renderApp([`${url}?deleted=true`])
+      const u = userEvent.setup()
+      const toggle = await screen.findByRole('checkbox', { name: 'Deleted only' })
+      expect(toggle).toBeChecked()
+      await u.click(screen.getByRole('button', { name: /clear filters/i }))
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+      expect(await screen.findByText('Task 3')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Deleted only' })).not.toBeChecked()
+    })
+
+    it.each(['contributor', 'viewer'])(
+      'a %s has no toggle and never asks for them, even from the address',
+      async (role) => {
+        const calls = asked(role)
+        renderApp([`${url}?deleted=true`])
+        await screen.findByText('Task 3')
+        expect(calls[0].get('deleted')).toBeNull()
+        expect(screen.queryByRole('checkbox', { name: 'Deleted only' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
+      },
+    )
   })
 
   describe('creating', () => {
