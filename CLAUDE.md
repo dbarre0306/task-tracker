@@ -90,13 +90,14 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
-  `members`, `projects`: the project list with create, rename and delete (a project's own
-  address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
+  `members`, `projects`: the project list with search, sort, create, rename and delete (a
+  project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
-  shared pieces (`RowActionButton`, `DataTable`, `KeyStamp`, `PlaceLink`) in `src/components`.
+  shared pieces (`RowActionButton`, `DataTable`, `SortHeader`, `SearchBox`, `KeyStamp`,
+  `PlaceLink`) in `src/components`.
 - Theme tokens are in `src/index.css`: paper/ink, a slate `sidebar` rail and one marigold `signal`
   used only for "you are here" and focus. Headings use `font-heading` (Bricolage Grotesque).
   The rail renders once (aside on `lg`+, drawer below), so tests never see duplicate nav links.

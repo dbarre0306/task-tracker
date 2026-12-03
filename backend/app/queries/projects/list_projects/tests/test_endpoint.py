@@ -65,34 +65,19 @@ async def test_every_member_lists_the_projects_alphabetically(
     assert {p["org_id"] for p in body["projects"]} == {org_id}
 
 
-async def test_pages_through_the_list_until_no_cursor_is_left(db_client: AsyncClient) -> None:
+async def test_search_sort_and_limit_shape_the_list(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
     for key in ("EE", "BB", "DD", "AA", "CC"):
         await _create(db_client, owner, org_id, key)
 
-    seen: list[list[str]] = []
-    cursor = ""
-    while True:
-        body = (await _list(db_client, owner, org_id, limit=2, cursor=cursor)).json()
-        seen.append([p["key"] for p in body["projects"]])
-        cursor = body["response_metadata"]["next_cursor"]
-        if not cursor:
-            break
+    by_name = (await _list(db_client, owner, org_id, sort="name", dir="desc", limit=2)).json()
+    searched = (await _list(db_client, owner, org_id, search="  project d ")).json()
+    everything = (await _list(db_client, owner, org_id, limit=5)).json()
 
-    assert seen == [["AA", "BB"], ["CC", "DD"], ["EE"]]
-
-
-async def test_exact_fit_last_page_has_no_cursor(db_client: AsyncClient) -> None:
-    owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    for key in ("AA", "BB"):
-        await _create(db_client, owner, org_id, key)
-
-    body = (await _list(db_client, owner, org_id, limit=2)).json()
-
-    assert [p["key"] for p in body["projects"]] == ["AA", "BB"]
-    assert body["response_metadata"] == {"next_cursor": ""}
+    assert ([p["key"] for p in by_name["projects"]], by_name["has_more"]) == (["EE", "DD"], True)
+    assert [p["key"] for p in searched["projects"]] == ["DD"]
+    assert everything["has_more"] is False
 
 
 @pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 101}])
@@ -105,15 +90,16 @@ async def test_out_of_range_limit_is_422(db_client: AsyncClient, params: dict[st
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("cursor", ["%%%garbage", "bm90LWpzb24", "WzFd"])
-async def test_bad_cursor_is_rejected(db_client: AsyncClient, cursor: str) -> None:
+@pytest.mark.parametrize(
+    "params", [{"sort": "created_at"}, {"dir": "up"}, {"search": "x" * 201}, {"cursor": "abc"}]
+)
+async def test_bad_params_are_422(db_client: AsyncClient, params: dict[str, str]) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
 
-    r = await _list(db_client, owner, org_id, cursor=cursor)
+    r = await _list(db_client, owner, org_id, **params)
 
-    assert 400 <= r.status_code < 500
-    assert r.json()["error"] == "invalid_cursor"
+    assert r.status_code == 422
 
 
 async def test_org_without_projects_lists_none(db_client: AsyncClient) -> None:
@@ -170,9 +156,7 @@ async def test_missing_or_malformed_org_id_is_422(db_client: AsyncClient) -> Non
     assert missing.status_code == malformed.status_code == 422
 
 
-async def test_deleted_projects_drop_out_of_the_list_and_its_pages(
-    db_client: AsyncClient,
-) -> None:
+async def test_deleted_projects_drop_out_of_the_list(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
     for key in ("API", "OPS", "WEB"):
@@ -182,13 +166,7 @@ async def test_deleted_projects_drop_out_of_the_list_and_its_pages(
     )
     assert deleted.status_code == 200
 
-    first = (await _list(db_client, owner, org_id, limit=1)).json()
-    second = (
-        await _list(
-            db_client, owner, org_id, limit=1, cursor=first["response_metadata"]["next_cursor"]
-        )
-    ).json()
+    body = (await _list(db_client, owner, org_id, limit=2)).json()
 
-    assert [p["key"] for p in first["projects"]] == ["API"]
-    assert [p["key"] for p in second["projects"]] == ["WEB"]
-    assert second["response_metadata"]["next_cursor"] == ""
+    assert [p["key"] for p in body["projects"]] == ["API", "WEB"]
+    assert body["has_more"] is False

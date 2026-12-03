@@ -4,13 +4,33 @@ Core selects bypass the ORM soft-delete listener, so `projects.deleted_at` is fi
 """
 
 import uuid
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.projects.persistence.tables import projects
-from app.persistence.keyset import after, encode_cursor, parse_cursor
-from app.queries.projects.list_projects.model import ProjectListItem
+from app.queries.projects.list_projects.model import ProjectListItem, ProjectSort, SortDirection
+
+SORT_EXPRESSIONS: dict[ProjectSort, Any] = {
+    ProjectSort.KEY: projects.c.key,
+    ProjectSort.NAME: func.lower(projects.c.name),
+}
+
+
+def filter_conditions(org_id: uuid.UUID, text: str) -> list[ColumnElement[bool]]:
+    """The org's live projects, narrowed to those matching `text` when there is one."""
+    conditions = [projects.c.org_id == org_id, projects.c.deleted_at.is_(None)]
+    if text:
+        conditions.append(matches_text(text))
+    return conditions
+
+
+def matches_text(text: str) -> ColumnElement[bool]:
+    """The key or name holds `text`, ignoring case; `%` and `_` match literally."""
+    return or_(
+        *(column.icontains(text, autoescape=True) for column in (projects.c.key, projects.c.name))
+    )
 
 
 class SqlProjectListQuery:
@@ -18,19 +38,22 @@ class SqlProjectListQuery:
         self._session = session
 
     async def list_for_org(
-        self, org_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[ProjectListItem], str]:
-        # Keys are unique within an org, so the key alone is a total order.
+        self,
+        org_id: uuid.UUID,
+        *,
+        text: str,
+        sort: ProjectSort,
+        direction: SortDirection,
+        limit: int,
+    ) -> tuple[list[ProjectListItem], bool]:
+        expression = SORT_EXPRESSIONS[sort]
+        ordered = expression.desc() if direction is SortDirection.DESC else expression.asc()
         stmt = (
             select(projects.c.id, projects.c.org_id, projects.c.key, projects.c.name)
-            .where(projects.c.org_id == org_id, projects.c.deleted_at.is_(None))
-            .order_by(projects.c.key)
+            .where(*filter_conditions(org_id, text))
+            # Keys are unique within an org, so ending on the key makes the order total.
+            .order_by(ordered, projects.c.key.asc())
             .limit(limit + 1)
         )
-        if cursor:
-            stmt = stmt.where(after([projects.c.key], parse_cursor(cursor, str), [False]))
         rows = (await self._session.execute(stmt)).mappings().all()
-        page = [ProjectListItem(**row) for row in rows[:limit]]
-        if len(rows) <= limit:
-            return page, ""
-        return page, encode_cursor([page[-1].key])
+        return [ProjectListItem(**row) for row in rows[:limit]], len(rows) > limit

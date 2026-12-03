@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
@@ -8,6 +8,7 @@ import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { KeyStamp } from '@/components/KeyStamp'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
+import { SortHeader } from '@/components/SortHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
@@ -168,12 +169,12 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
         <DataTable>
           <thead>
             <tr>
-              <SortHeader column="key" label="ID" view={view} onSort={show} />
-              <SortHeader column="title" label="Title" view={view} onSort={show} />
-              <SortHeader column="assignee" label="Assignee" view={view} onSort={show} />
-              <SortHeader column="priority" label="Priority" view={view} onSort={show} />
-              <SortHeader column="status" label="Status" view={view} onSort={show} />
-              <SortHeader column="due_date" label="Due date" view={view} onSort={show} />
+              <SortColumn column="key" label="ID" view={view} onSort={show} />
+              <SortColumn column="title" label="Title" view={view} onSort={show} />
+              <SortColumn column="assignee" label="Assignee" view={view} onSort={show} />
+              <SortColumn column="priority" label="Priority" view={view} onSort={show} />
+              <SortColumn column="status" label="Status" view={view} onSort={show} />
+              <SortColumn column="due_date" label="Due date" view={view} onSort={show} />
               {canWrite && (
                 <th className={TH}>
                   <span className="sr-only">Actions</span>
@@ -213,32 +214,21 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
   )
 }
 
-interface HeaderProps {
+interface ColumnProps {
   column: TaskSort
   label: string
   view: TableView
   onSort: (next: TableView) => void
 }
 
-/** A column header that sorts by its column and shows which way it is sorted. */
-function SortHeader({ column, label, view, onSort }: HeaderProps) {
-  const sorted = view.sort === column
-  const ariaSort = sorted ? (view.dir === 'asc' ? 'ascending' : 'descending') : 'none'
+function SortColumn({ column, label, view, onSort }: ColumnProps) {
+  const sorted = view.sort === column ? view.dir : undefined
   return (
-    <th aria-sort={ariaSort} className={TH}>
-      <button
-        type="button"
-        className={cn(
-          '-mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 whitespace-nowrap',
-          'outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-          sorted && 'text-foreground',
-        )}
-        onClick={() => onSort(afterHeaderClick(view, column))}
-      >
-        {label}
-        {sorted && (view.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-      </button>
-    </th>
+    <SortHeader
+      label={label}
+      sorted={sorted}
+      onSort={() => onSort(afterHeaderClick(view, column))}
+    />
   )
 }
 

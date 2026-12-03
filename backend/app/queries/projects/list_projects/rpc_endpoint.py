@@ -11,7 +11,6 @@ from app.queries.projects.list_projects.schemas import (
 from app.queries.projects.list_projects.unit_of_work import ListProjectsUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
-from app.shared.http.pagination import ResponseMetadata
 from app.shared.http.rpc import rpc_get
 
 router = APIRouter()
@@ -23,9 +22,9 @@ async def projects_list(
     uow: ListProjectsUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsListResponse:
-    cmd = handler.ListProjects(params.org_id, params.cursor, params.limit)
+    cmd = handler.ListProjects(params.org_id, params.search, params.sort, params.dir, params.limit)
     page = await handler.handle(cmd, actor, uow)
     return ProjectsListResponse(
         projects=[ProjectOut.model_validate(p, from_attributes=True) for p in page.projects],
-        response_metadata=ResponseMetadata(next_cursor=page.next_cursor),
+        has_more=page.has_more,
     )

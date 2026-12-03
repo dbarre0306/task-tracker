@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
 import { useOrgsListMembersQuery } from '@/api/enhanced'
 import type { Priority, TaskStatus } from '@/api/generated'
+import { SearchBox } from '@/components/SearchBox'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { PRIORITIES, STATUSES } from './schemas'
 import { NO_FILTERS, SEARCH_MAX, UNASSIGNED, hasFilters, type TaskFilters } from './tableView'
-
-/** How long typing pauses before the search goes into the address. */
-export const SEARCH_DELAY_MS = 300
 
 const selectClass =
   'h-9 rounded-lg border border-input bg-surface px-2.5 text-sm outline-none ' +
@@ -31,6 +27,9 @@ export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props
   return (
     <div role="search" className="flex flex-wrap items-center gap-2">
       <SearchBox
+        label="Search tasks"
+        placeholder="Search ID or title"
+        maxLength={SEARCH_MAX}
         search={filters.search}
         onSearch={(search) => onChange({ ...filters, search }, true)}
       />
@@ -91,49 +90,5 @@ export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props
         </Button>
       )}
     </div>
-  )
-}
-
-interface SearchProps {
-  /** The search in the address. */
-  search: string
-  onSearch: (search: string) => void
-}
-
-/** A search box that applies what is typed once typing pauses. */
-function SearchBox({ search, onSearch }: SearchProps) {
-  const [draft, setDraft] = useState(search)
-  const [applied, setApplied] = useState(search)
-  // The address changed by itself (Clear filters, back button): show its search. A change that
-  // is just this box's own typing, trimmed, leaves the draft alone so a trailing space survives.
-  if (search !== applied) {
-    setApplied(search)
-    if (search !== draft.trim()) setDraft(search)
-  }
-
-  // The latest callback, so a re-render (new data, say) neither restarts the wait nor applies
-  // the search on top of filters that have since changed.
-  const onSearchRef = useRef(onSearch)
-  useEffect(() => {
-    onSearchRef.current = onSearch
-  })
-
-  useEffect(() => {
-    const next = draft.trim()
-    if (next === search) return
-    const timer = setTimeout(() => onSearchRef.current(next), SEARCH_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [draft, search])
-
-  return (
-    <Input
-      type="search"
-      aria-label="Search tasks"
-      placeholder="Search ID or title"
-      className="w-72 max-w-full"
-      maxLength={SEARCH_MAX}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-    />
   )
 }

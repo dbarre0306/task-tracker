@@ -20,6 +20,22 @@ const api = {
 }
 const web = { ...api, id: '00000000-0000-4000-8000-000000000102', key: 'WEB', name: 'Website' }
 
+/**
+ * Serves `all` as if a page of 25 were `perPage` projects, so a few fixtures fill several pages;
+ * `limits` records each `limit` asked for.
+ */
+const sized = (all: unknown[], perPage: number, limits: string[] = []) =>
+  http.get('/api/projects.list', ({ request }) => {
+    const limit = new URL(request.url).searchParams.get('limit') ?? '25'
+    limits.push(limit)
+    const rows = (Number(limit) / 25) * perPage
+    return HttpResponse.json({
+      ok: true,
+      projects: all.slice(0, rows),
+      has_more: rows < all.length,
+    })
+  })
+
 const orgs = (list: unknown[]) =>
   http.get('/api/orgs.list', () =>
     HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
@@ -31,7 +47,7 @@ describe('ProjectsPage', () => {
       orgs([acme]),
       http.get('/api/projects.list', ({ request }) => {
         expect(new URL(request.url).searchParams.get('org_id')).toBe(acme.id)
-        return HttpResponse.json({ ok: true, projects: [api, web], response_metadata: {} })
+        return HttpResponse.json({ ok: true, projects: [api, web], has_more: false })
       }),
     )
     renderApp(['/orgs/acme/projects'])
@@ -52,7 +68,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([acme]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
       http.get('/api/projects.get', () => HttpResponse.json({ ok: true, project: api })),
       http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
@@ -73,7 +89,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([acme]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [], has_more: false }),
       ),
     )
     renderApp(['/orgs/acme/projects'])
@@ -105,7 +121,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
       http.post('/api/projects.create', () => {
         projects = [...projects, web]
@@ -128,7 +144,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [], has_more: false }),
       ),
     )
     renderApp(['/orgs/acme/projects'])
@@ -141,7 +157,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
       http.post('/api/projects.rename', async ({ request }) => {
         body = await request.json()
@@ -171,7 +187,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
@@ -191,7 +207,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
@@ -208,7 +224,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects, response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
       http.post('/api/projects.delete', async ({ request }) => {
         body = await request.json()
@@ -237,7 +253,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
@@ -252,7 +268,7 @@ describe('ProjectsPage', () => {
     server.use(
       orgs([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
-        HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
+        HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     renderApp(['/orgs/acme/projects'])
@@ -261,18 +277,7 @@ describe('ProjectsPage', () => {
   })
 
   it('offers renaming on projects loaded with "Load more" too', async () => {
-    server.use(
-      orgs([{ ...acme, role: 'owner' }]),
-      http.get('/api/projects.list', ({ request }) =>
-        new URL(request.url).searchParams.get('cursor')
-          ? HttpResponse.json({ ok: true, projects: [web], response_metadata: {} })
-          : HttpResponse.json({
-              ok: true,
-              projects: [api],
-              response_metadata: { next_cursor: 'next-1' },
-            }),
-      ),
-    )
+    server.use(orgs([{ ...acme, role: 'owner' }]), sized([api, web], 1))
     const u = userEvent.setup()
     renderApp(['/orgs/acme/projects'])
     await u.click(await screen.findByRole('button', { name: /load more/i }))
@@ -288,18 +293,7 @@ describe('ProjectsPage', () => {
     }
 
     it('shows the projects, including later pages, without create, rename or delete', async () => {
-      server.use(
-        orgs([acme]),
-        http.get('/api/projects.list', ({ request }) =>
-          new URL(request.url).searchParams.get('cursor')
-            ? HttpResponse.json({ ok: true, projects: [web], response_metadata: {} })
-            : HttpResponse.json({
-                ok: true,
-                projects: [api],
-                response_metadata: { next_cursor: 'next-1' },
-              }),
-        ),
-      )
+      server.use(orgs([acme]), sized([api, web], 1))
       const u = userEvent.setup()
       renderApp(['/orgs/acme/projects'])
 
@@ -314,7 +308,7 @@ describe('ProjectsPage', () => {
       server.use(
         orgs([acme]),
         http.get('/api/projects.list', () =>
-          HttpResponse.json({ ok: true, projects: [], response_metadata: {} }),
+          HttpResponse.json({ ok: true, projects: [], has_more: false }),
         ),
       )
       renderApp(['/orgs/acme/projects'])
@@ -325,62 +319,112 @@ describe('ProjectsPage', () => {
 
   describe('paging', () => {
     const docs = { ...api, id: '00000000-0000-4000-8000-000000000103', key: 'DOCS', name: 'Docs' }
-    const pages = (secondPage: () => Response) =>
-      http.get('/api/projects.list', ({ request }) => {
-        const cursor = new URL(request.url).searchParams.get('cursor')
-        if (cursor === 'next-1') return secondPage()
-        return HttpResponse.json({
-          ok: true,
-          projects: [api, web],
-          response_metadata: { next_cursor: 'next-1' },
-        })
-      })
 
-    it('appends the next page when "Load more" is clicked, until there are no more', async () => {
-      server.use(
-        orgs([acme]),
-        pages(() => HttpResponse.json({ ok: true, projects: [docs], response_metadata: {} })),
-      )
+    it('asks for 25 more rows on "Load more" and keeps the size in the address', async () => {
+      const limits: string[] = []
+      server.use(orgs([acme]), sized([api, web, docs], 2, limits))
       const u = userEvent.setup()
-      renderApp(['/orgs/acme/projects'])
+      const { router } = renderApp(['/orgs/acme/projects'])
 
       expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
-      expect(screen.queryByRole('row', { name: /DOCS/ })).not.toBeInTheDocument()
       await u.click(screen.getByRole('button', { name: /load more/i }))
 
       expect(await screen.findByRole('row', { name: /DOCS/ })).toBeInTheDocument()
-      expect(screen.getByRole('row', { name: /API/ })).toBeInTheDocument()
+      expect(limits).toEqual(['25', '50'])
+      expect(router.state.location.search).toBe('?rows=50')
       expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
     })
 
-    it('does not offer "Load more" when everything fits on one page', async () => {
-      server.use(
-        orgs([acme]),
-        http.get('/api/projects.list', () =>
-          HttpResponse.json({ ok: true, projects: [api], response_metadata: {} }),
-        ),
-      )
+    it('does not offer "Load more" when everything fits', async () => {
+      server.use(orgs([acme]), sized([api], 25))
       renderApp(['/orgs/acme/projects'])
       await screen.findByRole('table')
       expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
     })
 
-    it('keeps the loaded projects and says so when the next page fails', async () => {
+    it('stops at 100 rows and suggests searching instead', async () => {
       server.use(
         orgs([acme]),
-        pages(() =>
-          HttpResponse.json(
-            { ok: false, error: 'internal_error', message: 'boom', details: {} },
-            { status: 500 },
-          ),
+        http.get('/api/projects.list', () =>
+          HttpResponse.json({ ok: true, projects: [api], has_more: true }),
         ),
       )
-      const u = userEvent.setup()
-      renderApp(['/orgs/acme/projects'])
+      renderApp(['/orgs/acme/projects?rows=100'])
+      expect(await screen.findByText(/showing the first 100 projects/i)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
+    })
+  })
 
-      await u.click(await screen.findByRole('button', { name: /load more/i }))
-      expect(await screen.findByRole('alert')).toHaveTextContent(/could not load more projects/i)
-      expect(screen.getByRole('row', { name: /WEB/ })).toBeInTheDocument()
+  describe('sorting', () => {
+    const sortOf = (name: string) =>
+      screen.getByRole('columnheader', { name }).getAttribute('aria-sort')
+
+    it('sorts by ID from A to Z at first, then by a clicked column', async () => {
+      const asked: string[] = []
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', ({ request }) => {
+          const params = new URL(request.url).searchParams
+          asked.push(`${params.get('sort')} ${params.get('dir')}`)
+          return HttpResponse.json({ ok: true, projects: [api], has_more: false })
+        }),
+      )
+      const u = userEvent.setup()
+      const { router } = renderApp(['/orgs/acme/projects'])
+
+      await screen.findByRole('table')
+      expect(sortOf('ID')).toBe('ascending')
+      expect(sortOf('Name')).toBe('none')
+
+      await u.click(screen.getByRole('button', { name: 'Name' }))
+      await waitFor(() => expect(sortOf('Name')).toBe('ascending'))
+      await u.click(screen.getByRole('button', { name: 'Name' }))
+      await waitFor(() => expect(sortOf('Name')).toBe('descending'))
+      expect(router.state.location.search).toBe('?sort=name&dir=desc')
+      await u.click(screen.getByRole('button', { name: 'Name' }))
+      await waitFor(() => expect(sortOf('ID')).toBe('ascending'))
+      expect(router.state.location.search).toBe('')
+      await u.click(screen.getByRole('button', { name: 'ID' }))
+      await waitFor(() => expect(sortOf('ID')).toBe('descending'))
+
+      expect(asked).toEqual(['key asc', 'name asc', 'name desc', 'key desc'])
+    })
+  })
+
+  describe('search', () => {
+    it('searches the ID and name once typing pauses, and says when nothing matches', async () => {
+      const searches: (string | null)[] = []
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', ({ request }) => {
+          const search = new URL(request.url).searchParams.get('search')
+          searches.push(search)
+          const projects = search ? [] : [api, web]
+          return HttpResponse.json({ ok: true, projects, has_more: false })
+        }),
+      )
+      const u = userEvent.setup()
+      const { router } = renderApp(['/orgs/acme/projects?rows=50'])
+
+      await screen.findByRole('table')
+      await u.type(screen.getByRole('searchbox', { name: 'Search projects' }), ' zzz ')
+
+      expect(await screen.findByText(/no projects match this search/i)).toBeInTheDocument()
+      expect(router.state.location.search).toBe('?search=zzz')
+      expect(searches).toEqual([null, 'zzz'])
+    })
+
+    it('reads the search from the address', async () => {
+      server.use(
+        orgs([acme]),
+        http.get('/api/projects.list', ({ request }) => {
+          expect(new URL(request.url).searchParams.get('search')).toBe('web')
+          return HttpResponse.json({ ok: true, projects: [web], has_more: false })
+        }),
+      )
+      renderApp(['/orgs/acme/projects?search=web'])
+      expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Search projects' })).toHaveValue('web')
     })
   })
 })

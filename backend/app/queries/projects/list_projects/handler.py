@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from app.queries.projects.list_projects.model import ProjectListItem
+from app.queries.projects.list_projects.model import ProjectListItem, ProjectSort, SortDirection
 from app.queries.projects.list_projects.unit_of_work import ListProjectsUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.permissions import Action
@@ -10,23 +10,25 @@ from app.shared.domain.permissions import Action
 @dataclass(frozen=True)
 class ListProjects:
     org_id: uuid.UUID
-    cursor: str
+    search: str
+    sort: ProjectSort
+    direction: SortDirection
     limit: int
 
 
 @dataclass(frozen=True)
 class ProjectPage:
     projects: list[ProjectListItem]
-    next_cursor: str
+    has_more: bool
 
 
 async def handle(cmd: ListProjects, actor: Actor, uow: ListProjectsUnitOfWork) -> ProjectPage:
-    """One page of the org's projects, alphabetical by key, and the next page's cursor.
+    """The org's first `limit` projects that match the search, in order.
 
-    Anyone in the org may list. The cursor is `""` on the last page.
+    Anyone in the org may list. `has_more` says whether more projects follow.
     """
     await uow.authorize(actor, Action.ORG_READ, org_id=cmd.org_id)
-    projects, next_cursor = await uow.project_list.list_for_org(
-        cmd.org_id, limit=cmd.limit, cursor=cmd.cursor or None
+    projects, has_more = await uow.project_list.list_for_org(
+        cmd.org_id, text=cmd.search, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
     )
-    return ProjectPage(projects, next_cursor)
+    return ProjectPage(projects, has_more)

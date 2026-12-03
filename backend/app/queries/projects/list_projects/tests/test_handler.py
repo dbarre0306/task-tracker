@@ -4,7 +4,7 @@ import pytest
 
 from app.queries.projects.list_projects import handler
 from app.queries.projects.list_projects.handler import ListProjects
-from app.queries.projects.list_projects.model import ProjectListItem
+from app.queries.projects.list_projects.model import ProjectListItem, ProjectSort, SortDirection
 from app.queries.projects.list_projects.unit_of_work import ListProjectsUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import PermissionDenied
@@ -18,37 +18,38 @@ pytestmark = pytest.mark.usefixtures("authorized")
 
 
 class FakeProjectList:
-    def __init__(self, page: list[ProjectListItem], next_cursor: str) -> None:
+    def __init__(self, page: list[ProjectListItem], has_more: bool) -> None:
         self.page = page
-        self.next_cursor = next_cursor
-        self.calls: list[tuple[uuid.UUID, int, str | None]] = []
+        self.has_more = has_more
+        self.calls: list[tuple[uuid.UUID, str, ProjectSort, SortDirection, int]] = []
 
     async def list_for_org(
-        self, org_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[ProjectListItem], str]:
-        self.calls.append((org_id, limit, cursor))
-        return self.page, self.next_cursor
+        self,
+        org_id: uuid.UUID,
+        *,
+        text: str,
+        sort: ProjectSort,
+        direction: SortDirection,
+        limit: int,
+    ) -> tuple[list[ProjectListItem], bool]:
+        self.calls.append((org_id, text, sort, direction, limit))
+        return self.page, self.has_more
 
 
-async def test_passes_org_limit_and_cursor_and_returns_the_page() -> None:
+def _cmd(org_id: uuid.UUID, limit: int = 25) -> ListProjects:
+    return ListProjects(org_id, "api", ProjectSort.NAME, SortDirection.DESC, limit)
+
+
+async def test_passes_search_sort_and_limit_and_returns_the_page() -> None:
     org_id = uuid.uuid4()
     page = [ProjectListItem(uuid.uuid4(), org_id, "API", "Public API")]
-    projects = FakeProjectList(page, "next")
+    projects = FakeProjectList(page, True)
     uow = fake_uow(ListProjectsUnitOfWork, project_list=projects)
 
-    result = await handler.handle(ListProjects(org_id, cursor="abc", limit=7), ACTOR, uow)
+    result = await handler.handle(_cmd(org_id, limit=7), ACTOR, uow)
 
-    assert (result.projects, result.next_cursor) == (page, "next")
-    assert projects.calls == [(org_id, 7, "abc")]
-
-
-async def test_empty_cursor_means_first_page() -> None:
-    projects = FakeProjectList([], "")
-    uow = fake_uow(ListProjectsUnitOfWork, project_list=projects)
-
-    await handler.handle(ListProjects(uuid.uuid4(), cursor="", limit=25), ACTOR, uow)
-
-    assert projects.calls[0][2] is None
+    assert (result.projects, result.has_more) == (page, True)
+    assert projects.calls == [(org_id, "api", ProjectSort.NAME, SortDirection.DESC, 7)]
 
 
 @pytest.fixture
@@ -61,11 +62,11 @@ async def test_denied_actor_is_rejected_before_the_query_runs(
 ) -> None:
     org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     spy = stub_authorize(monkeypatch, PermissionDenied())
-    fake = FakeProjectList([], "")
+    fake = FakeProjectList([], False)
     uow = fake_uow(ListProjectsUnitOfWork, project_list=fake)
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(ListProjects(org_id, cursor="", limit=5), actor, uow)
+        await handler.handle(_cmd(org_id), actor, uow)
 
     assert spy.calls == [(actor, Action.ORG_READ, org_id)]
     assert fake.calls == []

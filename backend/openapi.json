@@ -579,6 +579,15 @@
         "title": "ProjectOut",
         "type": "object"
       },
+      "ProjectSort": {
+        "description": "The columns the table can be sorted by.",
+        "enum": [
+          "key",
+          "name"
+        ],
+        "title": "ProjectSort",
+        "type": "string"
+      },
       "ProjectsCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -679,6 +688,10 @@
       },
       "ProjectsListResponse": {
         "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
           "ok": {
             "const": true,
             "default": true,
@@ -691,14 +704,11 @@
             },
             "title": "Projects",
             "type": "array"
-          },
-          "response_metadata": {
-            "$ref": "#/components/schemas/ResponseMetadata"
           }
         },
         "required": [
           "projects",
-          "response_metadata"
+          "has_more"
         ],
         "title": "ProjectsListResponse",
         "type": "object"
@@ -2947,12 +2957,41 @@
         "parameters": [
           {
             "in": "query",
-            "name": "cursor",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
             "required": false,
             "schema": {
               "default": "",
-              "title": "Cursor",
+              "maxLength": 200,
+              "title": "Search",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectSort",
+              "default": "key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection",
+              "default": "asc"
             }
           },
           {
@@ -2965,16 +3004,6 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "org_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Org Id",
-              "type": "string"
             }
           }
         ],

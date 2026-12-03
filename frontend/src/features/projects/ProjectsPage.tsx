@@ -1,12 +1,14 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import type { ProjectOut } from '@/api/generated'
+import { Link, useParams, useSearchParams } from 'react-router'
+import type { ProjectOut, ProjectSort } from '@/api/generated'
 import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { KeyStamp } from '@/components/KeyStamp'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
+import { SearchBox } from '@/components/SearchBox'
+import { SortHeader } from '@/components/SortHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
@@ -14,6 +16,16 @@ import { cn } from '@/lib/utils'
 import { CreateProjectDialog } from './CreateProjectDialog'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 import { RenameProjectDialog } from './RenameProjectDialog'
+import {
+  MAX_ROWS,
+  SEARCH_MAX,
+  afterHeaderClick,
+  parseTableView,
+  toSearchParams,
+  withMoreRows,
+  withSearch,
+  type TableView,
+} from './tableView'
 
 export function ProjectsPage() {
   const { orgSlug } = useParams()
@@ -48,12 +60,27 @@ interface ListProps {
 }
 
 function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
-  const { data, isLoading, isError } = useProjectsListQuery({ orgId })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = parseTableView(searchParams)
+  const { data, isLoading, isError } = useProjectsListQuery({
+    orgId,
+    // An empty search is left out of the request rather than sent empty.
+    search: view.search || undefined,
+    sort: view.sort,
+    dir: view.dir,
+    limit: view.rows,
+  })
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<ProjectOut | null>(null)
   const [deleting, setDeleting] = useState<ProjectOut | null>(null)
   const onRename = canCreate ? setRenaming : undefined
   const onDelete = canDelete ? setDeleting : undefined
+  const show = (next: TableView, replace = false) =>
+    setSearchParams(toSearchParams(next), { replace })
+  const sortBy = (column: ProjectSort) => ({
+    sorted: view.sort === column ? view.dir : undefined,
+    onSort: () => show(afterHeaderClick(view, column)),
+  })
 
   return (
     <section className="space-y-6">
@@ -75,13 +102,27 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
           Could not load projects.
         </p>
       )}
-      {data && data.projects.length === 0 && <EmptyState>No projects yet.</EmptyState>}
+      <div role="search">
+        <SearchBox
+          label="Search projects"
+          placeholder="Search ID or name"
+          maxLength={SEARCH_MAX}
+          search={view.search}
+          // Keystrokes replace the address instead of piling up history entries.
+          onSearch={(search) => show(withSearch(view, search), true)}
+        />
+      </div>
+      {data && data.projects.length === 0 && (
+        <EmptyState>
+          {view.search ? 'No projects match this search.' : 'No projects yet.'}
+        </EmptyState>
+      )}
       {data && data.projects.length > 0 && (
         <DataTable>
           <thead>
             <tr>
-              <th className={cn(TH, 'w-28')}>ID</th>
-              <th className={TH}>Name</th>
+              <SortHeader label="ID" {...sortBy('key')} />
+              <SortHeader label="Name" {...sortBy('name')} />
               {onRename && (
                 <th className={TH}>
                   <span className="sr-only">Actions</span>
@@ -90,9 +131,19 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
             </tr>
           </thead>
           <tbody>
-            <ProjectRows orgId={orgId} onRename={onRename} onDelete={onDelete} />
+            <ProjectRows projects={data.projects} onRename={onRename} onDelete={onDelete} />
           </tbody>
         </DataTable>
+      )}
+      {data?.has_more && view.rows < MAX_ROWS && (
+        <Button variant="outline" onClick={() => show(withMoreRows(view))}>
+          Load more
+        </Button>
+      )}
+      {data?.has_more && view.rows >= MAX_ROWS && (
+        <p className="text-sm text-muted-foreground">
+          Showing the first {MAX_ROWS} projects. Search to narrow the list.
+        </p>
       )}
       <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
       <RenameProjectDialog project={renaming} onClose={() => setRenaming(null)} />
@@ -102,27 +153,17 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
 }
 
 interface RowsProps {
-  orgId: string
-  /** Opaque cursor of the page to show; the first page has none. */
-  cursor?: string
+  projects: ProjectOut[]
   /** Set only for people who may rename; without it the rows have no actions. */
   onRename?: (project: ProjectOut) => void
   /** Set only for owners. */
   onDelete?: (project: ProjectOut) => void
 }
 
-/**
- * The rows of one page. Once the user asks for more, the next page is rendered as another
- * `ProjectRows` below, so every loaded page is its own cache entry and refreshes on its own.
- */
-function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
-  const { data, isError } = useProjectsListQuery({ orgId, cursor })
-  const [showNext, setShowNext] = useState(false)
-  const nextCursor = data?.response_metadata.next_cursor
-
+function ProjectRows({ projects, onRename, onDelete }: RowsProps) {
   return (
     <>
-      {data?.projects.map((p) => (
+      {projects.map((p) => (
         <tr key={p.id} className={TR}>
           <td className={cn(TD, 'py-2.5 align-middle')}>
             <Link
@@ -155,25 +196,6 @@ function ProjectRows({ orgId, cursor, onRename, onDelete }: RowsProps) {
           )}
         </tr>
       ))}
-      {cursor && isError && !data && (
-        <tr>
-          <td colSpan={onRename ? 3 : 2} role="alert" className={cn(TD, 'text-destructive')}>
-            Could not load more projects.
-          </td>
-        </tr>
-      )}
-      {nextCursor && showNext && (
-        <ProjectRows orgId={orgId} cursor={nextCursor} onRename={onRename} onDelete={onDelete} />
-      )}
-      {nextCursor && !showNext && (
-        <tr>
-          <td colSpan={onRename ? 3 : 2} className={cn(TD, 'border-t')}>
-            <Button variant="outline" onClick={() => setShowNext(true)}>
-              Load more
-            </Button>
-          </td>
-        </tr>
-      )}
     </>
   )
 }

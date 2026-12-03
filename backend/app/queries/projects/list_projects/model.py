@@ -2,7 +2,20 @@
 
 import uuid
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
+
+
+class ProjectSort(StrEnum):
+    """The columns the table can be sorted by."""
+
+    KEY = "key"
+    NAME = "name"
+
+
+class SortDirection(StrEnum):
+    ASC = "asc"
+    DESC = "desc"
 
 
 @dataclass(frozen=True)
@@ -17,10 +30,18 @@ class ProjectListItem:
 
 class ProjectListQuery(Protocol):
     async def list_for_org(
-        self, org_id: uuid.UUID, *, limit: int, cursor: str | None
-    ) -> tuple[list[ProjectListItem], str]:
-        """One page of the org's projects that are not deleted, alphabetical by key.
+        self,
+        org_id: uuid.UUID,
+        *,
+        text: str,
+        sort: ProjectSort,
+        direction: SortDirection,
+        limit: int,
+    ) -> tuple[list[ProjectListItem], bool]:
+        """The first `limit` of the org's live projects that match `text`, in that order.
 
-        Returns the page and an opaque cursor for the next one, `""` on the last page.
+        `text`, when not empty, is matched ignoring case anywhere in the key or name. Names sort
+        case-insensitively; ties break on the key, so the order never wobbles. Returns the
+        projects and whether more follow them.
         """
         ...
