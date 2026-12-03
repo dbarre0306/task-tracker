@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from app.queries.tasks.list_tasks.model import SortDirection, TaskListItem, TaskSort
+from app.queries.tasks.list_tasks.model import SortDirection, TaskFilter, TaskListItem, TaskSort
 from app.queries.tasks.list_tasks.unit_of_work import ListTasksUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
@@ -11,6 +11,7 @@ from app.shared.domain.permissions import Action
 @dataclass(frozen=True)
 class ListTasks:
     project_id: uuid.UUID
+    filters: TaskFilter
     sort: TaskSort
     direction: SortDirection
     limit: int
@@ -23,7 +24,7 @@ class TaskPage:
 
 
 async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> TaskPage:
-    """The first `limit` of the project's tasks in the asked order, with their assignees' names.
+    """The project's first `limit` tasks that pass the filters, in order, with assignee names.
 
     Anyone in the project's org may list. `has_more` says whether more tasks follow. Names come
     from the user record (joined in by the query), so a former member of the org is still named.
@@ -36,6 +37,6 @@ async def handle(cmd: ListTasks, actor: Actor, uow: ListTasksUnitOfWork) -> Task
         raise NotFound("organization")
     await uow.authorize(actor, Action.ORG_READ, org_id=project.org_id)
     tasks, has_more = await uow.task_list.list_for_project(
-        project.id, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
+        project.id, filters=cmd.filters, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
     )
     return TaskPage(tasks, has_more)

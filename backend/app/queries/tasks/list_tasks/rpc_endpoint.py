@@ -22,7 +22,9 @@ async def tasks_list(
     uow: ListTasksUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> TasksListResponse:
-    cmd = handler.ListTasks(params.project_id, params.sort, params.dir, params.limit)
+    cmd = handler.ListTasks(
+        params.project_id, params.filters(), params.sort, params.dir, params.limit
+    )
     page = await handler.handle(cmd, actor, uow)
     return TasksListResponse(
         tasks=[TaskListItemOut.model_validate(t, from_attributes=True) for t in page.tasks],

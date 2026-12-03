@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
 
@@ -23,6 +23,23 @@ class TaskSort(StrEnum):
 class SortDirection(StrEnum):
     ASC = "asc"
     DESC = "desc"
+
+
+UNASSIGNED: Literal["unassigned"] = "unassigned"
+
+
+@dataclass(frozen=True)
+class TaskFilter:
+    """Which tasks the table shows; every field left empty lets all tasks through.
+
+    `assignee` is a user's id, or `UNASSIGNED` for the tasks nobody is assigned to. `text` is
+    matched, ignoring case, anywhere in the key, title or description.
+    """
+
+    status: TaskStatus | None = None
+    priority: Priority | None = None
+    assignee: uuid.UUID | Literal["unassigned"] | None = None
+    text: str = ""
 
 
 @dataclass(frozen=True)
@@ -52,9 +69,15 @@ class TaskListItem:
 
 class TaskListQuery(Protocol):
     async def list_for_project(
-        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+        self,
+        project_id: uuid.UUID,
+        *,
+        filters: TaskFilter,
+        sort: TaskSort,
+        direction: SortDirection,
+        limit: int,
     ) -> tuple[list[TaskListItem], bool]:
-        """The first `limit` tasks of the project that are not deleted, in the given order.
+        """The first `limit` undeleted tasks of the project that pass `filters`, in that order.
 
         Title and assignee name sort case-insensitively; status and priority sort by their
         meaning (todo before done, low before urgent), not alphabetically. Tasks with no assignee

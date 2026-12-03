@@ -9,13 +9,20 @@ column is filtered here by hand.
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, RowMapping, case, func, select
+from sqlalchemy import ColumnElement, RowMapping, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
 from app.modules.users.persistence.tables import users
-from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
+from app.queries.tasks.list_tasks.model import (
+    UNASSIGNED,
+    Assignee,
+    SortDirection,
+    TaskFilter,
+    TaskListItem,
+    TaskSort,
+)
 
 
 def enum_rank(column: ColumnElement[Any], order: type[Priority] | type[TaskStatus]) -> Any:
@@ -33,12 +40,44 @@ SORT_EXPRESSIONS: dict[TaskSort, Any] = {
 }
 
 
+def filter_conditions(filters: TaskFilter) -> list[ColumnElement[bool]]:
+    """The `WHERE` terms for the filters that are set; an empty filter adds none."""
+    conditions: list[ColumnElement[bool]] = []
+    if filters.status is not None:
+        conditions.append(tasks.c.status == filters.status.value)
+    if filters.priority is not None:
+        conditions.append(tasks.c.priority == filters.priority.value)
+    if filters.assignee == UNASSIGNED:
+        conditions.append(tasks.c.assignee_id.is_(None))
+    elif filters.assignee is not None:
+        conditions.append(tasks.c.assignee_id == filters.assignee)
+    if filters.text:
+        conditions.append(matches_text(filters.text))
+    return conditions
+
+
+def matches_text(text: str) -> ColumnElement[bool]:
+    """The key, title or description holds `text`, ignoring case; `%` and `_` match literally."""
+    return or_(
+        *(
+            column.icontains(text, autoescape=True)
+            for column in (tasks.c.key, tasks.c.title, tasks.c.description)
+        )
+    )
+
+
 class SqlTaskListQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     async def list_for_project(
-        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+        self,
+        project_id: uuid.UUID,
+        *,
+        filters: TaskFilter,
+        sort: TaskSort,
+        direction: SortDirection,
+        limit: int,
     ) -> tuple[list[TaskListItem], bool]:
         expression = SORT_EXPRESSIONS[sort]
         ordered = expression.desc() if direction is SortDirection.DESC else expression.asc()
@@ -58,7 +97,11 @@ class SqlTaskListQuery:
                 tasks.c.due_date,
             )
             .select_from(tasks.outerjoin(users, users.c.id == tasks.c.assignee_id))
-            .where(tasks.c.project_id == project_id, tasks.c.deleted_at.is_(None))
+            .where(
+                tasks.c.project_id == project_id,
+                tasks.c.deleted_at.is_(None),
+                *filter_conditions(filters),
+            )
             # Numbers are unique within a project, so ending on one makes the order total.
             .order_by(ordered.nulls_last(), tasks.c.number.asc())
             .limit(limit + 1)

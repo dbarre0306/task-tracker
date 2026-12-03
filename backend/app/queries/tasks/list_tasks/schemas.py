@@ -1,20 +1,36 @@
 import uuid
 from datetime import date
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.queries.tasks.list_tasks.model import SortDirection, TaskSort
+from app.queries.tasks.list_tasks.model import SortDirection, TaskFilter, TaskSort
 from app.shared.http.rpc import OkResponse, RpcRequest
+
+SEARCH_MAX = 200
+
+SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=SEARCH_MAX)]
 
 
 class TasksListRequest(RpcRequest):
-    """The project, its sort (default: newest first) and `limit` (1-100, default 25)."""
+    """The project, its filters, sort (default: newest first) and `limit` (1-100, default 25).
+
+    Each filter left out lets every task through. `assignee` is a user id or `unassigned`;
+    `search` is matched, ignoring case, against the key, title and description.
+    """
 
     project_id: uuid.UUID
+    status: TaskStatus | None = None
+    priority: Priority | None = None
+    assignee: uuid.UUID | Literal["unassigned"] | None = None
+    search: SearchText = ""
     sort: TaskSort = TaskSort.KEY
     dir: SortDirection = SortDirection.DESC
     limit: int = Field(default=25, ge=1, le=100)
+
+    def filters(self) -> TaskFilter:
+        return TaskFilter(self.status, self.priority, self.assignee, self.search)
 
 
 class AssigneeOut(BaseModel):

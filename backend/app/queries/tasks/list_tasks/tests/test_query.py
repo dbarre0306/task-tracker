@@ -7,11 +7,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
-from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
+from app.queries.tasks.list_tasks.model import (
+    UNASSIGNED,
+    Assignee,
+    SortDirection,
+    TaskFilter,
+    TaskListItem,
+    TaskSort,
+)
 from app.queries.tasks.list_tasks.query import SqlTaskListQuery
 from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
 
 pytestmark = pytest.mark.db
+
+
+NO_FILTER = TaskFilter()
 
 
 class Project:
@@ -31,9 +41,10 @@ class Project:
         sort: TaskSort = TaskSort.KEY,
         direction: SortDirection = SortDirection.DESC,
         limit: int = 25,
+        filters: TaskFilter = NO_FILTER,
     ) -> tuple[list[int], bool]:
         items, has_more = await self.query.list_for_project(
-            self.id, sort=sort, direction=direction, limit=limit
+            self.id, filters=filters, sort=sort, direction=direction, limit=limit
         )
         return [i.number for i in items], has_more
 
@@ -55,7 +66,11 @@ async def test_lists_the_projects_tasks_newest_first(db_session: AsyncSession) -
     assert await project.list() == ([3, 2, 1], False)
     assert await elsewhere.list() == ([1], False)
     assert await project.query.list_for_project(
-        uuid.uuid4(), sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+        uuid.uuid4(),
+        filters=TaskFilter(),
+        sort=TaskSort.KEY,
+        direction=SortDirection.DESC,
+        limit=25,
     ) == ([], False)
 
 
@@ -72,7 +87,7 @@ async def test_each_item_has_all_the_task_columns(db_session: AsyncSession) -> N
     )
 
     items, _ = await project.query.list_for_project(
-        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+        project.id, filters=TaskFilter(), sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
     )
 
     assert items == [
@@ -98,7 +113,7 @@ async def test_an_unassigned_task_is_listed_with_no_assignee(
     project = await _project(db_session, 1)
 
     items, _ = await project.query.list_for_project(
-        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+        project.id, filters=TaskFilter(), sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
     )
 
     assert items[0].assignee is None
@@ -113,7 +128,7 @@ async def test_one_assignee_names_all_their_tasks_without_duplicating_rows(
         await project.add(number, assignee_id=ada.id if number != 2 else None)
 
     items, _ = await project.query.list_for_project(
-        project.id, sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
+        project.id, filters=TaskFilter(), sort=TaskSort.KEY, direction=SortDirection.DESC, limit=25
     )
 
     assert [(i.number, i.assignee) for i in items] == [
@@ -220,3 +235,75 @@ async def test_deleted_tasks_are_not_listed(db_session: AsyncSession) -> None:
     )
 
     assert await project.list() == ([3, 1], False)
+
+
+async def _filter(project: Project, filters: TaskFilter) -> list[int]:
+    numbers, _ = await project.list(filters=filters)
+    return numbers
+
+
+async def test_status_and_priority_filters_keep_only_matching_tasks(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session)
+    await project.add(1, status=TaskStatus.DONE, priority=Priority.HIGH)
+    await project.add(2, status=TaskStatus.DONE, priority=Priority.LOW)
+    await project.add(3, status=TaskStatus.TODO, priority=Priority.HIGH)
+
+    assert await _filter(project, TaskFilter(status=TaskStatus.DONE)) == [2, 1]
+    assert await _filter(project, TaskFilter(priority=Priority.HIGH)) == [3, 1]
+    done_and_high = TaskFilter(status=TaskStatus.DONE, priority=Priority.HIGH)
+    assert await _filter(project, done_and_high) == [1]
+    assert await _filter(project, TaskFilter(status=TaskStatus.CANCELLED)) == []
+
+
+async def test_assignee_filter_keeps_one_users_tasks_or_the_unassigned_ones(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session)
+    ada = await insert_user(db_session, full_name="Ada")
+    bob = await insert_user(db_session, full_name="Bob")
+    await project.add(1, assignee_id=ada.id)
+    await project.add(2)
+    await project.add(3, assignee_id=bob.id)
+    await project.add(4, assignee_id=ada.id)
+
+    assert await _filter(project, TaskFilter(assignee=ada.id)) == [4, 1]
+    assert await _filter(project, TaskFilter(assignee=UNASSIGNED)) == [2]
+    assert await _filter(project, TaskFilter(assignee=uuid.uuid4())) == []
+
+
+async def test_text_matches_key_title_or_description_ignoring_case(
+    db_session: AsyncSession,
+) -> None:
+    project = await _project(db_session)
+    await project.add(1, title="Fix LOGIN page")
+    await project.add(2, title="Other", description="the login times out")
+    await project.add(3, title="Unrelated")
+    await project.add(12, title="Twelve")
+
+    assert await _filter(project, TaskFilter(text="login")) == [2, 1]
+    assert await _filter(project, TaskFilter(text="api-1")) == [12, 1]
+    assert await _filter(project, TaskFilter(text="API-12")) == [12]
+    assert await _filter(project, TaskFilter(text="nothing like it")) == []
+
+
+async def test_text_treats_like_wildcards_literally(db_session: AsyncSession) -> None:
+    project = await _project(db_session)
+    await project.add(1, title="100% done")
+    await project.add(2, title="1000 done")
+    await project.add(3, title="snake_case")
+    await project.add(4, title="snakeXcase")
+
+    assert await _filter(project, TaskFilter(text="0%")) == [1]
+    assert await _filter(project, TaskFilter(text="e_c")) == [3]
+
+
+async def test_filters_combine_with_the_sort_and_limit(db_session: AsyncSession) -> None:
+    project = await _project(db_session)
+    for number, title in [(1, "b bug"), (2, "a bug"), (3, "c feature"), (4, "c bug")]:
+        await project.add(number, title=title)
+
+    assert await project.list(
+        TaskSort.TITLE, SortDirection.ASC, limit=2, filters=TaskFilter(text="bug")
+    ) == ([2, 1], True)

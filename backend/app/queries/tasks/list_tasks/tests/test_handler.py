@@ -6,7 +6,13 @@ from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.queries.tasks.list_tasks import handler
 from app.queries.tasks.list_tasks.handler import ListTasks
-from app.queries.tasks.list_tasks.model import Assignee, SortDirection, TaskListItem, TaskSort
+from app.queries.tasks.list_tasks.model import (
+    Assignee,
+    SortDirection,
+    TaskFilter,
+    TaskListItem,
+    TaskSort,
+)
 from app.queries.tasks.list_tasks.unit_of_work import ListTasksUnitOfWork
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound
@@ -18,17 +24,26 @@ ACTOR = Actor(uuid.uuid4())
 PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
 
 
+NO_FILTER = TaskFilter()
+
+
 class FakeTaskList:
     """Returns the project's tasks and `has_more` true, and remembers what it was asked."""
 
     def __init__(self, *tasks: TaskListItem) -> None:
         self._tasks = tasks
-        self.asked: tuple[TaskSort, SortDirection, int] | None = None
+        self.asked: tuple[TaskFilter, TaskSort, SortDirection, int] | None = None
 
     async def list_for_project(
-        self, project_id: uuid.UUID, *, sort: TaskSort, direction: SortDirection, limit: int
+        self,
+        project_id: uuid.UUID,
+        *,
+        filters: TaskFilter,
+        sort: TaskSort,
+        direction: SortDirection,
+        limit: int,
     ) -> tuple[list[TaskListItem], bool]:
-        self.asked = (sort, direction, limit)
+        self.asked = (filters, sort, direction, limit)
         return [t for t in self._tasks if t.project_id == project_id], True
 
 
@@ -67,9 +82,12 @@ def _uow(
 
 
 def _list(
-    sort: TaskSort = TaskSort.KEY, direction: SortDirection = SortDirection.DESC, limit: int = 25
+    sort: TaskSort = TaskSort.KEY,
+    direction: SortDirection = SortDirection.DESC,
+    limit: int = 25,
+    filters: TaskFilter = NO_FILTER,
 ) -> ListTasks:
-    return ListTasks(PROJECT.id, sort, direction, limit)
+    return ListTasks(PROJECT.id, filters, sort, direction, limit)
 
 
 @pytest.mark.parametrize("role", [Role.VIEWER, Role.CONTRIBUTOR, Role.OWNER])
@@ -81,14 +99,15 @@ async def test_every_member_lists_the_projects_tasks(role: Role) -> None:
     assert page.tasks == [mine]
 
 
-async def test_passes_the_sort_and_page_size_on_and_returns_has_more() -> None:
+async def test_passes_the_filters_sort_and_page_size_on_and_returns_has_more() -> None:
     fake = FakeTaskList(_task(1))
+    filters = TaskFilter(TaskStatus.DONE, Priority.HIGH, "unassigned", "login")
 
     page = await handler.handle(
-        _list(TaskSort.DUE_DATE, SortDirection.ASC, limit=5), ACTOR, _uow(fake)
+        _list(TaskSort.DUE_DATE, SortDirection.ASC, limit=5, filters=filters), ACTOR, _uow(fake)
     )
 
-    assert fake.asked == (TaskSort.DUE_DATE, SortDirection.ASC, 5)
+    assert fake.asked == (filters, TaskSort.DUE_DATE, SortDirection.ASC, 5)
     assert page.has_more is True
 
 

@@ -186,6 +186,10 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/api/tasks.list`,
         params: {
           project_id: queryArg.projectId,
+          status: queryArg.status,
+          priority: queryArg.priority,
+          assignee: queryArg.assignee,
+          search: queryArg.search,
           sort: queryArg.sort,
           dir: queryArg.dir,
           limit: queryArg.limit,
@@ -319,6 +323,10 @@ export type TasksListApiResponse =
   /** status 200 Successful Response */ TasksListResponse;
 export type TasksListApiArg = {
   projectId: string;
+  status?: TaskStatus | null;
+  priority?: Priority | null;
+  assignee?: string | "unassigned" | null;
+  search?: string;
   sort?: TaskSort;
   dir?: SortDirection;
   limit?: number;

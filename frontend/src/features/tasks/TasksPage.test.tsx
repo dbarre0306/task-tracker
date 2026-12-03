@@ -300,6 +300,194 @@ describe('TasksPage', () => {
     })
   })
 
+  describe('filtering', () => {
+    const asked = (respond = () => page([task(2), task(1)])) => {
+      const calls: URLSearchParams[] = []
+      server.use(
+        ...base(),
+        http.get('/api/tasks.list', ({ request }) => {
+          calls.push(new URL(request.url).searchParams)
+          return HttpResponse.json(respond())
+        }),
+      )
+      return calls
+    }
+    const filterArgs = (params?: URLSearchParams) =>
+      Object.fromEntries(
+        ['search', 'status', 'priority', 'assignee'].map((k) => [k, params?.get(k) ?? null]),
+      )
+
+    it('sends no filters when the address has none', async () => {
+      const calls = asked()
+      renderApp([url])
+      await screen.findByText('Task 2')
+      expect(filterArgs(calls[0])).toEqual({
+        search: null,
+        status: null,
+        priority: null,
+        assignee: null,
+      })
+      expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
+    })
+
+    it('offers every status and priority', async () => {
+      asked()
+      renderApp([url])
+      const options = (label: string) =>
+        within(screen.getByLabelText(label))
+          .getAllByRole('option')
+          .map((o) => o.textContent)
+      await screen.findByText('Task 2')
+      expect(options('Filter by status')).toEqual([
+        'All statuses',
+        'To do',
+        'In progress',
+        'Done',
+        'Cancelled',
+      ])
+      expect(options('Filter by priority')).toEqual([
+        'All priorities',
+        'Low',
+        'Medium',
+        'High',
+        'Urgent',
+      ])
+    })
+
+    it('offers every member of the organization as an assignee, viewers too', async () => {
+      asked()
+      renderApp([url])
+      const select = await screen.findByLabelText('Filter by assignee')
+      await waitFor(() => expect(within(select).getByText('Vic')).toBeInTheDocument())
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['All assignees', 'Unassigned', 'Ada Lovelace', 'Vic'])
+    })
+
+    it('puts a chosen filter in the address and asks for it from the first page', async () => {
+      const calls = asked()
+      const { router } = renderApp([`${url}?sort=title&dir=asc&rows=50`])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+
+      await u.selectOptions(screen.getByLabelText('Filter by status'), 'in_progress')
+      await waitFor(() =>
+        expect(router.state.location.search).toBe('?status=in_progress&sort=title&dir=asc'),
+      )
+      await u.selectOptions(screen.getByLabelText('Filter by priority'), 'urgent')
+      const assignee = screen.getByLabelText('Filter by assignee')
+      await waitFor(() => expect(within(assignee).getByText('Vic')).toBeInTheDocument())
+      await u.selectOptions(assignee, vic.user_id)
+      await waitFor(() => expect(calls.at(-1)?.get('assignee')).toBe(vic.user_id))
+      expect(filterArgs(calls.at(-1))).toEqual({
+        search: null,
+        status: 'in_progress',
+        priority: 'urgent',
+        assignee: vic.user_id,
+      })
+      expect(calls.at(-1)?.get('limit')).toBe('25')
+      expect(calls.at(-1)?.get('sort')).toBe('title')
+    })
+
+    it('filters for unassigned tasks', async () => {
+      const calls = asked()
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      await u.selectOptions(screen.getByLabelText('Filter by assignee'), 'unassigned')
+      await waitFor(() => expect(router.state.location.search).toBe('?assignee=unassigned'))
+      await waitFor(() => expect(calls.at(-1)?.get('assignee')).toBe('unassigned'))
+    })
+
+    it('searches once typing pauses, trimmed, with one address entry', async () => {
+      const calls = asked()
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      const box = screen.getByRole('searchbox', { name: 'Search tasks' })
+
+      await u.type(box, '  login ')
+      await waitFor(() => expect(router.state.location.search).toBe('?search=login'))
+      await waitFor(() => expect(calls.at(-1)?.get('search')).toBe('login'))
+      // Only the finished search was asked for, not each keystroke.
+      expect(calls.map((c) => c.get('search'))).toEqual([null, 'login'])
+      expect(box).toHaveValue('  login ')
+      expect(router.state.historyAction).toBe('REPLACE')
+    })
+
+    it('opens a copied address with its filters set', async () => {
+      const calls = asked()
+      renderApp([`${url}?search=fix&status=done&priority=high&assignee=${ada.user_id}`])
+      await screen.findByText('Task 2')
+      expect(filterArgs(calls[0])).toEqual({
+        search: 'fix',
+        status: 'done',
+        priority: 'high',
+        assignee: ada.user_id,
+      })
+      expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveValue('fix')
+      expect(screen.getByLabelText('Filter by status')).toHaveValue('done')
+      expect(screen.getByLabelText('Filter by priority')).toHaveValue('high')
+      await waitFor(() =>
+        expect(screen.getByLabelText('Filter by assignee')).toHaveValue(ada.user_id),
+      )
+    })
+
+    it('ignores filters in the address the server would reject', async () => {
+      const calls = asked()
+      renderApp([`${url}?status=open&priority=critical&assignee=nobody&search=%20%20`])
+      await screen.findByText('Task 2')
+      expect(filterArgs(calls[0])).toEqual({
+        search: null,
+        status: null,
+        priority: null,
+        assignee: null,
+      })
+    })
+
+    it('says when nothing matches and clears every filter at once', async () => {
+      const calls = asked()
+      server.use(
+        http.get('/api/tasks.list', ({ request }) => {
+          const params = new URL(request.url).searchParams
+          calls.push(params)
+          return HttpResponse.json(page(params.get('status') ? [] : [task(1)]))
+        }),
+      )
+      const { router } = renderApp([`${url}?search=zzz&status=done`])
+      const u = userEvent.setup()
+      expect(await screen.findByText('No tasks match these filters.')).toBeInTheDocument()
+
+      await u.click(screen.getByRole('button', { name: /clear filters/i }))
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+      expect(await screen.findByText('Task 1')).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveValue('')
+      expect(screen.getByLabelText('Filter by status')).toHaveValue('')
+    })
+
+    it('keeps the filters when a task is opened and closed', async () => {
+      asked()
+      const { router } = renderApp([`${url}?status=todo`])
+      const u = userEvent.setup()
+      await u.click(await screen.findByRole('link', { name: 'API-2' }))
+      expect(router.state.location.pathname).toBe(`${url}/API-2`)
+      expect(router.state.location.search).toBe('?status=todo')
+    })
+
+    it('keeps the filters when the sort changes', async () => {
+      asked()
+      const { router } = renderApp([`${url}?priority=low`])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      await u.click(screen.getByRole('button', { name: 'Title' }))
+      await waitFor(() =>
+        expect(router.state.location.search).toBe('?priority=low&sort=title&dir=asc'),
+      )
+    })
+  })
+
   describe('creating', () => {
     it('Cancel closes the dialog without calling the API', async () => {
       const spy = vi.fn()

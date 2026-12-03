@@ -187,8 +187,54 @@ async def test_sorts_by_the_asked_column_and_direction(db_client: AsyncClient) -
     assert [t["title"] for t in desc.json()["tasks"]] == ["c", "b", "a"]
 
 
-@pytest.mark.parametrize("params", [{"sort": "description"}, {"dir": "up"}, {"cursor": "abc"}])
-async def test_unknown_sort_direction_or_argument_is_422(
+async def test_filters_by_status_priority_assignee_and_search(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    for title, priority, assignee in [
+        ("Fix login", "high", str(owner.id)),
+        ("Write docs", "high", None),
+        ("Login styles", "low", None),
+    ]:
+        r = await db_client.post(
+            "/api/tasks.create",
+            json={
+                "project_id": project_id,
+                "title": title,
+                "priority": priority,
+                "assignee_id": assignee,
+            },
+            headers=owner.headers,
+        )
+        assert r.status_code == 200
+
+    async def keys(**params: str) -> list[str]:
+        body = (await _list(db_client, owner, project_id, **params)).json()
+        return [t["key"] for t in body["tasks"]]
+
+    assert await keys(priority="high") == ["API-2", "API-1"]
+    assert await keys(status="todo", priority="low") == ["API-3"]
+    assert await keys(status="done") == []
+    assert await keys(assignee=str(owner.id)) == ["API-1"]
+    assert await keys(assignee="unassigned") == ["API-3", "API-2"]
+    assert await keys(search="  LOGIN ") == ["API-3", "API-1"]
+    assert await keys(search="api-2") == ["API-2"]
+    assert await keys(search="login", priority="high", assignee=str(owner.id)) == ["API-1"]
+    assert await keys(search="") == ["API-3", "API-2", "API-1"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"sort": "description"},
+        {"dir": "up"},
+        {"cursor": "abc"},
+        {"status": "open"},
+        {"priority": "critical"},
+        {"assignee": "nobody"},
+        {"search": "x" * 201},
+    ],
+)
+async def test_unknown_filter_sort_direction_or_argument_is_422(
     db_client: AsyncClient, params: dict[str, str]
 ) -> None:
     owner = await register_and_login(db_client)

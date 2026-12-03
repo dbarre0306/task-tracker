@@ -11,11 +11,14 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
 import { PRIORITIES, STATUSES } from './schemas'
+import { TaskFilterBar } from './TaskFilterBar'
 import {
   MAX_ROWS,
   afterHeaderClick,
+  hasFilters,
   parseTableView,
   toSearchParams,
+  withFilters,
   withMoreRows,
   type TableView,
 } from './tableView'
@@ -92,8 +95,14 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
   const view = parseTableView(searchParams)
+  const { search: text, status, priority, assignee } = view.filters
   const { data, isLoading, isError } = useTasksListQuery({
     projectId: project.id,
+    // Unset filters are left out of the request rather than sent empty.
+    search: text || undefined,
+    status,
+    priority,
+    assignee,
     sort: view.sort,
     dir: view.dir,
     limit: view.rows,
@@ -101,9 +110,11 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DeletableTask | null>(null)
   const basePath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
-  // Closing the sheet comes back to the same sort and size.
+  // Closing the sheet comes back to the same filters, sort and size.
   const context: TasksOutletContext = { orgId, listPath: basePath + search }
-  const show = (next: TableView) => setSearchParams(toSearchParams(next))
+  const show = (next: TableView, replace = false) =>
+    setSearchParams(toSearchParams(next), { replace })
+  const filtered = hasFilters(view.filters)
 
   return (
     <section className="space-y-4">
@@ -117,7 +128,16 @@ function TasksList({ orgId, orgSlug, project, canWrite }: ListProps) {
           Could not load tasks.
         </p>
       )}
-      {data && data.tasks.length === 0 && <p className="text-muted-foreground">No tasks yet.</p>}
+      <TaskFilterBar
+        orgId={orgId}
+        filters={view.filters}
+        onChange={(filters, typing) => show(withFilters(view, filters), typing)}
+      />
+      {data && data.tasks.length === 0 && (
+        <p className="text-muted-foreground">
+          {filtered ? 'No tasks match these filters.' : 'No tasks yet.'}
+        </p>
+      )}
       {data && data.tasks.length > 0 && (
         <table className="w-full text-left text-sm">
           <thead className="border-b text-muted-foreground">
@@ -210,7 +230,7 @@ function Assignee({ task }: { task: TaskListItemOut }) {
 interface RowsProps {
   tasks: TaskListItemOut[]
   basePath: string
-  /** The table's `?sort=...` so a row's link keeps it. */
+  /** The table's `?search=...&sort=...` so a row's link keeps it. */
   search: string
   /** Set only for people who may delete; without it the rows have no actions. */
   onDelete?: (task: DeletableTask) => void
