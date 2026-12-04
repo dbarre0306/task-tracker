@@ -152,6 +152,31 @@ describe('editing a task in its sheet', () => {
     expect(await form.findByText(/choose a contributor or owner/i)).toBeInTheDocument()
   })
 
+  it('explains a refused start over the WIP limit in a toast and keeps the edit open', async () => {
+    server.use(
+      ...backend(() => task7()),
+      http.post('/api/tasks.update', () =>
+        HttpResponse.json(
+          {
+            ok: false,
+            error: 'wip_limit_exceeded',
+            message: 'x',
+            details: { wip_limit: 3, in_progress: 3 },
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { u, form } = await openEditor()
+    await u.selectOptions(form.getByLabelText('Status'), 'in_progress')
+    await u.click(form.getByRole('button', { name: /^save$/i }))
+
+    expect(
+      await screen.findByText(/already has 3 tasks in progress, their WIP limit/),
+    ).toBeInTheDocument()
+    expect(form.getByLabelText('Status')).toHaveValue('in_progress')
+  })
+
   it('has no Edit button for a viewer', async () => {
     server.use(...backend(() => task7(), 'viewer'))
     renderApp([sheetUrl])

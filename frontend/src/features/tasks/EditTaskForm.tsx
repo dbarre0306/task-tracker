@@ -12,6 +12,7 @@ import { selectClass } from './formStyles'
 import { editTaskSchema, PRIORITIES, STATUSES, type EditTaskValues } from './schemas'
 import { TaskConflictDialog } from './TaskConflictDialog'
 import { changesFrom, FORM_FIELD, toFormValues, type TaskChanges } from './taskEdit'
+import { wipLimitMessage } from './wipLimit'
 
 interface Props {
   /** The task as it was when the user started editing; its version guards the save. */
@@ -71,6 +72,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
   const showFailure = async (err: unknown, values: EditTaskValues) => {
     const { status, code } = apiError(err)
     const fields = apiFieldErrors(err).filter((f) => f.field in FORM_FIELD)
+    const overLimit = wipLimitMessage(err)
     if (code === 'task_version_conflict') {
       try {
         setConflict({ theirs: await reload(), mine: values })
@@ -81,6 +83,9 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       for (const f of fields) {
         setError(FORM_FIELD[f.field as keyof typeof FORM_FIELD], { message: f.message })
       }
+    } else if (overLimit) {
+      // The form stays open with the edit, so it can be saved once the assignee has room.
+      toast.error(overLimit)
     } else if (code === 'invalid_assignee') {
       setError('assigneeId', { message: 'Choose a contributor or owner of this organization.' })
     } else if (status === 404) {

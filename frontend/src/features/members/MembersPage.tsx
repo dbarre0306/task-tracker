@@ -6,6 +6,7 @@ import {
   useOrgsListMembersQuery,
   useOrgsListQuery,
   useOrgsRemoveMemberMutation,
+  useOrgsSetMemberWipLimitMutation,
 } from '@/api/enhanced'
 import { DataTable, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -19,6 +20,7 @@ import type { MemberOut, Role } from '@/api/generated'
 import { AddMemberDialog } from './AddMemberForm'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 import { ROLES } from './schemas'
+import { WipLimitField } from './WipLimitField'
 
 export function MembersPage() {
   const { orgSlug } = useParams()
@@ -61,6 +63,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
   const { data, isLoading, isError } = useOrgsListMembersQuery({ orgId })
   const [changeRole] = useOrgsChangeMemberRoleMutation()
   const [removeMember] = useOrgsRemoveMemberMutation()
+  const [setWipLimit] = useOrgsSetMemberWipLimitMutation()
   const [actionError, setActionError] = useState<string | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<MemberOut | null>(null)
 
@@ -72,6 +75,19 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
       }).unwrap()
     } catch (err) {
       setActionError(memberActionMessage(apiError(err).code))
+    }
+  }
+
+  const onWipLimitChange = async (userId: string, wipLimit: number | null) => {
+    setActionError(null)
+    try {
+      await setWipLimit({
+        orgsSetMemberWipLimitRequest: { org_id: orgId, user_id: userId, wip_limit: wipLimit },
+      }).unwrap()
+      return true
+    } catch (err) {
+      setActionError(memberActionMessage(apiError(err).code))
+      return false
     }
   }
 
@@ -93,7 +109,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
     <section className="space-y-6">
       <PageHeader
         title="Members"
-        description={`People in ${orgName} and what they can do.`}
+        description={`People in ${orgName}, their roles and their WIP limits.`}
         actions={<AddMemberDialog orgId={orgId} orgName={orgName} />}
       />
       {isLoading && <Skeleton className="h-24 w-full" />}
@@ -114,6 +130,12 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
               <th className={TH}>Name</th>
               <th className={TH}>Email</th>
               <th className={TH}>Role</th>
+              <th className={TH}>
+                <abbr title="Work in progress" className="no-underline">
+                  WIP
+                </abbr>{' '}
+                limit
+              </th>
               <th className={TH}>
                 <span className="sr-only">Actions</span>
               </th>
@@ -145,6 +167,13 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
                       </option>
                     ))}
                   </select>
+                </td>
+                <td className={cn(TD, 'py-2 align-middle')}>
+                  <WipLimitField
+                    memberName={m.full_name}
+                    wipLimit={m.wip_limit}
+                    onSave={(limit) => onWipLimitChange(m.user_id, limit)}
+                  />
                 </td>
                 <td className={cn(TD, 'py-1 text-right align-middle')}>
                   <RowActionButton

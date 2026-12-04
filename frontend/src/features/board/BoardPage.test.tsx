@@ -225,8 +225,14 @@ describe('moveErrorMessage', () => {
       /not allowed/,
     )
     expect(
-      moveErrorMessage({ status: 409, data: { error: 'wip_limit_exceeded', message: 'Limit.' } }),
-    ).toBe('Limit.')
+      moveErrorMessage({
+        status: 409,
+        data: { error: 'wip_limit_exceeded', details: { wip_limit: 3, in_progress: 3 } },
+      }),
+    ).toMatch(/already has 3 tasks in progress/)
+    expect(
+      moveErrorMessage({ status: 409, data: { error: 'task_gone_odd', message: 'Odd.' } }),
+    ).toBe('Odd.')
     expect(moveErrorMessage({ status: 'FETCH_ERROR' })).toMatch(/connection/)
   })
 })

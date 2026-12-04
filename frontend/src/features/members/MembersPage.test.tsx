@@ -17,12 +17,14 @@ const ada = {
   full_name: 'Ada Lovelace',
   email: 'a@b.co',
   role: 'owner',
+  wip_limit: 3 as number | null,
 }
 const grace = {
   user_id: '00000000-0000-4000-8000-000000000002',
   full_name: 'Grace Hopper',
   email: 'grace@navy.mil',
   role: 'viewer',
+  wip_limit: null as number | null,
 }
 
 const coOwner = { ...grace, role: 'owner' }
@@ -48,10 +50,12 @@ describe('MembersPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Name', 'Email', 'Role', 'Actions'])
+    ).toEqual(['Name', 'Email', 'Role', 'WIP limit', 'Actions'])
     const row = within(await within(table).findByRole('row', { name: /Grace Hopper/ }))
     expect(row.getByText('grace@navy.mil')).toBeInTheDocument()
     expect(row.getByRole('combobox', { name: /role for grace hopper/i })).toHaveValue('viewer')
+    expect(row.getByRole('textbox', { name: 'WIP limit for Grace Hopper' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'WIP limit for Ada Lovelace' })).toHaveValue('3')
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
 
@@ -223,6 +227,124 @@ describe('MembersPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i)
     expect(select).toHaveValue('owner')
+  })
+
+  it.each([
+    ['5', 5],
+    ['', null],
+  ])("saves a member's WIP limit of '%s' on Enter", async (typed, sent) => {
+    let limit: number | null = 3
+    let body: unknown
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [{ ...ada, wip_limit: limit }] }),
+      ),
+      http.post('/api/orgs.setMemberWipLimit', async ({ request }) => {
+        body = await request.json()
+        limit = sent
+        return HttpResponse.json({ ok: true, member: { ...ada, wip_limit: limit } })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
+    await u.clear(field)
+    await u.type(field, `${typed}{Enter}`)
+
+    await waitFor(() =>
+      expect(body).toEqual({ org_id: acme.id, user_id: ada.user_id, wip_limit: sent }),
+    )
+    await waitFor(() => expect(field).toHaveValue(typed))
+  })
+
+  it('saves the WIP limit when the field loses focus, and not when it is unchanged', async () => {
+    const calls: unknown[] = []
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.setMemberWipLimit', async ({ request }) => {
+        calls.push(await request.json())
+        return HttpResponse.json({ ok: true, member: { ...ada, wip_limit: 4 } })
+      }),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
+    await u.click(field)
+    await u.tab()
+    expect(calls).toEqual([])
+    await u.clear(field)
+    await u.type(field, '4')
+    await u.tab()
+
+    await waitFor(() =>
+      expect(calls).toEqual([{ org_id: acme.id, user_id: ada.user_id, wip_limit: 4 }]),
+    )
+  })
+
+  it.each(['0', '100', '2.5', 'two'])(
+    'rejects a WIP limit of %s without calling the API',
+    async (typed) => {
+      let called = false
+      server.use(
+        orgs([acme]),
+        http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+        http.post('/api/orgs.setMemberWipLimit', () => {
+          called = true
+          return HttpResponse.json({ ok: true, member: ada })
+        }),
+      )
+      renderApp(['/orgs/acme/members'])
+      const u = userEvent.setup()
+
+      const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
+      await u.clear(field)
+      await u.type(field, `${typed}{Enter}`)
+
+      expect(await screen.findByText(/enter 1–99, or leave empty/i)).toBeInTheDocument()
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect(called).toBe(false)
+    },
+  )
+
+  it('Escape puts the WIP limit back without saving', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
+    await u.clear(field)
+    await u.type(field, '9{Escape}')
+
+    expect(field).toHaveValue('3')
+  })
+
+  it('explains a refused WIP limit change and puts the old limit back', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/orgs.setMemberWipLimit', () =>
+        HttpResponse.json(
+          { ok: false, error: 'not_found', message: 'x', details: null },
+          { status: 404 },
+        ),
+      ),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+
+    const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
+    await u.clear(field)
+    await u.type(field, '6{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not update the member/i)
+    expect(field).toHaveValue('3')
   })
 
   it('uses a trash icon with a "Remove" tooltip for removing a member', async () => {
