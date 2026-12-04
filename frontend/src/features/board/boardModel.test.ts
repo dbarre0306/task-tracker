@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardCardOut, TaskStatus } from '@/api/generated'
-import { isMove, moveCard, moveOnBoard, placeOf, toColumns } from './boardModel'
+import { isMove, isOrderedByHand, moveCard, moveOnBoard, placeOf, toColumns } from './boardModel'
 
 const card = (number: number, status: TaskStatus, position: number): BoardCardOut => ({
   id: `t${number}`,
@@ -10,9 +10,19 @@ const card = (number: number, status: TaskStatus, position: number): BoardCardOu
   status,
   priority: 'medium',
   position,
+  finished_at: null,
   assignee: null,
   due_date: null,
 })
+
+/** A done or cancelled card, finished at `finishedAt`; such cards have no position. */
+const finished = (number: number, status: TaskStatus, finishedAt: string): BoardCardOut => ({
+  ...card(number, status, 0),
+  position: null,
+  finished_at: finishedAt,
+})
+
+const NOW = new Date('2027-03-01T12:00:00Z')
 
 const board = [
   card(1, 'todo', 0),
@@ -23,12 +33,50 @@ const board = [
 
 describe('the board model', () => {
   it('groups cards into every status column in position order', () => {
-    expect(toColumns([card(2, 'done', 1), card(1, 'done', 0)])).toEqual({
-      todo: [],
+    expect(toColumns([card(2, 'todo', 1), card(1, 'todo', 0)])).toEqual({
+      todo: ['t1', 't2'],
       in_progress: [],
-      done: ['t1', 't2'],
+      done: [],
       cancelled: [],
     })
+  })
+
+  it('shows the latest finished first in done and cancelled', () => {
+    const columns = toColumns([
+      finished(1, 'done', '2027-03-01T09:00:00Z'),
+      finished(2, 'done', '2027-03-01T11:00:00Z'),
+      finished(3, 'cancelled', '2027-02-01T09:00:00Z'),
+      finished(4, 'cancelled', '2027-02-02T09:00:00Z'),
+    ])
+    expect(columns.done).toEqual(['t2', 't1'])
+    expect(columns.cancelled).toEqual(['t4', 't3'])
+    expect(
+      ['todo', 'in_progress', 'done', 'cancelled'].map((s) => isOrderedByHand(s as TaskStatus)),
+    ).toEqual([true, true, false, false])
+  })
+
+  it('puts a card moved to done at the top, whatever the index, with no position', () => {
+    const cards = [...board, finished(5, 'done', '2027-02-28T09:00:00Z')]
+    const moved = moveCard(cards, 't2', 'done', 1, NOW)
+    expect(toColumns(moved).done).toEqual(['t2', 't5'])
+    expect(toColumns(moved).todo).toEqual(['t1', 't3'])
+    const t2 = moved.find((c) => c.id === 't2')
+    expect([t2?.position, t2?.finished_at]).toEqual([null, NOW.toISOString()])
+    expect(moved.find((c) => c.id === 't3')?.position).toBe(1)
+  })
+
+  it('reopening a finished card places it and clears when it was finished', () => {
+    const cards = [...board, finished(5, 'done', '2027-02-28T09:00:00Z')]
+    const moved = moveCard(cards, 't5', 'todo', 1, NOW)
+    expect(toColumns(moved).todo).toEqual(['t1', 't5', 't2', 't3'])
+    const t5 = moved.find((c) => c.id === 't5')
+    expect([t5?.position, t5?.finished_at]).toEqual([1, null])
+  })
+
+  it('does not reorder within done or cancelled', () => {
+    const cards = [finished(1, 'done', '2027-03-01T09:00:00Z'), finished(2, 'done', '2027-02-01')]
+    expect(moveCard(cards, 't1', 'done', 1, NOW)).toBe(cards)
+    expect(isMove({ status: 'done', index: 0 }, { status: 'done', index: 1 })).toBe(false)
   })
 
   it('reorders within a column, renumbering it', () => {

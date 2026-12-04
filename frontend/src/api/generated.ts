@@ -595,10 +595,13 @@ export type Priority = "low" | "medium" | "high" | "urgent";
 export type BoardCardOut = {
   assignee: BoardAssigneeOut | null;
   due_date: string | null;
+  /** When it was done or cancelled. */
+  finished_at: string | null;
   id: string;
   key: string;
   number: number;
-  position: number;
+  /** 0 at the top; null when done or cancelled. */
+  position: number | null;
   priority: Priority;
   status: TaskStatus;
   title: string;
@@ -695,7 +698,8 @@ export type TaskOut2 = {
   id: string;
   key: string;
   number: number;
-  position: number;
+  /** 0 at the top; null when done or cancelled. */
+  position: number | null;
   priority: Priority;
   project_id: string;
   reporter_id: string;

@@ -19,6 +19,7 @@ const card = (number: number, status: string, position: number, over: object = {
   status,
   priority: 'medium',
   position,
+  finished_at: null,
   assignee: null,
   due_date: null,
   ...over,
@@ -137,6 +138,22 @@ describe('the kanban board', () => {
 
     await waitFor(() => expect(column('Done')).toEqual([]))
     expect(column('To do')).toEqual(['API-1', 'API-2'])
+  })
+
+  it('shows the latest finished first in done, whatever the order sent', async () => {
+    const done = (number: number, finishedAt: string) =>
+      card(number, 'done', 0, { position: null, finished_at: finishedAt })
+    server.use(
+      http.get('/api/tasks.board', () =>
+        HttpResponse.json(
+          boardOf([done(4, '2027-03-01T09:00:00Z'), done(5, '2027-03-01T11:00:00Z')]),
+        ),
+      ),
+      ...backend(),
+    )
+    renderApp([boardUrl])
+
+    await waitFor(() => expect(column('Done')).toEqual(['API-5', 'API-4']))
   })
 
   it('opens a card in the detail sheet and closes back to the board', async () => {
