@@ -184,6 +184,91 @@
         "title": "AuthRegisterResponse",
         "type": "object"
       },
+      "BoardAssigneeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BoardAssigneeOut",
+        "type": "object"
+      },
+      "BoardCardOut": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardAssigneeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "key",
+          "title",
+          "status",
+          "priority",
+          "position",
+          "assignee",
+          "due_date"
+        ],
+        "title": "BoardCardOut",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "details": {
@@ -975,91 +1060,6 @@
         "title": "TaskListItemOut",
         "type": "object"
       },
-      "TaskOut": {
-        "properties": {
-          "assignee_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assignee Id"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "priority": {
-            "$ref": "#/components/schemas/Priority"
-          },
-          "project_id": {
-            "format": "uuid",
-            "title": "Project Id",
-            "type": "string"
-          },
-          "reporter_id": {
-            "format": "uuid",
-            "title": "Reporter Id",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/TaskStatus"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "project_id",
-          "number",
-          "key",
-          "title",
-          "description",
-          "status",
-          "priority",
-          "reporter_id",
-          "assignee_id",
-          "due_date",
-          "version"
-        ],
-        "title": "TaskOut",
-        "type": "object"
-      },
       "TaskSort": {
         "description": "The columns the table can be sorted by. `KEY` orders by the task number within a project.",
         "enum": [
@@ -1082,6 +1082,34 @@
         ],
         "title": "TaskStatus",
         "type": "string"
+      },
+      "TasksBoardResponse": {
+        "description": "The project's live tasks by status, then position (0 at the top of a column).\n\n`has_more` is true when the project has more tasks than a board shows (1000).",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/BoardCardOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "has_more"
+        ],
+        "title": "TasksBoardResponse",
+        "type": "object"
       },
       "TasksCreateRequest": {
         "additionalProperties": false,
@@ -1147,7 +1175,7 @@
             "type": "boolean"
           },
           "task": {
-            "$ref": "#/components/schemas/TaskOut"
+            "$ref": "#/components/schemas/app__modules__tasks__features__create_task__schemas__TaskOut"
           }
         },
         "required": [
@@ -1244,6 +1272,52 @@
           "has_more"
         ],
         "title": "TasksListResponse",
+        "type": "object"
+      },
+      "TasksMoveRequest": {
+        "additionalProperties": false,
+        "description": "Put the task in the `status` column at `position` (0 is the top; past the bottom means\nthe bottom).",
+        "properties": {
+          "position": {
+            "description": "Where in the column, 0 at the top.",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status",
+          "position"
+        ],
+        "title": "TasksMoveRequest",
+        "type": "object"
+      },
+      "TasksMoveResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "task": {
+            "$ref": "#/components/schemas/app__modules__tasks__features__move_task__schemas__TaskOut"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "title": "TasksMoveResponse",
         "type": "object"
       },
       "TasksUpdateRequest": {
@@ -1346,7 +1420,7 @@
             "type": "boolean"
           },
           "task": {
-            "$ref": "#/components/schemas/TaskOut"
+            "$ref": "#/components/schemas/app__modules__tasks__features__update_task__schemas__TaskOut"
           }
         },
         "required": [
@@ -1395,6 +1469,266 @@
           "user"
         ],
         "title": "UsersMeResponse",
+        "type": "object"
+      },
+      "app__modules__tasks__features__create_task__schemas__TaskOut": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reporter_id": {
+            "format": "uuid",
+            "title": "Reporter Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "number",
+          "key",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "reporter_id",
+          "assignee_id",
+          "due_date",
+          "version"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
+      "app__modules__tasks__features__move_task__schemas__TaskOut": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reporter_id": {
+            "format": "uuid",
+            "title": "Reporter Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "number",
+          "key",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "reporter_id",
+          "assignee_id",
+          "due_date",
+          "position",
+          "version"
+        ],
+        "title": "TaskOut",
+        "type": "object"
+      },
+      "app__modules__tasks__features__update_task__schemas__TaskOut": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reporter_id": {
+            "format": "uuid",
+            "title": "Reporter Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "number",
+          "key",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "reporter_id",
+          "assignee_id",
+          "due_date",
+          "version"
+        ],
+        "title": "TaskOut",
         "type": "object"
       }
     }
@@ -3196,6 +3530,109 @@
         ]
       }
     },
+    "/api/tasks.board": {
+      "get": {
+        "operationId": "tasksBoard",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksBoardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "tasks.board",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/tasks.create": {
       "post": {
         "operationId": "tasksCreate",
@@ -3815,6 +4252,107 @@
           }
         },
         "summary": "tasks.list",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks.move": {
+      "post": {
+        "operationId": "tasksMove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TasksMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksMoveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "tasks.move",
         "tags": [
           "tasks"
         ]

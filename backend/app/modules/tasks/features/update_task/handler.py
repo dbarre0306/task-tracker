@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import TypeGuard
 
 from app.modules.tasks.domain.errors import TaskVersionConflict
-from app.modules.tasks.domain.task import UNSET, Task, TaskEdits, Unset
+from app.modules.tasks.domain.task import UNSET, Task, TaskEdits, TaskStatus, Unset
 from app.modules.tasks.features.update_task.events import (
     TASK_UPDATED,
     task_changes,
@@ -31,7 +31,8 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     deleted project and one in an org the actor is not in all give the same `NotFound`, so ids
     don't leak existence. An edit based on an older `version` than the task's is refused with
     `TaskVersionConflict` carrying the task as it now is, so the caller can show what changed.
-    A new assignee must be a contributor or owner of the org. When something really changes, the
+    A new assignee must be a contributor or owner of the org. A new status puts the task at the
+    bottom of that board column. When something really changes, the
     task's version goes up, the before/after values are audited and a "task updated" event is
     queued for the org's webhooks; an edit that changes nothing does none of that.
     """
@@ -43,13 +44,33 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     ensure_unchanged_since_read(task, cmd.version)
     if is_new_assignee(cmd.edits.assignee_id, task):
         await validate_assignee(uow, cmd.edits.assignee_id, project.org_id)
+    # Read before editing: a query flushes pending changes, and the save must be what writes.
+    bottom = await bottom_of_new_column(uow, task, cmd.edits.status)
     changed = task.edit(cmd.edits)
     if not changed:
         return task
+    if bottom is not None:
+        task.position = bottom
     await uow.tasks.save(task)
     await record_task_updated(uow, actor, project.org_id, task, changed)
     await uow.enqueue_event(project.org_id, TASK_UPDATED, task_updated_payload(task, changed))
     return task
+
+
+async def bottom_of_new_column(
+    uow: UpdateTaskUnitOfWork, task: Task, status: TaskStatus | Unset
+) -> int | None:
+    """The position at the bottom of the board column the edit moves the task to, or None when
+    the edit keeps its status.
+
+    The project's lock keeps anyone else from adding to the column until the edit commits. The
+    gap the task leaves in its old column is harmless: the board orders by position, and the next
+    move there renumbers the column.
+    """
+    if status is UNSET or status == task.status:
+        return None
+    await uow.lock_project(task.project_id)
+    return await uow.tasks.next_position(task.project_id, status)
 
 
 def ensure_unchanged_since_read(task: Task, seen_version: int) -> None:

@@ -1,7 +1,9 @@
 import uuid
+from collections.abc import Collection, Mapping
 from typing import Protocol
 
-from app.modules.tasks.domain.task import Task
+from app.modules.tasks.domain.board import Slot
+from app.modules.tasks.domain.task import Task, TaskStatus
 from app.shared.domain.permissions import Role
 
 
@@ -12,6 +14,42 @@ class TaskRepository(Protocol):
 
     async def get(self, task_id: uuid.UUID) -> Task | None:
         """The task with this id, or None if there is none (deleted tasks are not returned)."""
+        ...
+
+    async def lock(self, task_id: uuid.UUID) -> Task | None:
+        """Like `get`, but no one else can lock or write the task until this transaction ends.
+
+        The task is reloaded, so what the caller reads is current, not what it saw earlier.
+        Lock order: take the project's lock first (project → membership → tasks).
+        """
+        ...
+
+    async def lock_columns(
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
+    ) -> dict[TaskStatus, list[Slot]]:
+        """The project's live tasks with these statuses, each column in board order (position,
+        then number), locked until this transaction ends.
+
+        Every status asked for is a key, an empty column an empty list. Rows are locked in id
+        order, so two callers locking overlapping columns never deadlock. A column lock can't
+        hold back a task that is not in it yet, so callers that reorder take the project's lock
+        first (project → membership → tasks).
+        """
+        ...
+
+    async def set_positions(self, positions: Mapping[uuid.UUID, int]) -> None:
+        """Store these board positions now, leaving each task's `version` alone.
+
+        Reordering a column only shifts its neighbours, which is not an edit of theirs, so it
+        must not turn someone's open edit of one of them into a version conflict.
+        """
+        ...
+
+    async def next_position(self, project_id: uuid.UUID, status: TaskStatus) -> int:
+        """The position just below the bottom of the project's `status` column (0 if empty).
+
+        Call while holding the project's lock, so no one else adds to the column meanwhile.
+        """
         ...
 
     async def save(self, task: Task) -> None:

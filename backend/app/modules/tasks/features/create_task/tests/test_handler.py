@@ -23,6 +23,9 @@ class FakeTasks:
     async def add(self, task: Task) -> None:
         self.added.append(task)
 
+    async def next_position(self, project_id: uuid.UUID, status: TaskStatus) -> int:
+        return sum(1 for t in self.added if t.status == status)
+
 
 class FakeOrgRoles:
     def __init__(self, role: Role | None, others: dict[uuid.UUID, Role | None] | None = None):
@@ -95,6 +98,16 @@ async def test_creates_a_default_task_in_the_project() -> None:
     assert task.reporter_id == actor.user_id
     assert (task.status, task.priority) == (TaskStatus.TODO, Priority.MEDIUM)
     assert (task.description, task.assignee_id, task.due_date) == ("", None, None)
+
+
+async def test_each_new_task_goes_to_the_bottom_of_the_to_do_column() -> None:
+    project_id, actor, tasks = uuid.uuid4(), Actor(uuid.uuid4()), FakeTasks()
+    uow = _uow(tasks, _project(project_id), Role.CONTRIBUTOR)
+
+    for title in ("A", "B", "C"):
+        await handler.handle(CreateTask(project_id, title), actor, uow)
+
+    assert [t.position for t in tasks.added] == [0, 1, 2]
 
 
 async def test_creates_a_task_with_the_optional_details() -> None:

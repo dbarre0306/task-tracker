@@ -35,6 +35,9 @@ class FakeTasks:
         task.version += 1
         self.saved.append(task.id)
 
+    async def next_position(self, project_id: uuid.UUID, status: TaskStatus) -> int:
+        return 4
+
 
 class FakeOrgRoles:
     def __init__(self, roles: dict[uuid.UUID, Role]) -> None:
@@ -76,12 +79,16 @@ def _uow(
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
 
+    async def lock_project(project_id: uuid.UUID) -> None:
+        pass
+
     return fake_uow(
         UpdateTaskUnitOfWork,
         tasks=repo or FakeTasks(*tasks),
         org_roles=FakeOrgRoles(members or {}),
         authorize=authorize_as(role),
         find_project=find_project,
+        lock_project=lock_project,
         enqueue_event=events or Events(),
         record_entry=audit or FakeAudit(),
     )
@@ -108,6 +115,23 @@ async def test_changes_only_the_fields_given_and_bumps_the_version(role: Role) -
         Priority.MEDIUM,
     )
     assert task.version == 4
+
+
+async def test_a_new_status_puts_the_task_at_the_bottom_of_that_column() -> None:
+    task = _task()
+
+    await handler.handle(_cmd(task, status=TaskStatus.DONE), ACTOR, _uow(task))
+
+    assert (task.status, task.position) == (TaskStatus.DONE, 4)
+
+
+async def test_keeping_the_status_keeps_the_position() -> None:
+    task = _task()
+    task.position = 2
+
+    await handler.handle(_cmd(task, status=TaskStatus.TODO, title="New"), ACTOR, _uow(task))
+
+    assert (task.title, task.position) == ("New", 2)
 
 
 async def test_clears_the_assignee_and_due_date_when_set_to_none() -> None:

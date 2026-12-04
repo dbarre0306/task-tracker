@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
-from app.modules.tasks.domain.task import Priority, Task
+from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.features.create_task.events import TASK_CREATED, task_created_payload
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.shared.actor import Actor
@@ -28,13 +28,16 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
     `NotFound` as one in an org the actor is not in, so ids don't leak existence.
     The creation is audited and a "task created" event is queued for the org's webhooks, all in the
     same transaction.
-    The task starts as a to-do; priority defaults to medium. An assignee must belong to the
+    The task starts as a to-do at the bottom of the board's to-do column; priority defaults to
+    medium. An assignee must belong to the
     project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
     project = await find_project(uow, cmd.project_id)
     await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
     await validate_assignee(uow, cmd.assignee_id, project.org_id)
+    # Allocating the number locks the project, so no one else adds to the column meanwhile.
     number = await uow.allocate_task_number(project.id)
+    position = await uow.tasks.next_position(project.id, TaskStatus.TODO)
     task = Task(
         project_id=project.id,
         project_key=project.key,
@@ -45,6 +48,7 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
         description=cmd.description,
         assignee_id=cmd.assignee_id,
         due_date=cmd.due_date,
+        position=position,
     )
     await uow.tasks.add(task)
     await record_task_created(uow, actor, project.org_id, task)

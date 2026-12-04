@@ -38,6 +38,7 @@ class Task:
         created_at: datetime | None = None,
         updated_at: datetime | None = None,
         version: int = 1,
+        position: int = 0,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
         self.project_id = project_id
@@ -50,6 +51,8 @@ class Task:
         self.reporter_id = reporter_id
         self.assignee_id = assignee_id
         self.due_date = due_date
+        # Its place in its status column on the board, 0 at the top.
+        self.position = position
         self.created_at = created_at
         self.updated_at = updated_at
         self.deleted_at: datetime | None = None
@@ -65,6 +68,17 @@ class Task:
         """Apply the given fields; return each field that really changed as (before, after)."""
         changed: dict[str, tuple[object, object]] = {}
         for name, value in edits.given().items():
+            before = getattr(self, name)
+            if before != value:
+                setattr(self, name, value)
+                changed[name] = (before, value)
+        return changed
+
+    def move(self, status: TaskStatus, position: int) -> dict[str, tuple[object, object]]:
+        """Put the task at `position` in the `status` column; return what changed as
+        (before, after)."""
+        changed: dict[str, tuple[object, object]] = {}
+        for name, value in (("status", status), ("position", position)):
             before = getattr(self, name)
             if before != value:
                 setattr(self, name, value)

@@ -3,6 +3,7 @@ from typing import Any
 
 from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO, find_project
+from app.modules.projects.features.lock_project.local_endpoint import lock_project
 from app.modules.tasks.domain.repositories import OrgRoles, TaskRepository
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
 from app.modules.webhooks.features.enqueue.local_endpoint import enqueue
@@ -22,6 +23,9 @@ class UpdateTaskUnitOfWork(AuthUnitOfWork):
 
     async def find_project(self, project_id: uuid.UUID) -> ProjectDTO | None:
         return await find_project(self, project_id)
+
+    async def lock_project(self, project_id: uuid.UUID) -> None:
+        await lock_project(self, project_id)
 
     async def enqueue_event(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
         await enqueue(self, org_id=org_id, event=event, payload=payload)

@@ -152,6 +152,14 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.projectsRenameRequest,
       }),
     }),
+    tasksBoard: build.query<TasksBoardApiResponse, TasksBoardApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.board`,
+        params: {
+          project_id: queryArg.projectId,
+        },
+      }),
+    }),
     tasksCreate: build.mutation<TasksCreateApiResponse, TasksCreateApiArg>({
       query: (queryArg) => ({
         url: `/api/tasks.create`,
@@ -197,6 +205,13 @@ const injectedRtkApi = api.injectEndpoints({
           dir: queryArg.dir,
           limit: queryArg.limit,
         },
+      }),
+    }),
+    tasksMove: build.mutation<TasksMoveApiResponse, TasksMoveApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.move`,
+        method: "POST",
+        body: queryArg.tasksMoveRequest,
       }),
     }),
     tasksUpdate: build.mutation<TasksUpdateApiResponse, TasksUpdateApiArg>({
@@ -310,6 +325,11 @@ export type ProjectsRenameApiResponse =
 export type ProjectsRenameApiArg = {
   projectsRenameRequest: ProjectsRenameRequest;
 };
+export type TasksBoardApiResponse =
+  /** status 200 Successful Response */ TasksBoardResponse;
+export type TasksBoardApiArg = {
+  projectId: string;
+};
 export type TasksCreateApiResponse =
   /** status 200 Successful Response */ TasksCreateResponse;
 export type TasksCreateApiArg = {
@@ -343,6 +363,11 @@ export type TasksListApiArg = {
   sort?: TaskSort;
   dir?: SortDirection;
   limit?: number;
+};
+export type TasksMoveApiResponse =
+  /** status 200 Successful Response */ TasksMoveResponse;
+export type TasksMoveApiArg = {
+  tasksMoveRequest: TasksMoveRequest;
 };
 export type TasksUpdateApiResponse =
   /** status 200 Successful Response */ TasksUpdateResponse;
@@ -516,8 +541,28 @@ export type ProjectsRenameRequest = {
   name: string;
   org_id: string;
 };
+export type BoardAssigneeOut = {
+  id: string;
+  name: string;
+};
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
+export type BoardCardOut = {
+  assignee: BoardAssigneeOut | null;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  position: number;
+  priority: Priority;
+  status: TaskStatus;
+  title: string;
+};
+export type TasksBoardResponse = {
+  has_more: boolean;
+  ok?: true;
+  tasks: BoardCardOut[];
+};
 export type TaskOut = {
   assignee_id: string | null;
   description: string;
@@ -597,9 +642,48 @@ export type TasksListResponse = {
 };
 export type TaskSort =
   "key" | "title" | "assignee" | "status" | "priority" | "due_date";
+export type TaskOut2 = {
+  assignee_id: string | null;
+  description: string;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  position: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
+  title: string;
+  version: number;
+};
+export type TasksMoveResponse = {
+  ok?: true;
+  task: TaskOut2;
+};
+export type TasksMoveRequest = {
+  /** Where in the column, 0 at the top. */
+  position: number;
+  status: TaskStatus;
+  task_id: string;
+};
+export type TaskOut3 = {
+  assignee_id: string | null;
+  description: string;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
+  title: string;
+  version: number;
+};
 export type TasksUpdateResponse = {
   ok?: true;
-  task: TaskOut;
+  task: TaskOut3;
 };
 export type TasksUpdateRequest = {
   assignee_id?: string | null;
@@ -640,11 +724,13 @@ export const {
   useProjectsGetQuery,
   useProjectsListQuery,
   useProjectsRenameMutation,
+  useTasksBoardQuery,
   useTasksCreateMutation,
   useTasksDeleteMutation,
   useTasksGetQuery,
   useTasksGetByKeyQuery,
   useTasksListQuery,
+  useTasksMoveMutation,
   useTasksUpdateMutation,
   useUsersMeQuery,
   useHealthzQuery,
