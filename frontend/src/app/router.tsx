@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { LoginPage } from '@/features/login/LoginPage'
@@ -11,6 +11,8 @@ import { MembersPage } from '@/features/members/MembersPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { TaskSheet } from '@/features/tasks/TaskSheet'
 import { TasksPage } from '@/features/tasks/TasksPage'
+import { ProjectHome } from '@/features/tasks/TaskViewToggle'
+import { BoardPage } from '@/features/board/BoardPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -28,14 +30,16 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
-      // A project is its task list; the project's own address goes there.
-      {
-        path: 'orgs/:orgSlug/projects/:projectKey',
-        element: <Navigate to="tasks" replace />,
-      },
+      // A project is its tasks; its own address opens the view (list or board) last used.
+      { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectHome /> },
       {
         path: 'orgs/:orgSlug/projects/:projectKey/tasks',
         element: <TasksPage />,
+        children: [{ path: ':taskKey', element: <TaskSheet /> }],
+      },
+      {
+        path: 'orgs/:orgSlug/projects/:projectKey/board',
+        element: <BoardPage />,
         children: [{ path: ':taskKey', element: <TaskSheet /> }],
       },
       { path: '*', element: <NotFoundPage /> },

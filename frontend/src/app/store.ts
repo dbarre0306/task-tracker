@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
 import { baseApi } from '@/api/baseApi'
 import { authReducer } from '@/auth/authSlice'
-import { persistCurrentOrgSlug, uiReducer } from '@/ui/uiSlice'
+import { persistCurrentOrgSlug, persistTaskView, uiReducer } from '@/ui/uiSlice'
 
 export const makeStore = () => {
   const store = configureStore({
@@ -13,14 +13,13 @@ export const makeStore = () => {
     },
     middleware: (getDefault) => getDefault().concat(baseApi.middleware),
   })
-  // Remember the current org across reloads; reducers stay pure, so persist from here.
-  let last = store.getState().ui.currentOrgSlug
+  // Remember the current org and task view across reloads; reducers stay pure, so persist here.
+  let last = store.getState().ui
   store.subscribe(() => {
-    const slug = store.getState().ui.currentOrgSlug
-    if (slug !== last) {
-      last = slug
-      persistCurrentOrgSlug(slug)
-    }
+    const ui = store.getState().ui
+    if (ui.currentOrgSlug !== last.currentOrgSlug) persistCurrentOrgSlug(ui.currentOrgSlug)
+    if (ui.taskView !== last.taskView) persistTaskView(ui.taskView)
+    last = ui
   })
   return store
 }

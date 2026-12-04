@@ -62,12 +62,20 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   test guards the names), `check_role` is the rule, and `AuthUnitOfWork.authorize` joins them.
   Handler tests replace it via `tests/helpers/authz.py`: `stub_authorize(monkeypatch)` (a spy) or
   `fake_uow(..., authorize=authorize_as(role))` (the real rule for a given role).
+- **Board positions** (`tasks.position`, per project and status column): `tasks.move` locks the
+  project (via `projects`' `lock_project` local endpoint; a column's row locks can't hold back a
+  task about to join it), then the task, then the two columns (`lock_columns`, `FOR UPDATE OF
+  tasks`, rows in id order) and renumbers both 0..n-1. Only the moved task is saved through the
+  ORM (version bump, audit, `task.updated`); neighbours shift via `set_positions`, a Core UPDATE
+  that leaves their `version` alone. `tasks.create` and a status change in `tasks.update` append
+  at the bottom of the column (`next_position`, under the project lock).
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
-`tasks.getByKey`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list` and `projects.get`.
+`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list` and
+`projects.get`.
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
@@ -92,7 +100,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
   `members`, `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
-  and version-conflict dialog);
+  and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
+  by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
+  the list or board last used, remembered in the `ui` slice);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

@@ -1,8 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Outlet, useLocation, useParams, useSearchParams } from 'react-router'
-import { useOrgsListQuery, useProjectsGetQuery, useTasksListQuery } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
+import { useTasksListQuery } from '@/api/enhanced'
 import type { TaskListItemOut, TaskSort } from '@/api/generated'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { KeyStamp } from '@/components/KeyStamp'
@@ -11,12 +10,14 @@ import { RowActionButton } from '@/components/RowActionButton'
 import { SortHeader } from '@/components/SortHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
+import { ProjectGate, type ProjectPageProps } from './ProjectGate'
 import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
 import { TaskFilterBar } from './TaskFilterBar'
+import { TaskViewToggle } from './TaskViewToggle'
+import { useRememberTaskView } from './useRememberTaskView'
 import {
   MAX_ROWS,
   afterHeaderClick,
@@ -38,79 +39,11 @@ export interface TasksOutletContext {
 }
 
 export function TasksPage() {
-  const { orgSlug, projectKey } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
-
-  if (org && projectKey) {
-    return (
-      <ProjectTasks
-        orgId={org.id}
-        orgSlug={org.slug}
-        projectKey={projectKey}
-        canWrite={org.role !== 'viewer'}
-        isOwner={org.role === 'owner'}
-      />
-    )
-  }
-  if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
-  if (isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        Could not load organizations.
-      </p>
-    )
-  }
-  return <NotFoundPage />
+  return <ProjectGate render={(props) => <TasksList {...props} />} />
 }
 
-interface ProjectProps {
-  orgId: string
-  orgSlug: string
-  projectKey: string
-  canWrite: boolean
-  /** Only owners may see the deleted tasks. */
-  isOwner: boolean
-}
-
-function ProjectTasks({ orgId, orgSlug, projectKey, canWrite, isOwner }: ProjectProps) {
-  const { data, isLoading, error } = useProjectsGetQuery({ orgId, key: projectKey })
-
-  if (data) {
-    return (
-      <TasksList
-        orgId={orgId}
-        orgSlug={orgSlug}
-        project={data.project}
-        canWrite={canWrite}
-        isOwner={isOwner}
-      />
-    )
-  }
-  if (isLoading) return <Skeleton className="h-8 w-48" />
-  if (isMissingProject(error)) return <NotFoundPage />
-  return (
-    <p role="alert" className="text-destructive">
-      Could not load the project.
-    </p>
-  )
-}
-
-/** A deleted or unknown project is a 404; a key nobody could have created is a 422. */
-function isMissingProject(error: unknown): boolean {
-  const { status } = apiError(error)
-  return status === 404 || status === 422
-}
-
-interface ListProps {
-  orgId: string
-  orgSlug: string
-  project: { id: string; key: string; name: string }
-  canWrite: boolean
-  isOwner: boolean
-}
-
-function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
+function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps) {
+  useRememberTaskView('list')
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
   const view = parseTableView(searchParams, isOwner)
@@ -129,7 +62,8 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
   })
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DeletableTask | null>(null)
-  const basePath = `/orgs/${orgSlug}/projects/${project.key}/tasks`
+  const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
+  const basePath = `${projectPath}/tasks`
   // Closing the sheet comes back to the same filters, sort and size.
   const context: TasksOutletContext = { orgId, listPath: basePath + search, canWrite }
   const show = (next: TableView, replace = false) =>
@@ -142,12 +76,15 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ListProps) {
         lead={<KeyStamp projectKey={project.key} size="lg" />}
         title={project.name}
         actions={
-          canWrite && (
-            <Button size="lg" onClick={() => setCreating(true)}>
-              <Plus aria-hidden />
-              Create task
-            </Button>
-          )
+          <>
+            <TaskViewToggle projectPath={projectPath} current="list" />
+            {canWrite && (
+              <Button size="lg" onClick={() => setCreating(true)}>
+                <Plus aria-hidden />
+                Create task
+              </Button>
+            )}
+          </>
         }
       />
       {isLoading && <Skeleton className="h-24 w-full" />}

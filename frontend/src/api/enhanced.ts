@@ -1,3 +1,4 @@
+import { moveCard } from '@/features/board/boardModel'
 import { generatedApi } from './generated'
 
 // Cache tags (providesTags / invalidatesTags) and optimistic updates are layered on here as
@@ -21,6 +22,27 @@ export const api = generatedApi.enhanceEndpoints({
     tasksCreate: { invalidatesTags: ['Tasks'] },
     tasksDelete: { invalidatesTags: ['Tasks'] },
     tasksUpdate: { invalidatesTags: ['Tasks'] },
+    tasksBoard: { providesTags: ['Tasks'] },
+    tasksMove: {
+      invalidatesTags: ['Tasks'],
+      // Move the card on every cached board at once, and put it back if the server refuses.
+      async onQueryStarted({ tasksMoveRequest: move }, { dispatch, getState, queryFulfilled }) {
+        const patches = generatedApi.util
+          .selectCachedArgsForQuery(getState(), 'tasksBoard')
+          .map((args) =>
+            dispatch(
+              generatedApi.util.updateQueryData('tasksBoard', args, (board) => {
+                board.tasks = moveCard(board.tasks, move.task_id, move.status, move.position)
+              }),
+            ),
+          )
+        try {
+          await queryFulfilled
+        } catch {
+          patches.forEach((p) => p.undo())
+        }
+      },
+    },
   },
 })
 
@@ -47,4 +69,6 @@ export const {
   useTasksCreateMutation,
   useTasksDeleteMutation,
   useTasksUpdateMutation,
+  useTasksBoardQuery,
+  useTasksMoveMutation,
 } = api
