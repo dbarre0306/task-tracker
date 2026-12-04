@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -19,6 +19,7 @@ from tests.helpers.uow import fake_uow
 ACTOR = Actor(uuid.uuid4())
 PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
 BOB = uuid.uuid4()
+NOW = datetime(2027, 3, 1, 12, tzinfo=UTC)
 
 
 class FakeTasks:
@@ -95,7 +96,8 @@ def _uow(
 
 
 def _cmd(task: Task, version: int | None = None, **edits: Any) -> UpdateTask:
-    return UpdateTask(task.id, task.version if version is None else version, TaskEdits(**edits))
+    seen = task.version if version is None else version
+    return UpdateTask(task.id, seen, TaskEdits(**edits), NOW)
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.OWNER])
@@ -122,7 +124,16 @@ async def test_a_new_status_puts_the_task_at_the_bottom_of_that_column() -> None
 
     await handler.handle(_cmd(task, status=TaskStatus.DONE), ACTOR, _uow(task))
 
-    assert (task.status, task.position) == (TaskStatus.DONE, 4)
+    assert (task.status, task.position, task.finished_at) == (TaskStatus.DONE, 4, NOW)
+
+
+async def test_reopening_a_finished_task_clears_when_it_was_finished() -> None:
+    task = _task()
+    task.status, task.finished_at = TaskStatus.DONE, datetime(2027, 1, 1, tzinfo=UTC)
+
+    await handler.handle(_cmd(task, status=TaskStatus.IN_PROGRESS), ACTOR, _uow(task))
+
+    assert task.finished_at is None
 
 
 async def test_keeping_the_status_keeps_the_position() -> None:
@@ -205,7 +216,9 @@ async def test_unknown_task_and_task_of_a_deleted_project_are_not_found() -> Non
     task = _task()
 
     with pytest.raises(NotFound) as unknown:
-        await handler.handle(UpdateTask(uuid.uuid4(), 1, TaskEdits(title="x")), ACTOR, _uow(task))
+        await handler.handle(
+            UpdateTask(uuid.uuid4(), 1, TaskEdits(title="x"), NOW), ACTOR, _uow(task)
+        )
     with pytest.raises(NotFound) as no_project:
         await handler.handle(_cmd(task, title="x"), ACTOR, _uow(task, project=None))
 

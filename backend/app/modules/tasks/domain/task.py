@@ -13,6 +13,11 @@ class TaskStatus(StrEnum):
     DONE = "done"
     CANCELLED = "cancelled"
 
+    @property
+    def is_finished(self) -> bool:
+        """Done or cancelled: no more work will happen on the task."""
+        return self in (TaskStatus.DONE, TaskStatus.CANCELLED)
+
 
 class Priority(StrEnum):
     LOW = "low"
@@ -39,6 +44,7 @@ class Task:
         updated_at: datetime | None = None,
         version: int = 1,
         position: int = 0,
+        finished_at: datetime | None = None,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
         self.project_id = project_id
@@ -53,6 +59,8 @@ class Task:
         self.due_date = due_date
         # Its place in its status column on the board, 0 at the top.
         self.position = position
+        # When it was last done or cancelled; None while it is open.
+        self.finished_at = finished_at
         self.created_at = created_at
         self.updated_at = updated_at
         self.deleted_at: datetime | None = None
@@ -84,6 +92,11 @@ class Task:
                 setattr(self, name, value)
                 changed[name] = (before, value)
         return changed
+
+    def stamp_finished(self, now: datetime) -> None:
+        """Record when the task was finished, after its status changed: `now` if it is done or
+        cancelled, None if it is open again."""
+        self.finished_at = now if TaskStatus(self.status).is_finished else None
 
 
 class Unset(Enum):

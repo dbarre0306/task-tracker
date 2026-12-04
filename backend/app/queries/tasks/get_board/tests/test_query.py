@@ -1,17 +1,20 @@
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.queries.tasks.get_board.model import Assignee, BoardCard
+from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount
 from app.queries.tasks.get_board.query import SqlBoardQuery
 from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
 
 pytestmark = pytest.mark.db
 
-TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
+TODO, DOING, DONE, CANCELLED = TaskStatus
+SINCE = datetime(2027, 3, 1, tzinfo=UTC)
+RECENT, OLD = SINCE + timedelta(days=1), SINCE - timedelta(days=1)
+ALL = {s: 10 for s in TaskStatus}
 
 
 async def _project(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
@@ -29,8 +32,15 @@ async def test_orders_by_status_then_position_then_number(db_session: AsyncSessi
         (4, DOING, 0),
         (5, TODO, 1),
     ]:
+        finished = RECENT if status is DONE else None
         await insert_task(
-            db_session, project_id, reporter, number, status=status, position=position
+            db_session,
+            project_id,
+            reporter,
+            number,
+            status=status,
+            position=position,
+            finished_at=finished,
         )
     gone = await insert_task(db_session, project_id, reporter, 6)
     gone.deleted_at = datetime.now(UTC)
@@ -38,20 +48,58 @@ async def test_orders_by_status_then_position_then_number(db_session: AsyncSessi
     await insert_task(db_session, other, reporter, 1)
     await db_session.flush()
 
-    cards, has_more = await SqlBoardQuery(db_session).cards(project_id, 10)
+    cards = await SqlBoardQuery(db_session).cards(project_id, ALL, SINCE)
 
     assert [c.key for c in cards] == ["API-3", "API-2", "API-5", "API-4", "API-1"]
-    assert has_more is False
 
 
-async def test_says_when_more_tasks_follow(db_session: AsyncSession) -> None:
+async def test_sends_each_columns_top_cards_up_to_its_limit(db_session: AsyncSession) -> None:
     project_id, reporter = await _project(db_session)
-    for number in (1, 2, 3):
+    for number in range(1, 5):
         await insert_task(db_session, project_id, reporter, number, position=number)
+    for number in range(5, 8):
+        await insert_task(db_session, project_id, reporter, number, status=DONE, finished_at=RECENT)
 
-    cards, has_more = await SqlBoardQuery(db_session).cards(project_id, 2)
+    limits = ALL | {TODO: 2, DONE: 1}
+    cards = await SqlBoardQuery(db_session).cards(project_id, limits, SINCE)
 
-    assert ([c.number for c in cards], has_more) == ([1, 2], True)
+    assert [c.number for c in cards] == [1, 2, 5]
+
+
+async def test_finished_tasks_before_the_cutoff_are_left_off_but_counted(
+    db_session: AsyncSession,
+) -> None:
+    project_id, reporter = await _project(db_session)
+    await insert_task(db_session, project_id, reporter, 1, status=DONE, finished_at=OLD)
+    await insert_task(db_session, project_id, reporter, 2, status=DONE, finished_at=RECENT)
+    await insert_task(db_session, project_id, reporter, 3, status=CANCELLED, finished_at=OLD)
+    await insert_task(db_session, project_id, reporter, 4)
+    await insert_task(db_session, project_id, reporter, 5)
+    query = SqlBoardQuery(db_session)
+
+    cards = await query.cards(project_id, ALL, SINCE)
+    counts = await query.counts(project_id, SINCE)
+
+    assert [c.number for c in cards] == [4, 5, 2]
+    assert counts == {
+        TODO: ColumnCount(TODO, 2, 0),
+        DOING: ColumnCount(DOING, 0, 0),
+        DONE: ColumnCount(DONE, 1, 1),
+        CANCELLED: ColumnCount(CANCELLED, 0, 1),
+    }
+
+
+async def test_counts_ignore_deleted_tasks_and_other_projects(db_session: AsyncSession) -> None:
+    project_id, reporter = await _project(db_session)
+    gone = await insert_task(db_session, project_id, reporter, 1)
+    gone.deleted_at = datetime.now(UTC)
+    other, _ = await _project(db_session)
+    await insert_task(db_session, other, reporter, 1)
+    await db_session.flush()
+
+    counts = await SqlBoardQuery(db_session).counts(project_id, SINCE)
+
+    assert all((c.total, c.older) == (0, 0) for c in counts.values())
 
 
 async def test_a_card_has_its_details_and_assignee_name(db_session: AsyncSession) -> None:
@@ -69,7 +117,7 @@ async def test_a_card_has_its_details_and_assignee_name(db_session: AsyncSession
         position=4,
     )
 
-    cards, _ = await SqlBoardQuery(db_session).cards(project_id, 10)
+    cards = await SqlBoardQuery(db_session).cards(project_id, ALL, SINCE)
 
     assert cards == [
         BoardCard(

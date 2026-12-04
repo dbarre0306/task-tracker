@@ -1,14 +1,12 @@
 """What the board shows, free of HTTP and SQL."""
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
 from app.modules.tasks.domain.task import Priority, TaskStatus
-
-BOARD_LIMIT = 1000
-"""The most tasks a board shows; a project with more says so rather than send them all."""
 
 
 @dataclass(frozen=True)
@@ -34,11 +32,35 @@ class BoardCard:
     due_date: date | None
 
 
-class BoardQuery(Protocol):
-    async def cards(self, project_id: uuid.UUID, limit: int) -> tuple[list[BoardCard], bool]:
-        """The project's first `limit` live tasks in board order, and whether more follow.
+@dataclass(frozen=True)
+class ColumnCount:
+    """How many tasks a column has (`total`, all of them, not just the cards sent) and, for done
+    and cancelled, how many finished too long ago to be on the board (`older`)."""
 
-        Board order is by status (todo, in progress, done, cancelled), then position (0 at the
-        top of the column), then number, so a column reads top to bottom and ties never wobble.
+    status: TaskStatus
+    total: int
+    older: int
+
+
+class BoardQuery(Protocol):
+    async def cards(
+        self,
+        project_id: uuid.UUID,
+        limits: Mapping[TaskStatus, int],
+        finished_since: datetime,
+    ) -> list[BoardCard]:
+        """The top `limits[status]` cards of each column of the project's board, in board order.
+
+        A column is the project's live tasks with that status that are open or were finished
+        since `finished_since`. Board order is by status (todo, in progress, done, cancelled),
+        then position (0 at the top of the column), then number, so a column reads top to bottom
+        and ties never wobble.
         """
+        ...
+
+    async def counts(
+        self, project_id: uuid.UUID, finished_since: datetime
+    ) -> dict[TaskStatus, ColumnCount]:
+        """Every status's count of live tasks on the board, and of finished ones that have left
+        it (finished before `finished_since`); a status with no tasks counts zero."""
         ...

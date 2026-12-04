@@ -1,6 +1,7 @@
 import uuid
+from datetime import UTC, datetime
 
-from app.modules.tasks.domain.board import Slot, move_on_board, repositioned
+from app.modules.tasks.domain.board import Slot, finished_since, move_on_board, repositioned
 from app.modules.tasks.domain.task import Task, TaskStatus
 
 TODO, DOING = TaskStatus.TODO, TaskStatus.IN_PROGRESS
@@ -62,6 +63,21 @@ def test_repositioned_leaves_out_the_tasks_that_stay() -> None:
     columns = {TODO: _column(A, B, C, D)}
 
     assert repositioned(columns, move_on_board(columns, C, TODO, TODO, 1)) == {C: 1, B: 2}
+
+
+def test_finished_tasks_stay_on_the_board_two_weeks() -> None:
+    now = datetime(2027, 3, 15, tzinfo=UTC)
+    assert finished_since(now) == datetime(2027, 3, 1, tzinfo=UTC)
+
+
+def test_stamp_finished_sets_the_time_for_done_and_cancelled_only() -> None:
+    now = datetime(2027, 3, 15, tzinfo=UTC)
+    task = Task(uuid.uuid4(), "API", 1, "Fix", uuid.uuid4(), status=TaskStatus.CANCELLED)
+    task.stamp_finished(now)
+    assert task.finished_at == now
+    task.status = TaskStatus.IN_PROGRESS
+    task.stamp_finished(now)
+    assert task.finished_at is None
 
 
 def test_task_move_reports_only_what_changed() -> None:

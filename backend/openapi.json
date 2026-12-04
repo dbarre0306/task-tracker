@@ -269,6 +269,30 @@
         "title": "BoardCardOut",
         "type": "object"
       },
+      "BoardColumnOut": {
+        "properties": {
+          "older": {
+            "description": "Done or cancelled tasks that have left the board (by age).",
+            "title": "Older",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "total": {
+            "description": "Tasks in the column, including those past its limit.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "total",
+          "older"
+        ],
+        "title": "BoardColumnOut",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "details": {
@@ -1084,11 +1108,18 @@
         "type": "string"
       },
       "TasksBoardResponse": {
-        "description": "The project's live tasks by status, then position (0 at the top of a column).\n\n`has_more` is true when the project has more tasks than a board shows (1000).",
+        "description": "The top cards of each column, by status then position (0 at the top of a column).\n\n`columns` has every status in board order with its counts. Done and cancelled tasks leave\nthe board `finished_shown_days` after they were finished; the list still has them.",
         "properties": {
-          "has_more": {
-            "title": "Has More",
-            "type": "boolean"
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/BoardColumnOut"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "finished_shown_days": {
+            "title": "Finished Shown Days",
+            "type": "integer"
           },
           "ok": {
             "const": true,
@@ -1106,7 +1137,8 @@
         },
         "required": [
           "tasks",
-          "has_more"
+          "columns",
+          "finished_shown_days"
         ],
         "title": "TasksBoardResponse",
         "type": "object"
@@ -3542,6 +3574,62 @@
               "format": "uuid",
               "title": "Project Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "How many cards to send from the top of the column (default 50).",
+            "in": "query",
+            "name": "limit_todo",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many cards to send from the top of the column (default 50).",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit Todo",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many cards to send from the top of the column (default 50).",
+            "in": "query",
+            "name": "limit_in_progress",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many cards to send from the top of the column (default 50).",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit In Progress",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many cards to send from the top of the column (default 50).",
+            "in": "query",
+            "name": "limit_done",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many cards to send from the top of the column (default 50).",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit Done",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many cards to send from the top of the column (default 50).",
+            "in": "query",
+            "name": "limit_cancelled",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many cards to send from the top of the column (default 50).",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit Cancelled",
+              "type": "integer"
             }
           }
         ],

@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -14,6 +14,7 @@ from tests.helpers.db import insert_organization, insert_project, insert_task, i
 pytestmark = pytest.mark.db
 
 TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
+SINCE = datetime(2027, 3, 1, tzinfo=UTC)
 
 
 async def _project(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
@@ -36,7 +37,7 @@ async def test_lock_columns_returns_each_column_in_board_order(db_session: Async
     await insert_task(db_session, other_project, reporter, 1)
     await db_session.flush()
 
-    columns = await SqlTaskRepository(db_session).lock_columns(project_id, [TODO, DOING])
+    columns = await SqlTaskRepository(db_session).lock_columns(project_id, [TODO, DOING], SINCE)
 
     assert columns == {
         TODO: [Slot(t2.id, 0), Slot(t1.id, 1), Slot(t3.id, 1)],
@@ -47,9 +48,24 @@ async def test_lock_columns_returns_each_column_in_board_order(db_session: Async
 async def test_lock_columns_lists_an_empty_column(db_session: AsyncSession) -> None:
     project_id, _ = await _project(db_session)
 
-    columns = await SqlTaskRepository(db_session).lock_columns(project_id, [DONE])
+    columns = await SqlTaskRepository(db_session).lock_columns(project_id, [DONE], SINCE)
 
     assert columns == {DONE: []}
+
+
+async def test_lock_columns_leaves_out_tasks_finished_before_the_cutoff(
+    db_session: AsyncSession,
+) -> None:
+    project_id, reporter = await _project(db_session)
+    old = SINCE - timedelta(seconds=1)
+    await insert_task(db_session, project_id, reporter, 1, status=DONE, finished_at=old)
+    edge = await insert_task(db_session, project_id, reporter, 2, status=DONE, finished_at=SINCE)
+    # An open task stays on the board however old.
+    todo = await insert_task(db_session, project_id, reporter, 3, finished_at=None)
+
+    columns = await SqlTaskRepository(db_session).lock_columns(project_id, [DONE, TODO], SINCE)
+
+    assert columns == {DONE: [Slot(edge.id, 0)], TODO: [Slot(todo.id, 0)]}
 
 
 async def test_set_positions_leaves_versions_alone(db_session: AsyncSession) -> None:

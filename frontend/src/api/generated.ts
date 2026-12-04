@@ -157,6 +157,10 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/api/tasks.board`,
         params: {
           project_id: queryArg.projectId,
+          limit_todo: queryArg.limitTodo,
+          limit_in_progress: queryArg.limitInProgress,
+          limit_done: queryArg.limitDone,
+          limit_cancelled: queryArg.limitCancelled,
         },
       }),
     }),
@@ -329,6 +333,14 @@ export type TasksBoardApiResponse =
   /** status 200 Successful Response */ TasksBoardResponse;
 export type TasksBoardApiArg = {
   projectId: string;
+  /** How many cards to send from the top of the column (default 50). */
+  limitTodo?: number;
+  /** How many cards to send from the top of the column (default 50). */
+  limitInProgress?: number;
+  /** How many cards to send from the top of the column (default 50). */
+  limitDone?: number;
+  /** How many cards to send from the top of the column (default 50). */
+  limitCancelled?: number;
 };
 export type TasksCreateApiResponse =
   /** status 200 Successful Response */ TasksCreateResponse;
@@ -541,12 +553,19 @@ export type ProjectsRenameRequest = {
   name: string;
   org_id: string;
 };
+export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
+export type BoardColumnOut = {
+  /** Done or cancelled tasks that have left the board (by age). */
+  older: number;
+  status: TaskStatus;
+  /** Tasks in the column, including those past its limit. */
+  total: number;
+};
 export type BoardAssigneeOut = {
   id: string;
   name: string;
 };
 export type Priority = "low" | "medium" | "high" | "urgent";
-export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
 export type BoardCardOut = {
   assignee: BoardAssigneeOut | null;
   due_date: string | null;
@@ -559,7 +578,8 @@ export type BoardCardOut = {
   title: string;
 };
 export type TasksBoardResponse = {
-  has_more: boolean;
+  columns: BoardColumnOut[];
+  finished_shown_days: number;
   ok?: true;
   tasks: BoardCardOut[];
 };

@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import text
 
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
@@ -56,13 +57,53 @@ async def test_a_viewer_sees_the_board_in_order_with_names(db_client: AsyncClien
 
     assert r.status_code == 200
     body = r.json()
-    assert body["has_more"] is False
+    assert body["finished_shown_days"] == 14
+    assert body["columns"] == [
+        {"status": "todo", "total": 2, "older": 0},
+        {"status": "in_progress", "total": 0, "older": 0},
+        {"status": "done", "total": 1, "older": 0},
+        {"status": "cancelled", "total": 0, "older": 0},
+    ]
     assert [(t["key"], t["status"], t["position"]) for t in body["tasks"]] == [
         ("API-1", "todo", 0),
         ("API-3", "todo", 1),
         ("API-2", "done", 0),
     ]
     assert body["tasks"][0]["assignee"] == {"id": str(owner.id), "name": "Al"}
+
+
+async def test_a_column_sends_up_to_its_limit_and_old_finished_tasks_leave_the_board(
+    db_client: AsyncClient,
+) -> None:
+    owner, _, project_id = await _setup(db_client)
+    async with get_sessionmaker()() as session:
+        await session.execute(
+            text("UPDATE tasks SET finished_at = now() - interval '15 days' WHERE key = 'API-2'")
+        )
+        await commit_session(session)
+
+    r = await db_client.get(
+        "/api/tasks.board",
+        params={"project_id": project_id, "limit_todo": 1},
+        headers=owner.headers,
+    )
+
+    body = r.json()
+    assert [t["key"] for t in body["tasks"]] == ["API-1"]
+    assert body["columns"][0] == {"status": "todo", "total": 2, "older": 0}
+    assert body["columns"][2] == {"status": "done", "total": 0, "older": 1}
+
+
+async def test_a_column_limit_must_be_1_to_500(db_client: AsyncClient) -> None:
+    owner, _, project_id = await _setup(db_client)
+
+    r = await db_client.get(
+        "/api/tasks.board",
+        params={"project_id": project_id, "limit_done": 501},
+        headers=owner.headers,
+    )
+
+    assert r.status_code == 422
 
 
 async def test_unknown_and_foreign_projects_are_the_same_not_found(db_client: AsyncClient) -> None:

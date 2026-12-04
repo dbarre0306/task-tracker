@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends
 
 from app.modules.tasks.domain.task import TaskEdits
@@ -9,6 +11,7 @@ from app.modules.tasks.features.update_task.schemas import (
 )
 from app.modules.tasks.features.update_task.unit_of_work import UpdateTaskUnitOfWork, get_uow
 from app.shared.actor import Actor
+from app.shared.clock import now
 from app.shared.http.auth import current_actor
 from app.shared.http.rpc import rpc_post
 
@@ -29,7 +32,8 @@ async def tasks_update(
     body: TasksUpdateRequest,
     uow: UpdateTaskUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
+    edited_at: datetime = Depends(now),
 ) -> TasksUpdateResponse:
-    cmd = handler.UpdateTask(body.task_id, body.version, edits_sent(body))
+    cmd = handler.UpdateTask(body.task_id, body.version, edits_sent(body), edited_at)
     task = await handler.handle(cmd, actor, uow)
     return TasksUpdateResponse(task=TaskOut.model_validate(task, from_attributes=True))

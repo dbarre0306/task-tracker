@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TypeGuard
 
 from app.modules.tasks.domain.errors import TaskVersionConflict
@@ -22,6 +23,7 @@ class UpdateTask:
     version: int
     """The version of the task the caller read and edited."""
     edits: TaskEdits
+    now: datetime
 
 
 async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Task:
@@ -32,9 +34,10 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     don't leak existence. An edit based on an older `version` than the task's is refused with
     `TaskVersionConflict` carrying the task as it now is, so the caller can show what changed.
     A new assignee must be a contributor or owner of the org. A new status puts the task at the
-    bottom of that board column. When something really changes, the
-    task's version goes up, the before/after values are audited and a "task updated" event is
-    queued for the org's webhooks; an edit that changes nothing does none of that.
+    bottom of that board column and stamps when the task was finished (or clears it). When
+    something really changes, the task's version goes up, the before/after values are audited and
+    a "task updated" event is queued for the org's webhooks; an edit that changes nothing does
+    none of that.
     """
     task = await uow.tasks.get(cmd.task_id)
     project = await uow.find_project(task.project_id) if task is not None else None
@@ -51,6 +54,7 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
         return task
     if bottom is not None:
         task.position = bottom
+        task.stamp_finished(cmd.now)
     await uow.tasks.save(task)
     await record_task_updated(uow, actor, project.org_id, task, changed)
     await uow.enqueue_event(project.org_id, TASK_UPDATED, task_updated_payload(task, changed))

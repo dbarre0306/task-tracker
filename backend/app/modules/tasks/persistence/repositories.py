@@ -1,7 +1,8 @@
 import uuid
 from collections.abc import Collection, Mapping
+from datetime import datetime
 
-from sqlalchemy import bindparam, func, select, update
+from sqlalchemy import ColumnElement, bindparam, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -9,6 +10,13 @@ from app.modules.tasks.domain.board import Slot
 from app.modules.tasks.domain.errors import TaskVersionConflict
 from app.modules.tasks.domain.task import Task, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
+
+FINISHED = [s.value for s in TaskStatus if s.is_finished]
+
+
+def is_on_board(finished_since: datetime) -> ColumnElement[bool]:
+    """The task is open, or was finished recently enough to still be on the board."""
+    return or_(tasks.c.status.not_in(FINISHED), tasks.c.finished_at >= finished_since)
 
 
 class SqlTaskRepository:
@@ -33,7 +41,7 @@ class SqlTaskRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def lock_columns(
-        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus], finished_since: datetime
     ) -> dict[TaskStatus, list[Slot]]:
         # Core select on the table: the soft-delete listener doesn't apply, so filter by hand.
         # ORDER BY id makes Postgres lock the rows in that order (LockRows runs after the sort).
@@ -43,6 +51,7 @@ class SqlTaskRepository:
                 tasks.c.project_id == project_id,
                 tasks.c.status.in_([s.value for s in statuses]),
                 tasks.c.deleted_at.is_(None),
+                is_on_board(finished_since),
             )
             .order_by(tasks.c.id)
             .with_for_update(of=tasks)

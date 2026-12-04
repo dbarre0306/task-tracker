@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Collection, Mapping
+from datetime import datetime
 from typing import Protocol
 
 from app.modules.tasks.domain.board import Slot
@@ -25,10 +26,11 @@ class TaskRepository(Protocol):
         ...
 
     async def lock_columns(
-        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus], finished_since: datetime
     ) -> dict[TaskStatus, list[Slot]]:
-        """The project's live tasks with these statuses, each column in board order (position,
-        then number), locked until this transaction ends.
+        """The project's live tasks with these statuses that are on the board (open, or finished
+        since `finished_since`), each column in board order (position, then number), locked until
+        this transaction ends.
 
         Every status asked for is a key, an empty column an empty list. Rows are locked in id
         order, so two callers locking overlapping columns never deadlock. A column lock can't

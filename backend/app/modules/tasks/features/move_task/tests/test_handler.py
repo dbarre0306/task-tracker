@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Collection, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -19,6 +20,7 @@ from tests.helpers.uow import fake_uow
 ACTOR = Actor(uuid.uuid4())
 PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
 TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
+NOW = datetime(2027, 3, 1, 12, tzinfo=UTC)
 
 
 class FakeTasks:
@@ -38,17 +40,16 @@ class FakeTasks:
         return self._tasks.get(task_id)
 
     async def lock_columns(
-        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus], finished_since: datetime
     ) -> dict[TaskStatus, list[Slot]]:
         self.log.append("columns")
-        return {
-            s: [
-                Slot(t.id, t.position)
-                for t in sorted(self._tasks.values(), key=lambda t: (t.position, t.number))
-                if t.status == s
-            ]
-            for s in statuses
-        }
+        self.finished_since = finished_since
+        on_board = [
+            t
+            for t in sorted(self._tasks.values(), key=lambda t: (t.position, t.number))
+            if t.finished_at is None or t.finished_at >= finished_since
+        ]
+        return {s: [Slot(t.id, t.position) for t in on_board if t.status == s] for s in statuses}
 
     async def set_positions(self, positions: Mapping[uuid.UUID, int]) -> None:
         self.neighbour_writes.update(positions)
@@ -114,7 +115,7 @@ async def test_reorders_within_a_column_and_only_the_moved_task_is_saved() -> No
     t1, t2, t3 = _task(1), _task(2), _task(3)
     repo = FakeTasks(t1, t2, t3)
 
-    moved = await handler.handle(MoveTask(t1.id, TODO, 2), ACTOR, _uow(repo))
+    moved = await handler.handle(MoveTask(t1.id, TODO, 2, NOW), ACTOR, _uow(repo))
 
     assert moved is t1
     assert repo.column(TODO) == ["API-2", "API-3", "API-1"]
@@ -127,7 +128,7 @@ async def test_moves_to_another_column_closing_the_gap_it_leaves() -> None:
     d1 = _task(4, DOING, position=0)
     repo = FakeTasks(t1, t2, t3, d1)
 
-    await handler.handle(MoveTask(t2.id, DOING, 0), ACTOR, _uow(repo))
+    await handler.handle(MoveTask(t2.id, DOING, 0, NOW), ACTOR, _uow(repo))
 
     assert repo.column(TODO) == ["API-1", "API-3"]
     assert repo.column(DOING) == ["API-2", "API-4"]
@@ -135,11 +136,51 @@ async def test_moves_to_another_column_closing_the_gap_it_leaves() -> None:
     assert t2.status == DOING
 
 
+async def test_moving_to_done_stamps_when_and_moving_back_clears_it() -> None:
+    t1 = _task(1)
+    repo = FakeTasks(t1)
+
+    await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(repo))
+    assert t1.finished_at == NOW
+    later = NOW + timedelta(hours=1)
+    await handler.handle(MoveTask(t1.id, DONE, 0, later), ACTOR, _uow(repo))
+    assert t1.finished_at == NOW  # a reorder within Done is not finishing it again
+    await handler.handle(MoveTask(t1.id, TODO, 0, later), ACTOR, _uow(repo))
+    assert t1.finished_at is None
+
+
+async def test_columns_hold_only_tasks_on_the_board_two_weeks_back() -> None:
+    old = _task(1, DONE, position=0)
+    old.finished_at = NOW - timedelta(days=30)
+    recent = _task(2, DONE, position=5)
+    recent.finished_at = NOW - timedelta(days=1)
+    t3 = _task(3)
+    repo = FakeTasks(old, recent, t3)
+
+    await handler.handle(MoveTask(t3.id, DONE, 0, NOW), ACTOR, _uow(repo))
+
+    assert repo.finished_since == NOW - timedelta(days=14)
+    assert (t3.position, recent.position) == (0, 1)
+    assert old.position == 0  # off the board: neither locked nor renumbered
+
+
+async def test_a_task_that_left_the_board_can_still_be_moved_back_onto_it() -> None:
+    old = _task(1, DONE, position=7)
+    old.finished_at = NOW - timedelta(days=30)
+    t2 = _task(2)
+    repo = FakeTasks(old, t2)
+
+    await handler.handle(MoveTask(old.id, TODO, 0, NOW), ACTOR, _uow(repo))
+
+    assert repo.column(TODO) == ["API-1", "API-2"]
+    assert old.finished_at is None
+
+
 async def test_locks_the_project_then_the_task_then_the_columns() -> None:
     t1 = _task(1)
     repo = FakeTasks(t1)
 
-    await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(repo))
+    await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(repo))
 
     assert repo.log == ["project", "task", "columns"]
 
@@ -148,7 +189,7 @@ async def test_locks_the_project_then_the_task_then_the_columns() -> None:
 async def test_contributors_and_owners_may_move(role: Role) -> None:
     t1 = _task(1)
 
-    await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(FakeTasks(t1), role=role))
+    await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(FakeTasks(t1), role=role))
 
     assert t1.status == DONE
 
@@ -158,7 +199,7 @@ async def test_viewer_cannot_move_and_nothing_is_locked() -> None:
     repo = FakeTasks(t1)
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(repo, role=Role.VIEWER))
+        await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(repo, role=Role.VIEWER))
 
     assert (t1.status, repo.log) == (TODO, [])
 
@@ -167,11 +208,13 @@ async def test_unknown_foreign_and_orphaned_tasks_are_the_same_not_found() -> No
     t1 = _task(1)
 
     with pytest.raises(NotFound) as unknown:
-        await handler.handle(MoveTask(uuid.uuid4(), DONE, 0), ACTOR, _uow(FakeTasks(t1)))
+        await handler.handle(MoveTask(uuid.uuid4(), DONE, 0, NOW), ACTOR, _uow(FakeTasks(t1)))
     with pytest.raises(NotFound) as foreign:
-        await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(FakeTasks(t1), role=None))
+        await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(FakeTasks(t1), role=None))
     with pytest.raises(NotFound) as orphaned:
-        await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(FakeTasks(t1), project=None))
+        await handler.handle(
+            MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(FakeTasks(t1), project=None)
+        )
 
     assert unknown.value.message == foreign.value.message == orphaned.value.message
 
@@ -186,14 +229,16 @@ async def test_a_task_deleted_while_waiting_for_the_lock_is_not_found() -> None:
     repo.lock = deleted  # type: ignore[method-assign]
 
     with pytest.raises(NotFound):
-        await handler.handle(MoveTask(t1.id, DONE, 0), ACTOR, _uow(repo))
+        await handler.handle(MoveTask(t1.id, DONE, 0, NOW), ACTOR, _uow(repo))
 
 
 async def test_a_move_to_where_the_task_is_writes_nothing() -> None:
     t1, t2 = _task(1), _task(2)
     repo, events, audit = FakeTasks(t1, t2), Recorder(), Recorder()
 
-    await handler.handle(MoveTask(t2.id, TODO, 1), ACTOR, _uow(repo, events=events, audit=audit))
+    await handler.handle(
+        MoveTask(t2.id, TODO, 1, NOW), ACTOR, _uow(repo, events=events, audit=audit)
+    )
 
     assert (repo.saved, repo.neighbour_writes, t2.version) == ([], {}, 1)
     assert (events.calls, audit.calls) == ([], [])
@@ -204,7 +249,7 @@ async def test_audits_and_queues_the_status_and_position_change() -> None:
     events, audit = Recorder(), Recorder()
 
     await handler.handle(
-        MoveTask(t2.id, DONE, 0), ACTOR, _uow(FakeTasks(t1, t2), events=events, audit=audit)
+        MoveTask(t2.id, DONE, 0, NOW), ACTOR, _uow(FakeTasks(t1, t2), events=events, audit=audit)
     )
 
     changes = {

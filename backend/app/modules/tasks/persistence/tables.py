@@ -32,6 +32,8 @@ tasks = Table(
     Column("due_date", Date, nullable=True),
     # The task's place in its status column on the board, 0 at the top (see tasks.move).
     Column("position", Integer, nullable=False, server_default="0"),
+    # When the task was last done or cancelled (null while open): old ones leave the board.
+    Column("finished_at", DateTime(timezone=True), nullable=True),
     # Optimistic locking: the mapper's version_id_col, bumped on every update.
     Column("version", Integer, nullable=False, server_default="1"),
     *timestamps(),
