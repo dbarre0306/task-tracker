@@ -19,6 +19,12 @@ class TaskStatus(StrEnum):
         return self in (TaskStatus.DONE, TaskStatus.CANCELLED)
 
 
+def is_ordered_by_hand(status: TaskStatus) -> bool:
+    """True for a board column whose tasks keep the position they were dragged to (the open
+    ones); done and cancelled order by finish time instead, latest first."""
+    return not status.is_finished
+
+
 class Priority(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
@@ -43,7 +49,7 @@ class Task:
         created_at: datetime | None = None,
         updated_at: datetime | None = None,
         version: int = 1,
-        position: int = 0,
+        position: int | None = 0,
         finished_at: datetime | None = None,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
@@ -57,8 +63,9 @@ class Task:
         self.reporter_id = reporter_id
         self.assignee_id = assignee_id
         self.due_date = due_date
-        # Its place in its status column on the board, 0 at the top.
-        self.position = position
+        # Its place in its status column on the board, 0 at the top; None when done or
+        # cancelled, columns ordered by finish time instead.
+        self.position = position if is_ordered_by_hand(TaskStatus(status)) else None
         # When it was last done or cancelled; None while it is open.
         self.finished_at = finished_at
         self.created_at = created_at
@@ -82,9 +89,9 @@ class Task:
                 changed[name] = (before, value)
         return changed
 
-    def move(self, status: TaskStatus, position: int) -> dict[str, tuple[object, object]]:
-        """Put the task at `position` in the `status` column; return what changed as
-        (before, after)."""
+    def move(self, status: TaskStatus, position: int | None) -> dict[str, tuple[object, object]]:
+        """Put the task at `position` in the `status` column (None for done or cancelled, which
+        have no positions); return what changed as (before, after)."""
         changed: dict[str, tuple[object, object]] = {}
         for name, value in (("status", status), ("position", position)):
             before = getattr(self, name)

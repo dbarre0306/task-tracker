@@ -27,7 +27,9 @@ class BoardCard:
     title: str
     status: TaskStatus
     priority: Priority
-    position: int
+    position: int | None
+    """0 at the top of an open column; None in done and cancelled, ordered by `finished_at`."""
+    finished_at: datetime | None
     assignee: Assignee | None
     due_date: date | None
 
@@ -53,8 +55,8 @@ class BoardQuery(Protocol):
 
         A column is the project's live tasks with that status that are open or were finished
         since `finished_since`. Board order is by status (todo, in progress, done, cancelled),
-        then position (0 at the top of the column), then number, so a column reads top to bottom
-        and ties never wobble.
+        then, in an open column, position (0 at the top), and in done and cancelled, finish time
+        (latest first); then number, so a column reads top to bottom and ties never wobble.
         """
         ...
 

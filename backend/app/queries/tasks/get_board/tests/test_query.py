@@ -53,6 +53,33 @@ async def test_orders_by_status_then_position_then_number(db_session: AsyncSessi
     assert [c.key for c in cards] == ["API-3", "API-2", "API-5", "API-4", "API-1"]
 
 
+async def test_done_and_cancelled_show_the_latest_finished_first(db_session: AsyncSession) -> None:
+    project_id, reporter = await _project(db_session)
+    for number, status, finished in [
+        (1, DONE, RECENT),
+        (2, DONE, RECENT + timedelta(hours=2)),
+        (3, CANCELLED, RECENT),
+        (4, DONE, RECENT + timedelta(hours=1)),
+        (5, CANCELLED, RECENT + timedelta(hours=1)),
+        (6, DONE, RECENT),  # a tie on the finish time breaks on the number
+    ]:
+        await insert_task(
+            db_session, project_id, reporter, number, status=status, finished_at=finished
+        )
+
+    cards = await SqlBoardQuery(db_session).cards(project_id, ALL, SINCE)
+
+    assert [(c.key, c.position) for c in cards] == [
+        ("API-2", None),
+        ("API-4", None),
+        ("API-1", None),
+        ("API-6", None),
+        ("API-5", None),
+        ("API-3", None),
+    ]
+    assert cards[0].finished_at == RECENT + timedelta(hours=2)
+
+
 async def test_sends_each_columns_top_cards_up_to_its_limit(db_session: AsyncSession) -> None:
     project_id, reporter = await _project(db_session)
     for number in range(1, 5):
@@ -128,6 +155,7 @@ async def test_a_card_has_its_details_and_assignee_name(db_session: AsyncSession
             status=DOING,
             priority=Priority.URGENT,
             position=4,
+            finished_at=None,
             assignee=Assignee(ada.id, "Ada Lovelace"),
             due_date=date(2030, 1, 31),
         )

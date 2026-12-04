@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.modules.tasks.domain.board import finished_since, move_on_board, repositioned
+from app.modules.tasks.domain.board import columns_to_renumber, move_on_board, repositioned
 from app.modules.tasks.domain.task import Task, TaskStatus
 from app.modules.tasks.domain.wip import assignee_starting_work, ensure_can_start_task
 from app.modules.tasks.features.move_task.events import (
@@ -22,7 +22,8 @@ class MoveTask:
     status: TaskStatus
     """The board column to put the task in."""
     position: int
-    """Where in that column, 0 at the top; past the bottom means the bottom."""
+    """Where in that column, 0 at the top; past the bottom means the bottom. Ignored for done
+    and cancelled, which show the latest finished first."""
     now: datetime
 
 
@@ -37,14 +38,14 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     queue up (a column's row locks alone can't hold back a task about to join it); then, when the
     move puts the task in progress for its assignee, their membership, to check their WIP limit
     (`WipLimitExceeded` if they are at it); then the task, reloaded so its column is current, then
-    the source and target columns. Both columns come out numbered
-    0, 1, 2, ... with no gaps or ties, so concurrent moves never leave two tasks in one place.
-    A column holds only the tasks on the board (open, or finished in the last two weeks), so a
-    move locks and renumbers those alone. A new status stamps when the task was finished (or
-    clears it, when it is open again). Only the moved task counts as edited: its version goes up,
-    the change is audited and a "task updated" event is queued. Its neighbours just shift,
-    keeping their versions so their open edits don't turn into conflicts. A move to where the
-    task already is changes nothing.
+    the source and target columns that are ordered by hand (to do, in progress). Those come out
+    numbered 0, 1, 2, ... with no gaps or ties, so concurrent moves never leave two tasks in one
+    place. Done and cancelled order by finish time instead: a task moved there gets no position
+    and goes to the top, and a move within one of them changes nothing. A new status stamps when
+    the task was finished (or clears it, when it is open again). Only the moved task counts as
+    edited: its version goes up, the change is audited and a "task updated" event is queued. Its
+    neighbours just shift, keeping their versions so their open edits don't turn into conflicts.
+    A move to where the task already is changes nothing.
     """
     found = await uow.tasks.get(cmd.task_id)
     project = await uow.find_project(found.project_id) if found is not None else None
@@ -61,12 +62,10 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     if task is None:  # deleted while we waited for the project's lock
         raise NotFound("organization")
     source = TaskStatus(task.status)
-    columns = await uow.tasks.lock_columns(
-        project.id, {source, cmd.status}, finished_since(cmd.now)
-    )
+    columns = await uow.tasks.lock_columns(project.id, columns_to_renumber(source, cmd.status))
     positions = move_on_board(columns, task.id, source, cmd.status, cmd.position)
     await uow.tasks.set_positions(neighbours_only(repositioned(columns, positions), task))
-    changed = task.move(cmd.status, positions[task.id])
+    changed = task.move(cmd.status, positions.get(task.id))
     if not changed:
         return task
     if "status" in changed:

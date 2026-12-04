@@ -4,7 +4,14 @@ from datetime import datetime
 from typing import TypeGuard
 
 from app.modules.tasks.domain.errors import TaskVersionConflict
-from app.modules.tasks.domain.task import UNSET, Task, TaskEdits, TaskStatus, Unset
+from app.modules.tasks.domain.task import (
+    UNSET,
+    Task,
+    TaskEdits,
+    TaskStatus,
+    Unset,
+    is_ordered_by_hand,
+)
 from app.modules.tasks.domain.wip import assignee_starting_work, ensure_can_start_task
 from app.modules.tasks.features.update_task.events import (
     TASK_UPDATED,
@@ -37,7 +44,8 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     A new assignee must be a contributor or owner of the org. An edit that puts the task in
     progress for someone (a new status, a new assignee, or both) is refused with
     `WipLimitExceeded` when they are already at their WIP limit in the org. A new status puts the
-    task at the bottom of that board column and stamps when the task was finished (or clears it).
+    task at the bottom of that board column (or, for done and cancelled, which order by finish
+    time, gives it no position) and stamps when the task was finished (or clears it).
     A new status or assignee takes the project's lock first, as moves do, then the membership
     lock of anyone the edit starts work for (project → membership → tasks). When
     something really changes, the task's version goes up, the before/after values are audited and
@@ -56,12 +64,13 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     if changes_status_or_assignee(cmd.edits, task):
         await uow.lock_project(task.project_id)
     await check_wip_limit(uow, project.org_id, task, cmd.edits)
-    bottom = await bottom_of_new_column(uow, task, cmd.edits.status)
+    status = new_status(cmd.edits.status, task)
+    position = await place_in_column(uow, task, status) if status is not None else None
     changed = task.edit(cmd.edits)
     if not changed:
         return task
-    if bottom is not None:
-        task.position = bottom
+    if status is not None:
+        task.position = position
         task.stamp_finished(cmd.now)
     await uow.tasks.save(task)
     await record_task_updated(uow, actor, project.org_id, task, changed)
@@ -69,17 +78,22 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     return task
 
 
-async def bottom_of_new_column(
-    uow: UpdateTaskUnitOfWork, task: Task, status: TaskStatus | Unset
-) -> int | None:
-    """The position at the bottom of the board column the edit moves the task to, or None when
-    the edit keeps its status.
+def new_status(status: TaskStatus | Unset, task: Task) -> TaskStatus | None:
+    """The status the edit gives the task, or None when it keeps the one it has."""
+    if status is UNSET or status == task.status:
+        return None
+    return status
+
+
+async def place_in_column(uow: UpdateTaskUnitOfWork, task: Task, status: TaskStatus) -> int | None:
+    """The task's position in the board column it moves to: the bottom of an open column, or
+    None in done and cancelled, which order by finish time.
 
     Call holding the project's lock, which keeps anyone else from adding to the column until the
     edit commits. The gap the task leaves in its old column is harmless: the board orders by
     position, and the next move there renumbers the column.
     """
-    if status is UNSET or status == task.status:
+    if not is_ordered_by_hand(status):
         return None
     return await uow.tasks.next_position(task.project_id, status)
 
@@ -90,8 +104,7 @@ def changes_status_or_assignee(edits: TaskEdits, task: Task) -> bool:
     Such an edit takes the project's lock, as moves do: a move that checked the assignee's WIP
     limit then relies on neither changing before it saves.
     """
-    new_status = edits.status is not UNSET and edits.status != task.status
-    return new_status or is_new_assignee(edits.assignee_id, task)
+    return new_status(edits.status, task) is not None or is_new_assignee(edits.assignee_id, task)
 
 
 async def check_wip_limit(

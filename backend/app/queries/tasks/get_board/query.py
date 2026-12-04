@@ -18,6 +18,9 @@ from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount
 
 STATUS_RANK = case({s.value: rank for rank, s in enumerate(TaskStatus)}, value=tasks.c.status)
 FINISHED = [s.value for s in TaskStatus if s.is_finished]
+# Top to bottom within a column. Open columns are ordered by hand (their finished_at is null);
+# done and cancelled have no positions (all null) and show the latest finished first.
+COLUMN_ORDER = (tasks.c.position.asc(), tasks.c.finished_at.desc(), tasks.c.number)
 
 
 def is_on_board(finished_since: datetime) -> ColumnElement[bool]:
@@ -45,12 +48,13 @@ class SqlBoardQuery:
                 tasks.c.status,
                 tasks.c.priority,
                 tasks.c.position,
+                tasks.c.finished_at,
                 tasks.c.assignee_id,
                 users.c.full_name.label("assignee_name"),
                 tasks.c.due_date,
                 STATUS_RANK.label("status_rank"),
                 func.row_number()
-                .over(partition_by=tasks.c.status, order_by=(tasks.c.position, tasks.c.number))
+                .over(partition_by=tasks.c.status, order_by=COLUMN_ORDER)
                 .label("place"),
             )
             .select_from(tasks.outerjoin(users, users.c.id == tasks.c.assignee_id))

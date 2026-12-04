@@ -43,7 +43,16 @@ class FakeBoard:
 
 def _card(number: int) -> BoardCard:
     return BoardCard(
-        uuid.uuid4(), number, f"API-{number}", "T", TaskStatus.TODO, Priority.LOW, 0, None, None
+        uuid.uuid4(),
+        number,
+        f"API-{number}",
+        "T",
+        TaskStatus.TODO,
+        Priority.LOW,
+        0,
+        None,
+        None,
+        None,
     )
 
 

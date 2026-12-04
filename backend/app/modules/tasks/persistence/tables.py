@@ -1,6 +1,7 @@
 """Tables owned by the tasks module."""
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -31,8 +32,9 @@ tasks = Table(
     Column("reporter_id", Uuid, ForeignKey("users.id"), nullable=False),
     Column("assignee_id", Uuid, ForeignKey("users.id"), nullable=True, index=True),
     Column("due_date", Date, nullable=True),
-    # The task's place in its status column on the board, 0 at the top (see tasks.move).
-    Column("position", Integer, nullable=False, server_default="0"),
+    # The task's place in its status column on the board, 0 at the top (see tasks.move); null
+    # when done or cancelled, columns ordered by finish time, latest first.
+    Column("position", Integer, nullable=True),
     # When the task was last done or cancelled (null while open): old ones leave the board.
     Column("finished_at", DateTime(timezone=True), nullable=True),
     # Optimistic locking: the mapper's version_id_col, bumped on every update.
@@ -40,6 +42,9 @@ tasks = Table(
     *timestamps(),
     Column("deleted_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("project_id", "number"),
+    CheckConstraint(
+        "(position IS NULL) = (status IN ('done', 'cancelled'))", name="position_only_when_open"
+    ),
     # A board column: the tasks of one status in a project.
     Index("ix_tasks_project_id_status", "project_id", "status"),
     # Someone's work in progress, counted against their WIP limit (see tasks.update/tasks.move).

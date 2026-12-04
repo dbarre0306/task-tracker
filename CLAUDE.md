@@ -68,7 +68,10 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   tasks`, rows in id order) and renumbers both 0..n-1. Only the moved task is saved through the
   ORM (version bump, audit, `task.updated`); neighbours shift via `set_positions`, a Core UPDATE
   that leaves their `version` alone. `tasks.create` and a status change in `tasks.update` append
-  at the bottom of the column (`next_position`, under the project lock). A column is its open
+  at the bottom of the column (`next_position`, under the project lock). Only the open columns
+  are ordered by hand: done and cancelled tasks have a null `position` (a check constraint) and
+  show latest `finished_at` first, so a move there renumbers only the source column, a move
+  within one changes nothing, and done ↔ cancelled locks no column. A column is its open
   tasks plus those finished (`finished_at`, stamped on a status change) in the last 14 days
   (`tasks/domain/board.py`); older finished tasks are only in the list, so what `tasks.board`
   shows and what a move locks stay bounded. `tasks.board` sends each column's top

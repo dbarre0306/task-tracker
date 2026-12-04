@@ -10,13 +10,13 @@ left alone.
 import random
 import uuid
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from seed_lib import OWNER_EMAIL, ensure_member, ensure_org, ensure_user
 
 from app.modules.projects.features.create_project import handler as create_project
 from app.modules.projects.features.create_project.unit_of_work import CreateProjectUnitOfWork
-from app.modules.tasks.domain.task import Priority, TaskStatus
+from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.features.create_task import handler as create_task
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
@@ -519,6 +519,19 @@ def due_date_for(status: TaskStatus, rng: random.Random) -> date | None:
     return today + timedelta(days=rng.randint(-14, 75))
 
 
+def give_status(task: Task, status: TaskStatus, rng: random.Random) -> None:
+    """Put a newly created to-do in `status`, as the app would have left it.
+
+    A done or cancelled task has no board position (a check constraint) and a finish time,
+    spread over the last month so some have already left the board (it shows two weeks).
+    Open tasks keep the position they got as a to-do: gaps are fine, the order holds.
+    """
+    task.status = status
+    if status.is_finished:
+        task.position = None
+        task.finished_at = datetime.now(UTC) - timedelta(minutes=rng.randint(10, 30 * 24 * 60))
+
+
 def assignee_for(
     status: TaskStatus, assignable: list[UserDTO], rng: random.Random
 ) -> UserDTO | None:
@@ -545,6 +558,8 @@ async def seed_tasks(
     owner: UserDTO, project_id: uuid.UUID, spec: ProjectSpec, assignable: list[UserDTO]
 ) -> int:
     rng = random.Random(spec.key)
+    # Its own generator, so the finish times don't change the rest of the generated data.
+    finish_rng = random.Random(f"{spec.key}-finished")
     titles = task_titles(spec, rng)
     async with get_sessionmaker()() as session:
         uow = CreateTaskUnitOfWork(session)
@@ -561,7 +576,7 @@ async def seed_tasks(
                 due_date=due_date_for(status, rng),
             )
             task = await create_task.handle(cmd, Actor(reporter.id), uow)
-            task.status = status
+            give_status(task, status, finish_rng)
         await session.commit()
     return len(titles)
 

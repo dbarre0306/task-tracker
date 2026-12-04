@@ -1,6 +1,5 @@
 import uuid
 from collections.abc import Collection, Mapping
-from datetime import datetime
 from typing import Protocol
 
 from app.modules.tasks.domain.board import Slot
@@ -26,16 +25,16 @@ class TaskRepository(Protocol):
         ...
 
     async def lock_columns(
-        self, project_id: uuid.UUID, statuses: Collection[TaskStatus], finished_since: datetime
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
     ) -> dict[TaskStatus, list[Slot]]:
-        """The project's live tasks with these statuses that are on the board (open, or finished
-        since `finished_since`), each column in board order (position, then number), locked until
-        this transaction ends.
+        """The project's live tasks with these statuses, each column in board order (position,
+        then number), locked until this transaction ends.
 
-        Every status asked for is a key, an empty column an empty list. Rows are locked in id
-        order, so two callers locking overlapping columns never deadlock. A column lock can't
-        hold back a task that is not in it yet, so callers that reorder take the project's lock
-        first (project → membership → tasks).
+        For the columns ordered by hand (to do, in progress) only: done and cancelled have no
+        positions to keep. Every status asked for is a key, an empty column an empty list. Rows
+        are locked in id order, so two callers locking overlapping columns never deadlock. A
+        column lock can't hold back a task that is not in it yet, so callers that reorder take
+        the project's lock first (project → membership → tasks).
         """
         ...
 
@@ -48,7 +47,8 @@ class TaskRepository(Protocol):
         ...
 
     async def next_position(self, project_id: uuid.UUID, status: TaskStatus) -> int:
-        """The position just below the bottom of the project's `status` column (0 if empty).
+        """The position just below the bottom of the project's `status` column (0 if empty), a
+        column ordered by hand.
 
         Call while holding the project's lock, so no one else adds to the column meanwhile.
         """

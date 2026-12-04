@@ -149,9 +149,17 @@ async def test_changes_only_the_fields_given_and_bumps_the_version(role: Role) -
 async def test_a_new_status_puts_the_task_at_the_bottom_of_that_column() -> None:
     task = _task()
 
+    await handler.handle(_cmd(task, status=TaskStatus.IN_PROGRESS), ACTOR, _uow(task))
+
+    assert (task.status, task.position, task.finished_at) == (TaskStatus.IN_PROGRESS, 4, None)
+
+
+async def test_finishing_gives_no_position_and_stamps_when() -> None:
+    task = _task()
+
     await handler.handle(_cmd(task, status=TaskStatus.DONE), ACTOR, _uow(task))
 
-    assert (task.status, task.position, task.finished_at) == (TaskStatus.DONE, 4, NOW)
+    assert (task.status, task.position, task.finished_at) == (TaskStatus.DONE, None, NOW)
 
 
 async def test_reopening_a_finished_task_clears_when_it_was_finished() -> None:

@@ -67,7 +67,7 @@ async def test_a_viewer_sees_the_board_in_order_with_names(db_client: AsyncClien
     assert [(t["key"], t["status"], t["position"]) for t in body["tasks"]] == [
         ("API-1", "todo", 0),
         ("API-3", "todo", 1),
-        ("API-2", "done", 0),
+        ("API-2", "done", None),
     ]
     assert body["tasks"][0]["assignee"] == {"id": str(owner.id), "name": "Al"}
 

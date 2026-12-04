@@ -31,7 +31,8 @@ def upgrade() -> None:
         sa.Column("reporter_id", sa.Uuid(), nullable=False),
         sa.Column("assignee_id", sa.Uuid(), nullable=True),
         sa.Column("due_date", sa.Date(), nullable=True),
-        sa.Column("position", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("position", sa.Integer(), nullable=True),
+        sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("version", sa.Integer(), server_default="1", nullable=False),
         sa.Column(
             "created_at",
@@ -57,6 +58,10 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_tasks")),
         sa.UniqueConstraint("project_id", "number", name=op.f("uq_tasks_project_id_number")),
+        sa.CheckConstraint(
+            "(position IS NULL) = (status IN ('done', 'cancelled'))",
+            name=op.f("ck_tasks_position_only_when_open"),
+        ),
     )
     op.create_index(op.f("ix_tasks_assignee_id"), "tasks", ["assignee_id"], unique=False)
     op.create_index(op.f("ix_tasks_project_id"), "tasks", ["project_id"], unique=False)

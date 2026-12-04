@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -48,7 +48,8 @@ class BoardCardOut(BaseModel):
     title: str
     status: TaskStatus
     priority: Priority
-    position: int
+    position: int | None = Field(description="0 at the top; null when done or cancelled.")
+    finished_at: datetime | None = Field(description="When it was done or cancelled.")
     assignee: BoardAssigneeOut | None
     due_date: date | None
 
@@ -60,7 +61,8 @@ class BoardColumnOut(BaseModel):
 
 
 class TasksBoardResponse(OkResponse):
-    """The top cards of each column, by status then position (0 at the top of a column).
+    """The top cards of each column, by status, then position (0 at the top) in to do and in
+    progress, and latest `finished_at` first in done and cancelled.
 
     `columns` has every status in board order with its counts. Done and cancelled tasks leave
     the board `finished_shown_days` after they were finished; the list still has them.

@@ -9,7 +9,7 @@ from app.shared.http.rpc import OkResponse, RpcRequest
 
 class TasksMoveRequest(RpcRequest):
     """Put the task in the `status` column at `position` (0 is the top; past the bottom means
-    the bottom)."""
+    the bottom). Done and cancelled ignore `position`: they show the latest finished first."""
 
     task_id: uuid.UUID
     status: TaskStatus
@@ -28,7 +28,7 @@ class TaskOut(BaseModel):
     reporter_id: uuid.UUID
     assignee_id: uuid.UUID | None
     due_date: date | None
-    position: int
+    position: int | None = Field(description="0 at the top; null when done or cancelled.")
     version: int
 
 

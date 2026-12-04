@@ -111,16 +111,35 @@ async def test_changing_the_status_in_an_edit_puts_the_task_at_the_bottom_of_tha
     db_client: AsyncClient,
 ) -> None:
     owner, _, (t1, t2, t3) = await _setup(db_client, 3)
-    await _move(db_client, owner, t1["id"], "done", 0)
+    await _move(db_client, owner, t1["id"], "in_progress", 0)
 
     edit = await db_client.post(
         "/api/tasks.update",
-        json={"task_id": t3["id"], "version": 1, "status": "done"},
+        json={"task_id": t3["id"], "version": 1, "status": "in_progress"},
         headers=owner.headers,
     )
 
     assert edit.status_code == 200
-    assert (await _columns())["done"] == [("API-1", 0), ("API-3", 1)]
+    assert (await _columns())["in_progress"] == [("API-1", 0), ("API-3", 1)]
+
+
+async def test_finishing_a_task_takes_it_out_of_the_positions(db_client: AsyncClient) -> None:
+    owner, _, (t1, t2, t3) = await _setup(db_client, 3)
+
+    moved = await _move(db_client, owner, t1["id"], "done", 5)
+    await db_client.post(
+        "/api/tasks.update",
+        json={"task_id": t2["id"], "version": 1, "status": "cancelled"},
+        headers=owner.headers,
+    )
+
+    assert moved.json()["task"]["position"] is None
+    assert await _columns() == {
+        "cancelled": [("API-2", None)],
+        "done": [("API-1", None)],
+        # The move renumbered to-do; the edit leaves a gap, as edits do.
+        "todo": [("API-3", 1)],
+    }
 
 
 async def test_concurrent_moves_within_a_column_keep_positions_contiguous_and_unique(
@@ -217,7 +236,7 @@ async def test_a_move_is_audited_and_queued(db_client: AsyncClient) -> None:
     assert audit == {
         "key": "API-2",
         "before": {"status": "todo", "position": 1},
-        "after": {"status": "done", "position": 0},
+        "after": {"status": "done", "position": None},
     }
     assert (event, payload["key"], payload["status"], payload["version"]) == (
         "task.updated",
@@ -354,3 +373,19 @@ async def test_editing_a_task_into_progress_at_the_limit_is_refused(
 
     assert (r.status_code, r.json()["error"]) == (409, "wip_limit_exceeded")
     assert await _in_progress_count() == 1
+
+
+async def test_a_task_moved_to_done_by_mistake_can_be_moved_back(db_client: AsyncClient) -> None:
+    owner, _, (t1, t2) = await _setup(db_client, 2)
+    await _move(db_client, owner, t1["id"], "done", 0)
+
+    back = await _move(db_client, owner, t1["id"], "todo", 0)
+    via_edit = await _move(db_client, owner, t2["id"], "cancelled", 0)
+    edit_back = await db_client.post(
+        "/api/tasks.update",
+        json={"task_id": t2["id"], "version": via_edit.json()["task"]["version"], "status": "todo"},
+        headers=owner.headers,
+    )
+
+    assert (back.status_code, edit_back.status_code) == (200, 200), (back.text, edit_back.text)
+    assert (await _columns())["todo"] == [("API-1", 0), ("API-2", 1)]

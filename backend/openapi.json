@@ -227,6 +227,19 @@
             ],
             "title": "Due Date"
           },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was done or cancelled.",
+            "title": "Finished At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -241,8 +254,16 @@
             "type": "integer"
           },
           "position": {
-            "title": "Position",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 at the top; null when done or cancelled.",
+            "title": "Position"
           },
           "priority": {
             "$ref": "#/components/schemas/Priority"
@@ -263,6 +284,7 @@
           "status",
           "priority",
           "position",
+          "finished_at",
           "assignee",
           "due_date"
         ],
@@ -1174,7 +1196,7 @@
         "type": "string"
       },
       "TasksBoardResponse": {
-        "description": "The top cards of each column, by status then position (0 at the top of a column).\n\n`columns` has every status in board order with its counts. Done and cancelled tasks leave\nthe board `finished_shown_days` after they were finished; the list still has them.",
+        "description": "The top cards of each column, by status, then position (0 at the top) in to do and in\nprogress, and latest `finished_at` first in done and cancelled.\n\n`columns` has every status in board order with its counts. Done and cancelled tasks leave\nthe board `finished_shown_days` after they were finished; the list still has them.",
         "properties": {
           "columns": {
             "items": {
@@ -1374,7 +1396,7 @@
       },
       "TasksMoveRequest": {
         "additionalProperties": false,
-        "description": "Put the task in the `status` column at `position` (0 is the top; past the bottom means\nthe bottom).",
+        "description": "Put the task in the `status` column at `position` (0 is the top; past the bottom means\nthe bottom). Done and cancelled ignore `position`: they show the latest finished first.",
         "properties": {
           "position": {
             "description": "Where in the column, 0 at the top.",
@@ -1698,8 +1720,16 @@
             "type": "integer"
           },
           "position": {
-            "title": "Position",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 at the top; null when done or cancelled.",
+            "title": "Position"
           },
           "priority": {
             "$ref": "#/components/schemas/Priority"

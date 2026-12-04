@@ -23,6 +23,7 @@ ACTOR = Actor(uuid.uuid4())
 PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
 OTHER_PROJECT_ID = uuid.uuid4()
 TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
+CANCELLED = TaskStatus.CANCELLED
 NOW = datetime(2027, 3, 1, 12, tzinfo=UTC)
 
 
@@ -55,16 +56,14 @@ class FakeTasks:
         )
 
     async def lock_columns(
-        self, project_id: uuid.UUID, statuses: Collection[TaskStatus], finished_since: datetime
+        self, project_id: uuid.UUID, statuses: Collection[TaskStatus]
     ) -> dict[TaskStatus, list[Slot]]:
         self.log.append("columns")
-        self.finished_since = finished_since
-        on_board = [
-            t
-            for t in sorted(self._tasks.values(), key=lambda t: (t.position, t.number))
-            if t.finished_at is None or t.finished_at >= finished_since
-        ]
-        return {s: [Slot(t.id, t.position) for t in on_board if t.status == s] for s in statuses}
+        self.locked_columns = set(statuses)
+        ordered = sorted(self._tasks.values(), key=lambda t: (t.position or 0, t.number))
+        return {
+            s: [Slot(t.id, t.position or 0) for t in ordered if t.status == s] for s in statuses
+        }
 
     async def set_positions(self, positions: Mapping[uuid.UUID, int]) -> None:
         self.neighbour_writes.update(positions)
@@ -78,7 +77,7 @@ class FakeTasks:
     def column(self, status: TaskStatus) -> list[str]:
         """The keys in the column, top first."""
         tasks = [t for t in self._tasks.values() if t.status == status]
-        return [t.key for t in sorted(tasks, key=lambda t: t.position)]
+        return [t.key for t in sorted(tasks, key=lambda t: (t.position or 0, t.number))]
 
 
 class Recorder:
@@ -189,23 +188,43 @@ async def test_moving_to_done_stamps_when_and_moving_back_clears_it() -> None:
     assert t1.finished_at is None
 
 
-async def test_columns_hold_only_tasks_on_the_board_two_weeks_back() -> None:
-    old = _task(1, DONE, position=0)
-    old.finished_at = NOW - timedelta(days=30)
-    recent = _task(2, DONE, position=5)
-    recent.finished_at = NOW - timedelta(days=1)
-    t3 = _task(3)
-    repo = FakeTasks(old, recent, t3)
+async def test_moving_to_done_gives_no_position_and_renumbers_only_the_open_column() -> None:
+    t1, t2 = _task(1), _task(2)
+    done = _task(3, DONE)
+    repo = FakeTasks(t1, t2, done)
 
-    await handler.handle(MoveTask(t3.id, DONE, 0, NOW), ACTOR, _uow(repo))
+    moved = await handler.handle(MoveTask(t1.id, DONE, 1, NOW), ACTOR, _uow(repo))
 
-    assert repo.finished_since == NOW - timedelta(days=14)
-    assert (t3.position, recent.position) == (0, 1)
-    assert old.position == 0  # off the board: neither locked nor renumbered
+    assert (moved.status, moved.position) == (DONE, None)
+    assert repo.locked_columns == {TODO}
+    assert repo.neighbour_writes == {t2.id: 0}
+
+
+async def test_a_move_within_done_changes_nothing() -> None:
+    t1 = _task(1, DONE)
+    t1.finished_at = NOW
+    repo = FakeTasks(t1, _task(2, DONE))
+
+    await handler.handle(MoveTask(t1.id, DONE, 1, NOW + timedelta(hours=1)), ACTOR, _uow(repo))
+
+    assert (repo.saved, t1.position, t1.finished_at) == ([], None, NOW)
+    assert repo.locked_columns == set()
+
+
+async def test_done_to_cancelled_stamps_the_new_finish_time_and_locks_no_column() -> None:
+    t1 = _task(1, DONE)
+    t1.finished_at = NOW
+    repo = FakeTasks(t1)
+    later = NOW + timedelta(hours=1)
+
+    await handler.handle(MoveTask(t1.id, CANCELLED, 0, later), ACTOR, _uow(repo))
+
+    assert (t1.status, t1.position, t1.finished_at) == (CANCELLED, None, later)
+    assert repo.locked_columns == set()
 
 
 async def test_a_task_that_left_the_board_can_still_be_moved_back_onto_it() -> None:
-    old = _task(1, DONE, position=7)
+    old = _task(1, DONE)
     old.finished_at = NOW - timedelta(days=30)
     t2 = _task(2)
     repo = FakeTasks(old, t2)
@@ -294,7 +313,7 @@ async def test_audits_and_queues_the_status_and_position_change() -> None:
 
     changes = {
         "before": {"status": "todo", "position": 1},
-        "after": {"status": "done", "position": 0},
+        "after": {"status": "done", "position": None},
     }
     assert audit.calls == [
         {
@@ -308,7 +327,7 @@ async def test_audits_and_queues_the_status_and_position_change() -> None:
     ]
     [(org_id, event, payload)] = events.calls
     assert (org_id, event) == (PROJECT.org_id, "task.updated")
-    assert (payload["key"], payload["status"], payload["position"]) == ("API-2", "done", 0)
+    assert (payload["key"], payload["status"], payload["position"]) == ("API-2", "done", None)
     assert (payload["version"], payload["changes"]) == (2, changes)
 
 

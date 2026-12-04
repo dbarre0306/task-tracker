@@ -1,10 +1,17 @@
 import uuid
 from datetime import UTC, datetime
 
-from app.modules.tasks.domain.board import Slot, finished_since, move_on_board, repositioned
+from app.modules.tasks.domain.board import (
+    Slot,
+    columns_to_renumber,
+    finished_since,
+    move_on_board,
+    repositioned,
+)
 from app.modules.tasks.domain.task import Task, TaskStatus
 
 TODO, DOING = TaskStatus.TODO, TaskStatus.IN_PROGRESS
+DONE, CANCELLED = TaskStatus.DONE, TaskStatus.CANCELLED
 A, B, C, D, E = (uuid.uuid4() for _ in range(5))
 
 
@@ -65,6 +72,28 @@ def test_repositioned_leaves_out_the_tasks_that_stay() -> None:
     assert repositioned(columns, move_on_board(columns, C, TODO, TODO, 1)) == {C: 1, B: 2}
 
 
+def test_only_the_open_columns_are_renumbered() -> None:
+    assert columns_to_renumber(TODO, DOING) == {TODO, DOING}
+    assert columns_to_renumber(DOING, DONE) == {DOING}
+    assert columns_to_renumber(DONE, TODO) == {TODO}
+    assert columns_to_renumber(DONE, CANCELLED) == set()
+
+
+def test_moving_to_done_closes_the_gap_and_gives_no_position() -> None:
+    columns = {TODO: _column(A, B, C)}
+
+    positions = move_on_board(columns, A, TODO, DONE, 0)
+
+    assert positions == {B: 0, C: 1}
+    assert repositioned(columns, positions) == {B: 0, C: 1}
+
+
+def test_moving_from_done_inserts_into_the_open_column() -> None:
+    columns = {TODO: _column(A, B)}
+
+    assert move_on_board(columns, C, DONE, TODO, 1) == {A: 0, C: 1, B: 2}
+
+
 def test_finished_tasks_stay_on_the_board_two_weeks() -> None:
     now = datetime(2027, 3, 15, tzinfo=UTC)
     assert finished_since(now) == datetime(2027, 3, 1, tzinfo=UTC)
@@ -83,6 +112,13 @@ def test_stamp_finished_sets_the_time_for_done_and_cancelled_only() -> None:
 def test_task_move_reports_only_what_changed() -> None:
     task = Task(uuid.uuid4(), "API", 1, "Fix", uuid.uuid4(), position=2)
 
-    assert task.move(TaskStatus.TODO, 2) == {}
-    assert task.move(TaskStatus.DONE, 2) == {"status": (TaskStatus.TODO, TaskStatus.DONE)}
-    assert task.move(TaskStatus.DONE, 0) == {"position": (2, 0)}
+    assert task.move(TODO, 2) == {}
+    assert task.move(DOING, 2) == {"status": (TODO, DOING)}
+    assert task.move(DOING, 0) == {"position": (2, 0)}
+    assert task.move(DONE, None) == {"status": (DOING, DONE), "position": (0, None)}
+
+
+def test_a_finished_task_has_no_position() -> None:
+    task = Task(uuid.uuid4(), "API", 1, "Fix", uuid.uuid4(), status=DONE, position=3)
+
+    assert task.position is None
