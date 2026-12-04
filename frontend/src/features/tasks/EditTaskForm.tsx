@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useOrgsListMembersQuery, useTasksUpdateMutation } from '@/api/enhanced'
 import { apiError, apiFieldErrors } from '@/api/errors'
 import type { TaskDetailOut } from '@/api/generated'
+import { ErrorNote } from '@/components/ErrorNote'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -13,6 +14,13 @@ import { editTaskSchema, PRIORITIES, STATUSES, type EditTaskValues } from './sch
 import { TaskConflictDialog } from './TaskConflictDialog'
 import { changesFrom, FORM_FIELD, toFormValues, type TaskChanges } from './taskEdit'
 import { wipLimitMessage } from './wipLimit'
+
+const WIP_ERROR_ID = 'edit-wip-error'
+
+/** The ids of the messages that describe a field right now, for `aria-describedby`. */
+function describedBy(...ids: (string | false | null | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(' ') || undefined
+}
 
 interface Props {
   /** The task as it was when the user started editing; its version guards the save. */
@@ -34,6 +42,8 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
   const [updateTask, { isLoading }] = useTasksUpdateMutation()
   const { data: membersData } = useOrgsListMembersQuery({ orgId })
   const [formError, setFormError] = useState<string | null>(null)
+  // Why the server would not put the task in progress; shown under Status and Assignee.
+  const [wipError, setWipError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const { register, handleSubmit, setError, formState } = useForm<EditTaskValues>({
     resolver: zodResolver(editTaskSchema),
@@ -56,6 +66,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       return
     }
     setFormError(null)
+    setWipError(null)
     try {
       await updateTask({
         tasksUpdateRequest: { task_id: task.id, version, ...changes },
@@ -85,7 +96,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       }
     } else if (overLimit) {
       // The form stays open with the edit, so it can be saved once the assignee has room.
-      toast.error(overLimit)
+      setWipError(overLimit)
     } else if (code === 'invalid_assignee') {
       setError('assigneeId', { message: 'Choose a contributor or owner of this organization.' })
     } else if (status === 404) {
@@ -104,11 +115,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       aria-label={`Edit ${task.key}`}
       className="flex flex-col gap-4"
     >
-      {formError && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+      {formError && <ErrorNote title={formError} />}
       <FormField
         id="edit-title"
         label="Title"
@@ -119,7 +126,12 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="edit-status">Status</Label>
-          <select id="edit-status" className={selectClass} {...register('status')}>
+          <select
+            id="edit-status"
+            aria-describedby={wipError ? WIP_ERROR_ID : undefined}
+            className={selectClass}
+            {...register('status')}
+          >
             {STATUSES.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
@@ -143,7 +155,10 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
         <select
           id="edit-assignee"
           aria-invalid={!!errors.assigneeId}
-          aria-describedby={errors.assigneeId ? 'edit-assignee-error' : undefined}
+          aria-describedby={describedBy(
+            errors.assigneeId && 'edit-assignee-error',
+            wipError && WIP_ERROR_ID,
+          )}
           className={selectClass}
           {...register('assigneeId')}
         >
@@ -161,6 +176,11 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
           </p>
         )}
       </div>
+      {wipError && (
+        <ErrorNote id={WIP_ERROR_ID} title="Over the WIP limit">
+          {wipError}
+        </ErrorNote>
+      )}
       <FormField
         id="edit-due-date"
         label="Due date"

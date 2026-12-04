@@ -2,13 +2,13 @@ import { CollisionPriority } from '@dnd-kit/abstract'
 import { move } from '@dnd-kit/helpers'
 import { DragDropProvider, useDroppable } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
-import { GripVertical, Plus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { GripVertical, OctagonX, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet } from 'react-router'
-import { toast } from 'sonner'
 import { useTasksBoardQuery, useTasksMoveMutation } from '@/api/enhanced'
 import type { BoardCardOut, TaskStatus } from '@/api/generated'
 import { EmptyState } from '@/components/DataTable'
+import { errorToast } from '@/components/errorToast'
 import { KeyStamp } from '@/components/KeyStamp'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -54,6 +54,8 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
   // The columns as the user drags, ahead of the server; null when nothing is being dragged.
   const [dragging, setDragging] = useState<Columns | null>(null)
   const draggingRef = useRef<Columns | null>(null)
+  // The card whose last move the server refused; marked until its error toast is closed.
+  const [refusedId, setRefusedId] = useState<string | null>(null)
   const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
   const boardPath = `${projectPath}/board`
   const context: TasksOutletContext = { orgId, listPath: boardPath, canWrite }
@@ -80,7 +82,15 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
     // The card stays where it was dropped (an optimistic update) and snaps back on an error.
     moveTask({ tasksMoveRequest: { task_id: taskId, status: to.status, position: to.index } })
       .unwrap()
-      .catch((error: unknown) => toast.error(moveErrorMessage(error)))
+      .catch((error: unknown) => refuseMove(taskId, error))
+  }
+
+  const refuseMove = (taskId: string, error: unknown) => {
+    const key = byId.get(taskId)?.key ?? 'the task'
+    setRefusedId(taskId)
+    errorToast(`Could not move ${key}`, moveErrorMessage(error), {
+      onDismiss: () => setRefusedId((id) => (id === taskId ? null : id)),
+    })
   }
 
   return (
@@ -154,6 +164,7 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
                         status={value}
                         href={`${boardPath}/${card.key}`}
                         canMove={canWrite}
+                        refused={id === refusedId}
                       />
                     )
                   )
@@ -265,6 +276,8 @@ interface CardProps {
   href: string
   /** Viewers see the board but can't move cards. */
   canMove: boolean
+  /** The server refused this card's last move, so it snapped back here. */
+  refused: boolean
 }
 
 /**
@@ -272,7 +285,7 @@ interface CardProps {
  * pick up, arrows to move, Space or Enter to drop, Escape to cancel), so Enter on the card's key
  * still opens the task.
  */
-function BoardCard({ card, index, status, href, canMove }: CardProps) {
+function BoardCard({ card, index, status, href, canMove, refused }: CardProps) {
   const { ref, handleRef, isDragging } = useSortable({
     id: card.id,
     index,
@@ -281,46 +294,67 @@ function BoardCard({ card, index, status, href, canMove }: CardProps) {
     accept: 'item',
     disabled: !canMove,
   })
+  // A refused card may snap back into a column scrolled out of sight.
+  const faceRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (refused) faceRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [refused])
   return (
-    <li
-      ref={ref}
-      className={cn(
-        'group/card flex gap-1 rounded-lg border bg-card p-2 shadow-xs',
-        isDragging && 'opacity-60 shadow-md',
-      )}
-    >
-      {canMove && (
-        <button
-          ref={handleRef}
-          type="button"
-          aria-label={`Move ${card.key}`}
-          className={cn(
-            'flex w-5 shrink-0 cursor-grab touch-none items-start justify-center rounded pt-0.5',
-            'text-muted-foreground/60 outline-none hover:text-foreground',
-            'focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
-          )}
-        >
-          <GripVertical aria-hidden className="size-4" />
-        </button>
-      )}
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            to={href}
+    // dnd-kit animates the item itself, so the refusal's shake goes on the card face inside it.
+    <li ref={ref} aria-describedby={refused ? `refused-${card.id}` : undefined}>
+      <div
+        ref={faceRef}
+        className={cn(
+          'group/card flex gap-1 rounded-lg border bg-card p-2 shadow-xs',
+          isDragging && 'opacity-60 shadow-md',
+          refused && [
+            'border-destructive/40 bg-destructive/6 shadow-[inset_3px_0_0_var(--destructive)]',
+            'animate-refuse motion-reduce:animate-none',
+          ],
+        )}
+      >
+        {canMove && (
+          <button
+            ref={handleRef}
+            type="button"
+            aria-label={`Move ${card.key}`}
             className={cn(
-              'rounded-sm font-heading text-sm font-semibold text-muted-foreground',
-              'underline-offset-4 outline-none hover:underline',
-              'focus-visible:ring-2 focus-visible:ring-ring',
+              'flex w-5 shrink-0 cursor-grab touch-none items-start justify-center rounded pt-0.5',
+              'text-muted-foreground/60 outline-none hover:text-foreground',
+              'focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
             )}
           >
-            {card.key}
-          </Link>
-          {card.assignee && <Initials name={card.assignee.name} />}
-        </div>
-        <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <PriorityMark priority={card.priority} />
-          {card.due_date && <DueDate task={card} />}
+            <GripVertical aria-hidden className="size-4" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              to={href}
+              className={cn(
+                'rounded-sm font-heading text-sm font-semibold text-muted-foreground',
+                'underline-offset-4 outline-none hover:underline',
+                'focus-visible:ring-2 focus-visible:ring-ring',
+              )}
+            >
+              {card.key}
+            </Link>
+            {card.assignee && <Initials name={card.assignee.name} />}
+          </div>
+          <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <PriorityMark priority={card.priority} />
+            {card.due_date && <DueDate task={card} />}
+          </div>
+          {refused && (
+            <p
+              id={`refused-${card.id}`}
+              className="flex items-center gap-1.5 text-xs font-medium text-destructive"
+            >
+              <OctagonX aria-hidden className="size-3.5" />
+              Move refused
+            </p>
+          )}
         </div>
       </div>
     </li>

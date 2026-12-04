@@ -1,5 +1,5 @@
 /**
- * Why the server refused to put a task in progress (`wip_limit_exceeded`), in words for a toast,
+ * Why the server refused to put a task in progress (`wip_limit_exceeded`), in words for the user,
  * or null for any other error.
  */
 export function wipLimitMessage(error: unknown): string | null {

@@ -152,7 +152,7 @@ describe('editing a task in its sheet', () => {
     expect(await form.findByText(/choose a contributor or owner/i)).toBeInTheDocument()
   })
 
-  it('explains a refused start over the WIP limit in a toast and keeps the edit open', async () => {
+  it('explains a refused start over the WIP limit in the form and keeps the edit', async () => {
     server.use(
       ...backend(() => task7()),
       http.post('/api/tasks.update', () =>
@@ -171,9 +171,12 @@ describe('editing a task in its sheet', () => {
     await u.selectOptions(form.getByLabelText('Status'), 'in_progress')
     await u.click(form.getByRole('button', { name: /^save$/i }))
 
-    expect(
-      await screen.findByText(/already has 3 tasks in progress, their WIP limit/),
-    ).toBeInTheDocument()
+    const note = await form.findByRole('alert')
+    expect(note).toHaveTextContent('Over the WIP limit')
+    expect(note).toHaveTextContent(/already has 3 tasks in progress, their WIP limit/)
+    // Status and Assignee, the fields that can fix it, point at the note.
+    expect(form.getByLabelText('Status')).toHaveAccessibleDescription(/already has 3 tasks/)
+    expect(form.getByLabelText('Assignee')).toHaveAccessibleDescription(/already has 3 tasks/)
     expect(form.getByLabelText('Status')).toHaveValue('in_progress')
   })
 

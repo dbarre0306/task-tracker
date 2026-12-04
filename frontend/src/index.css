@@ -50,6 +50,26 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* One short shake for something the server refused (a board card that snapped back). */
+  --animate-refuse: refuse 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  @keyframes refuse {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-4px);
+    }
+    40% {
+      transform: translateX(4px);
+    }
+    60% {
+      transform: translateX(-3px);
+    }
+    80% {
+      transform: translateX(2px);
+    }
+  }
 }
 
 /*
@@ -152,4 +172,31 @@
   ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
     cursor: pointer;
   }
+}
+
+/*
+ * A refused action is marked the same way everywhere: a destructive rule down the left edge on a
+ * faint destructive tint (error toasts here, `ErrorNote`, a refused board card). Unlayered and one
+ * attribute more specific than sonner's own rules, which it injects after this file.
+ */
+[data-sonner-toast][data-styled='true'][data-type='error'] {
+  align-items: flex-start;
+  background: color-mix(in oklab, var(--destructive) 6%, var(--popover));
+  border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
+  box-shadow:
+    inset 3px 0 0 var(--destructive),
+    0 6px 16px rgb(22 27 38 / 0.14);
+}
+[data-sonner-toast][data-styled='true'][data-type='error'] [data-icon] {
+  margin-top: 1px;
+  color: var(--destructive);
+}
+[data-sonner-toast][data-styled='true'][data-type='error'] [data-title] {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+[data-sonner-toast][data-styled='true'][data-type='error'] [data-description] {
+  color: var(--popover-foreground);
+  font-size: 13px;
 }
