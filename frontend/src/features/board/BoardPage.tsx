@@ -24,13 +24,31 @@ import { STATUSES } from '@/features/tasks/schemas'
 import { isMove, placeOf, toColumns, type Columns } from './boardModel'
 import { moveErrorMessage } from './moveError'
 
+/** Cards a column shows at first, and how many more each "Show more" adds (as tasks.board). */
+const COLUMN_PAGE = 50
+/** The most cards a column shows; past that, the list is the place to look. */
+const COLUMN_MAX = 500
+
+const FIRST_PAGE = Object.fromEntries(STATUSES.map((s) => [s.value, COLUMN_PAGE])) as Record<
+  TaskStatus,
+  number
+>
+
 export function BoardPage() {
   return <ProjectGate render={(props) => <Board {...props} />} />
 }
 
 function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
   useRememberTaskView('board')
-  const { data, isLoading, isError } = useTasksBoardQuery({ projectId: project.id })
+  // How many cards each column shows; "Show more" raises one column's limit.
+  const [limits, setLimits] = useState(FIRST_PAGE)
+  const { data, isLoading, isError } = useTasksBoardQuery({
+    projectId: project.id,
+    limitTodo: limits.todo,
+    limitInProgress: limits.in_progress,
+    limitDone: limits.done,
+    limitCancelled: limits.cancelled,
+  })
   const [moveTask] = useTasksMoveMutation()
   const [creating, setCreating] = useState(false)
   // The columns as the user drags, ahead of the server; null when nothing is being dragged.
@@ -42,14 +60,20 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
 
   const cards = data?.tasks ?? []
   const byId = new Map(cards.map((c) => [c.id, c]))
-  const columns = dragging ?? toColumns(cards)
+  // The columns as the server has them (with any move not yet confirmed), and as shown.
+  const saved = toColumns(cards)
+  const columns = dragging ?? saved
+  const counts = new Map(data?.columns.map((c) => [c.status, c]))
+  const isEmpty = !data?.columns.some((c) => c.total > 0 || c.older > 0)
+  const showMore = (status: TaskStatus) =>
+    setLimits((l) => ({ ...l, [status]: Math.min(l[status] + COLUMN_PAGE, COLUMN_MAX) }))
   const showDragging = (next: Columns | null) => {
     draggingRef.current = next
     setDragging(next)
   }
 
   const drop = (taskId: string) => {
-    const from = placeOf(toColumns(cards), taskId)
+    const from = placeOf(saved, taskId)
     const to = draggingRef.current ? placeOf(draggingRef.current, taskId) : undefined
     showDragging(null)
     if (!isMove(from, to)) return
@@ -82,10 +106,10 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
           Could not load the board.
         </p>
       )}
-      {data && cards.length === 0 && <EmptyState>No tasks yet.</EmptyState>}
-      {data && cards.length > 0 && (
+      {data && isEmpty && <EmptyState>No tasks yet.</EmptyState>}
+      {data && !isEmpty && (
         <DragDropProvider
-          onDragStart={() => showDragging(toColumns(cards))}
+          onDragStart={() => showDragging(saved)}
           onDragOver={(event) => {
             const current = draggingRef.current
             if (current) showDragging(move(current, event))
@@ -102,7 +126,23 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
             )}
           >
             {STATUSES.map(({ value, label }) => (
-              <BoardColumn key={value} status={value} label={label} count={columns[value].length}>
+              <BoardColumn
+                key={value}
+                status={value}
+                label={label}
+                total={counts.get(value)?.total ?? 0}
+                footer={
+                  <ColumnFooter
+                    shown={saved[value].length}
+                    total={counts.get(value)?.total ?? 0}
+                    older={counts.get(value)?.older ?? 0}
+                    limit={limits[value]}
+                    finishedDays={data.finished_shown_days}
+                    olderHref={`${projectPath}/tasks?status=${value}`}
+                    onShowMore={() => showMore(value)}
+                  />
+                }
+              >
                 {columns[value].map((id, index) => {
                   const card = byId.get(id)
                   return (
@@ -123,11 +163,6 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
           </div>
         </DragDropProvider>
       )}
-      {data?.has_more && (
-        <p className="text-sm text-muted-foreground">
-          This board shows the first {cards.length} tasks. Use the list to find the others.
-        </p>
-      )}
       <CreateTaskDialog
         open={creating}
         orgId={orgId}
@@ -142,12 +177,14 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
 interface ColumnProps {
   status: TaskStatus
   label: string
-  count: number
+  /** Tasks in the column, including those not shown yet. */
+  total: number
+  footer: React.ReactNode
   children: React.ReactNode
 }
 
 /** One status column; it is a drop target of its own, so an empty column still takes cards. */
-function BoardColumn({ status, label, count, children }: ColumnProps) {
+function BoardColumn({ status, label, total, footer, children }: ColumnProps) {
   const { ref, isDropTarget } = useDroppable({
     id: status,
     type: 'column',
@@ -155,7 +192,9 @@ function BoardColumn({ status, label, count, children }: ColumnProps) {
     collisionPriority: CollisionPriority.Low,
   })
   return (
+    // The whole column takes drops, blank space included; its footer sits right under the cards.
     <div
+      ref={ref}
       className={cn(
         'flex min-h-48 flex-col rounded-xl border bg-muted/30 transition-colors',
         isDropTarget && 'border-foreground/25 bg-muted/70',
@@ -163,13 +202,57 @@ function BoardColumn({ status, label, count, children }: ColumnProps) {
     >
       <h2 className="flex items-center justify-between px-3 pt-3 pb-2 text-sm font-medium">
         <StatusMark status={status} />
-        <span className="text-muted-foreground tabular-nums" aria-label={`${count} tasks`}>
-          {count}
+        <span className="text-muted-foreground tabular-nums" aria-label={`${total} tasks`}>
+          {total}
         </span>
       </h2>
-      <ol ref={ref} aria-label={label} className="flex flex-1 flex-col gap-2 px-2 pb-3">
+      <ol aria-label={label} className="flex flex-col gap-2 px-2 pb-3">
         {children}
       </ol>
+      {footer}
+    </div>
+  )
+}
+
+interface FooterProps {
+  /** Cards the column shows now. */
+  shown: number
+  total: number
+  /** Finished tasks that have left the board by age (done and cancelled only). */
+  older: number
+  limit: number
+  finishedDays: number
+  /** The list, filtered to this status, where the older tasks are. */
+  olderHref: string
+  onShowMore: () => void
+}
+
+/** Under a column: "Show more" while it has hidden cards, and where older finished tasks went. */
+function ColumnFooter(props: FooterProps) {
+  const { shown, total, older, limit, finishedDays, olderHref, onShowMore } = props
+  const hidden = total - shown
+  if (hidden <= 0 && older === 0) return null
+  return (
+    <div className="mx-2 mb-2 flex flex-col items-start gap-1 border-t pt-2 text-sm">
+      {hidden > 0 && limit < COLUMN_MAX && (
+        <Button variant="ghost" size="sm" className="-ml-2.5" onClick={onShowMore}>
+          Show {Math.min(hidden, COLUMN_PAGE)} more
+        </Button>
+      )}
+      {hidden > 0 && limit >= COLUMN_MAX && (
+        <p className="text-muted-foreground">{hidden} more in the list.</p>
+      )}
+      {older > 0 && (
+        <Link
+          to={olderHref}
+          className={cn(
+            'rounded-sm text-muted-foreground underline-offset-4 outline-none',
+            'hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+        >
+          {older} finished over {finishedDays} days ago →
+        </Link>
+      )}
     </div>
   )
 }

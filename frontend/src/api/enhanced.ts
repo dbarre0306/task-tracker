@@ -1,4 +1,4 @@
-import { moveCard } from '@/features/board/boardModel'
+import { moveOnBoard } from '@/features/board/boardModel'
 import { generatedApi } from './generated'
 
 // Cache tags (providesTags / invalidatesTags) and optimistic updates are layered on here as
@@ -32,7 +32,7 @@ export const api = generatedApi.enhanceEndpoints({
           .map((args) =>
             dispatch(
               generatedApi.util.updateQueryData('tasksBoard', args, (board) => {
-                board.tasks = moveCard(board.tasks, move.task_id, move.status, move.position)
+                Object.assign(board, moveOnBoard(board, move.task_id, move.status, move.position))
               }),
             ),
           )

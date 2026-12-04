@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardCardOut, TaskStatus } from '@/api/generated'
-import { isMove, moveCard, placeOf, toColumns } from './boardModel'
+import { isMove, moveCard, moveOnBoard, placeOf, toColumns } from './boardModel'
 
 const card = (number: number, status: TaskStatus, position: number): BoardCardOut => ({
   id: `t${number}`,
@@ -51,5 +51,19 @@ describe('the board model', () => {
     expect(placeOf(columns, 'nope')).toBeUndefined()
     expect(isMove({ status: 'todo', index: 1 }, { status: 'todo', index: 1 })).toBe(false)
     expect(isMove({ status: 'todo', index: 1 }, { status: 'done', index: 1 })).toBe(true)
+  })
+
+  it('moves the task count from its column to the new one', () => {
+    const columns = [
+      { status: 'todo' as const, total: 30, older: 0 },
+      { status: 'in_progress' as const, total: 1, older: 0 },
+      { status: 'done' as const, total: 0, older: 4 },
+      { status: 'cancelled' as const, total: 0, older: 0 },
+    ]
+    const across = moveOnBoard({ tasks: board, columns }, 't1', 'done', 0)
+    expect(across.columns.map((c) => c.total)).toEqual([29, 1, 1, 0])
+    expect(across.columns[2].older).toBe(4)
+    const within = moveOnBoard({ tasks: board, columns }, 't1', 'todo', 2)
+    expect(within.columns).toBe(columns)
   })
 })

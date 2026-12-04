@@ -68,7 +68,11 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   tasks`, rows in id order) and renumbers both 0..n-1. Only the moved task is saved through the
   ORM (version bump, audit, `task.updated`); neighbours shift via `set_positions`, a Core UPDATE
   that leaves their `version` alone. `tasks.create` and a status change in `tasks.update` append
-  at the bottom of the column (`next_position`, under the project lock).
+  at the bottom of the column (`next_position`, under the project lock). A column is its open
+  tasks plus those finished (`finished_at`, stamped on a status change) in the last 14 days
+  (`tasks/domain/board.py`); older finished tasks are only in the list, so what `tasks.board`
+  shows and what a move locks stay bounded. `tasks.board` sends each column's top
+  `limit_<status>` cards (default 50, max 500) with per-column `total` and `older` counts.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one

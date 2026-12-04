@@ -30,6 +30,20 @@ const cards = [
   card(3, 'in_progress', 0),
 ]
 
+type Over = Record<string, { total?: number; older?: number }>
+
+/** The board response for these cards: counts are the cards', plus `over` per status. */
+const boardOf = (shown: { status: string }[], over: Over = {}) => ({
+  ok: true,
+  tasks: shown,
+  columns: ['todo', 'in_progress', 'done', 'cancelled'].map((status) => ({
+    status,
+    total: shown.filter((c) => c.status === status).length + (over[status]?.total ?? 0),
+    older: over[status]?.older ?? 0,
+  })),
+  finished_shown_days: 14,
+})
+
 const backend = (role = 'owner') => [
   http.get('/api/orgs.list', () =>
     HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
@@ -37,9 +51,7 @@ const backend = (role = 'owner') => [
   http.get('/api/projects.get', () =>
     HttpResponse.json({ ok: true, project: { ...project, org_id: acme.id } }),
   ),
-  http.get('/api/tasks.board', () =>
-    HttpResponse.json({ ok: true, tasks: cards, has_more: false }),
-  ),
+  http.get('/api/tasks.board', () => HttpResponse.json(boardOf(cards))),
   http.get('/api/tasks.list', () => HttpResponse.json({ ok: true, tasks: [], has_more: false })),
 ]
 
@@ -95,6 +107,8 @@ describe('the kanban board', () => {
 
     await waitFor(() => expect(column('In progress')).toEqual(['API-3', 'API-1']))
     expect(column('To do')).toEqual(['API-2'])
+    // The counts move with the card: To do and In progress now hold 1 and 2.
+    expect(screen.getByLabelText('2 tasks')).toBeInTheDocument()
     await moving
     expect(body).toEqual({ task_id: cards[1].id, status: 'in_progress', position: 1 })
   })
@@ -168,6 +182,39 @@ describe('the kanban board', () => {
     expect(localStorage.getItem(TASK_VIEW_KEY)).toBe('board')
     await router.navigate('/orgs/acme/projects/API')
     await waitFor(() => expect(router.state.location.pathname).toBe(boardUrl))
+  })
+})
+
+describe('long columns', () => {
+  it('shows each column count and loads more of a column on request', async () => {
+    const u = userEvent.setup()
+    const asked: string[] = []
+    server.use(
+      http.get('/api/tasks.board', ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('limit_todo') ?? '')
+        return HttpResponse.json(boardOf(cards, { todo: { total: 70 } }))
+      }),
+      ...backend(),
+    )
+    renderApp([boardUrl])
+
+    const more = await screen.findByRole('button', { name: 'Show 50 more' })
+    expect(screen.getByLabelText('72 tasks')).toBeInTheDocument()
+    await u.click(more)
+
+    await waitFor(() => expect(asked).toEqual(['50', '100']))
+  })
+
+  it('links to the finished tasks that have left the board', async () => {
+    server.use(
+      http.get('/api/tasks.board', () => HttpResponse.json(boardOf([], { done: { older: 3 } }))),
+      ...backend(),
+    )
+    renderApp([boardUrl])
+
+    const link = await screen.findByRole('link', { name: /3 finished over 14 days ago/ })
+    expect(link).toHaveAttribute('href', '/orgs/acme/projects/API/tasks?status=done')
+    expect(screen.queryByText('No tasks yet.')).not.toBeInTheDocument()
   })
 })
 

@@ -1,4 +1,4 @@
-import type { BoardCardOut, TaskStatus } from '@/api/generated'
+import type { BoardCardOut, BoardColumnOut, TaskStatus } from '@/api/generated'
 import { STATUSES } from '@/features/tasks/schemas'
 
 /** Each status column's task ids, top first. */
@@ -56,4 +56,29 @@ export function moveCard(
     const place = placed.get(card.id)
     return place ? { ...card, status: place.status, position: place.index } : card
   })
+}
+
+/** A board as `tasks.board` sends it: the cards shown, and each column's counts. */
+export interface BoardData {
+  tasks: BoardCardOut[]
+  columns: BoardColumnOut[]
+}
+
+/** The board after a move: the cards as `moveCard` places them, and the count of tasks in each
+ * column moved from the source column to the target when the card changes columns. */
+export function moveOnBoard(
+  board: BoardData,
+  taskId: string,
+  status: TaskStatus,
+  index: number,
+): BoardData {
+  const from = board.tasks.find((c) => c.id === taskId)?.status
+  const tasks = moveCard(board.tasks, taskId, status, index)
+  if (!from || from === status) return { ...board, tasks }
+  const columns = board.columns.map((c) => {
+    if (c.status === from) return { ...c, total: c.total - 1 }
+    if (c.status === status) return { ...c, total: c.total + 1 }
+    return c
+  })
+  return { ...board, tasks, columns }
 }
