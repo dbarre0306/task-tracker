@@ -18,6 +18,15 @@ class MembershipRepository(Protocol):
 
     async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None: ...
 
+    async def lock(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
+        """Like `get`, but no one else can lock the membership until this transaction ends.
+
+        Writes that put a task in progress for the member take this lock before counting their
+        work in progress, so two of them can't both pass the WIP-limit check. Lock order:
+        project → membership → tasks. The membership is reloaded, so it is current.
+        """
+        ...
+
     async def remove(self, membership: Membership) -> None:
         """Delete the membership, ending the user's access to the org."""
         ...

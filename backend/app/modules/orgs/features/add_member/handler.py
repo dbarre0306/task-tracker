@@ -41,4 +41,4 @@ async def handle(cmd: AddMember, actor: Actor, uow: AddMemberUnitOfWork) -> OrgM
     membership = Membership(user_id=user.id, org_id=cmd.org_id, role=cmd.role)
     await uow.memberships.add(membership)
     await record_member_added(uow, actor, membership)
-    return OrgMember(user.id, user.email, user.full_name, cmd.role)
+    return OrgMember(user.id, user.email, user.full_name, cmd.role, membership.wip_limit)

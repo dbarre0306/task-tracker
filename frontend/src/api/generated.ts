@@ -101,6 +101,16 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.orgsRemoveMemberRequest,
       }),
     }),
+    orgsSetMemberWipLimit: build.mutation<
+      OrgsSetMemberWipLimitApiResponse,
+      OrgsSetMemberWipLimitApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/orgs.setMemberWipLimit`,
+        method: "POST",
+        body: queryArg.orgsSetMemberWipLimitRequest,
+      }),
+    }),
     projectsCreate: build.mutation<
       ProjectsCreateApiResponse,
       ProjectsCreateApiArg
@@ -299,6 +309,11 @@ export type OrgsRemoveMemberApiResponse =
 export type OrgsRemoveMemberApiArg = {
   orgsRemoveMemberRequest: OrgsRemoveMemberRequest;
 };
+export type OrgsSetMemberWipLimitApiResponse =
+  /** status 200 Successful Response */ OrgsSetMemberWipLimitResponse;
+export type OrgsSetMemberWipLimitApiArg = {
+  orgsSetMemberWipLimitRequest: OrgsSetMemberWipLimitRequest;
+};
 export type ProjectsCreateApiResponse =
   /** status 200 Successful Response */ ProjectsCreateResponse;
 export type ProjectsCreateApiArg = {
@@ -450,6 +465,7 @@ export type MemberOut = {
   full_name: string;
   role: Role;
   user_id: string;
+  wip_limit: number | null;
 };
 export type OrgsAddMemberResponse = {
   member: MemberOut;
@@ -510,6 +526,16 @@ export type OrgsRemoveMemberResponse = {
 export type OrgsRemoveMemberRequest = {
   org_id: string;
   user_id: string;
+};
+export type OrgsSetMemberWipLimitResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type OrgsSetMemberWipLimitRequest = {
+  org_id: string;
+  user_id: string;
+  /** The most tasks the member may have in progress at once; null for no limit. */
+  wip_limit: number | null;
 };
 export type ProjectOut = {
   id: string;
@@ -739,6 +765,7 @@ export const {
   useOrgsListQuery,
   useOrgsListMembersQuery,
   useOrgsRemoveMemberMutation,
+  useOrgsSetMemberWipLimitMutation,
   useProjectsCreateMutation,
   useProjectsDeleteMutation,
   useProjectsGetQuery,

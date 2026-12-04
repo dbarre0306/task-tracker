@@ -5,6 +5,7 @@ from typing import TypeGuard
 
 from app.modules.tasks.domain.errors import TaskVersionConflict
 from app.modules.tasks.domain.task import UNSET, Task, TaskEdits, TaskStatus, Unset
+from app.modules.tasks.domain.wip import assignee_starting_work, ensure_can_start_task
 from app.modules.tasks.features.update_task.events import (
     TASK_UPDATED,
     task_changes,
@@ -33,8 +34,12 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     deleted project and one in an org the actor is not in all give the same `NotFound`, so ids
     don't leak existence. An edit based on an older `version` than the task's is refused with
     `TaskVersionConflict` carrying the task as it now is, so the caller can show what changed.
-    A new assignee must be a contributor or owner of the org. A new status puts the task at the
-    bottom of that board column and stamps when the task was finished (or clears it). When
+    A new assignee must be a contributor or owner of the org. An edit that puts the task in
+    progress for someone (a new status, a new assignee, or both) is refused with
+    `WipLimitExceeded` when they are already at their WIP limit in the org. A new status puts the
+    task at the bottom of that board column and stamps when the task was finished (or clears it).
+    A new status or assignee takes the project's lock first, as moves do, then the membership
+    lock of anyone the edit starts work for (project → membership → tasks). When
     something really changes, the task's version goes up, the before/after values are audited and
     a "task updated" event is queued for the org's webhooks; an edit that changes nothing does
     none of that.
@@ -48,6 +53,9 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     if is_new_assignee(cmd.edits.assignee_id, task):
         await validate_assignee(uow, cmd.edits.assignee_id, project.org_id)
     # Read before editing: a query flushes pending changes, and the save must be what writes.
+    if changes_status_or_assignee(cmd.edits, task):
+        await uow.lock_project(task.project_id)
+    await check_wip_limit(uow, project.org_id, task, cmd.edits)
     bottom = await bottom_of_new_column(uow, task, cmd.edits.status)
     changed = task.edit(cmd.edits)
     if not changed:
@@ -67,14 +75,46 @@ async def bottom_of_new_column(
     """The position at the bottom of the board column the edit moves the task to, or None when
     the edit keeps its status.
 
-    The project's lock keeps anyone else from adding to the column until the edit commits. The
-    gap the task leaves in its old column is harmless: the board orders by position, and the next
-    move there renumbers the column.
+    Call holding the project's lock, which keeps anyone else from adding to the column until the
+    edit commits. The gap the task leaves in its old column is harmless: the board orders by
+    position, and the next move there renumbers the column.
     """
     if status is UNSET or status == task.status:
         return None
-    await uow.lock_project(task.project_id)
     return await uow.tasks.next_position(task.project_id, status)
+
+
+def changes_status_or_assignee(edits: TaskEdits, task: Task) -> bool:
+    """True when the edit gives the task a new status or a new assignee.
+
+    Such an edit takes the project's lock, as moves do: a move that checked the assignee's WIP
+    limit then relies on neither changing before it saves.
+    """
+    new_status = edits.status is not UNSET and edits.status != task.status
+    return new_status or is_new_assignee(edits.assignee_id, task)
+
+
+async def check_wip_limit(
+    uow: UpdateTaskUnitOfWork, org_id: uuid.UUID, task: Task, edits: TaskEdits
+) -> None:
+    """Refuse an edit that puts the task in progress for someone already at their WIP limit.
+
+    Takes that person's membership lock (after the project's, before the task's), so concurrent
+    writes that start work for one person queue up and each counts the ones before it. Someone
+    with no limit, or no longer in the org, is not limited.
+    """
+    status = task.status if edits.status is UNSET else edits.status
+    assignee_id = task.assignee_id if edits.assignee_id is UNSET else edits.assignee_id
+    user_id = assignee_starting_work(task, TaskStatus(status), assignee_id)
+    if user_id is None:
+        return
+    membership = await uow.lock_membership(user_id, org_id)
+    if membership is None or membership.wip_limit is None:
+        return
+    project_ids = await uow.list_project_ids(org_id)
+    ensure_can_start_task(
+        membership.wip_limit, await uow.tasks.count_in_progress(user_id, project_ids)
+    )
 
 
 def ensure_unchanged_since_read(task: Task, seen_version: int) -> None:

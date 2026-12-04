@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 
 from app.persistence.metadata import metadata, timestamps
@@ -41,4 +42,10 @@ tasks = Table(
     UniqueConstraint("project_id", "number"),
     # A board column: the tasks of one status in a project.
     Index("ix_tasks_project_id_status", "project_id", "status"),
+    # Someone's work in progress, counted against their WIP limit (see tasks.update/tasks.move).
+    Index(
+        "ix_tasks_in_progress_assignee_id",
+        "assignee_id",
+        postgresql_where=text("status = 'in_progress' AND deleted_at IS NULL"),
+    ),
 )

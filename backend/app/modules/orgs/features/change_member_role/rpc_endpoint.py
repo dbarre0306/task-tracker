@@ -31,5 +31,6 @@ async def orgs_change_member_role(
             email=member.email,
             full_name=member.full_name,
             role=member.role,
+            wip_limit=member.wip_limit,
         )
     )

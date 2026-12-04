@@ -103,6 +103,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_memberships")),
         sa.UniqueConstraint("user_id", "org_id", name=op.f("uq_memberships_user_id_org_id")),
+        sa.CheckConstraint(
+            "wip_limit BETWEEN 1 AND 99", name=op.f("ck_memberships_wip_limit_range")
+        ),
     )
     op.create_index(op.f("ix_memberships_org_id"), "memberships", ["org_id"], unique=False)
     op.create_index(op.f("ix_memberships_user_id"), "memberships", ["user_id"], unique=False)

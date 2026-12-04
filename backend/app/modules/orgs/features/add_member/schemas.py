@@ -18,6 +18,7 @@ class MemberOut(BaseModel):
     email: str
     full_name: str
     role: Role
+    wip_limit: int | None
 
 
 class OrgsAddMemberResponse(OkResponse):

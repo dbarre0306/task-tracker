@@ -22,7 +22,7 @@ async def test_lists_each_member_with_their_user_details_and_role(
 
     members = await SqlMemberListQuery(db_session).list_for_org(org.id)
 
-    assert members == [Member(ann.id, ann.email, "Ann Lee", Role.CONTRIBUTOR)]
+    assert members == [Member(ann.id, ann.email, "Ann Lee", Role.CONTRIBUTOR, 3)]
 
 
 async def test_is_scoped_to_the_org_and_ordered_by_join_time(db_session: AsyncSession) -> None:

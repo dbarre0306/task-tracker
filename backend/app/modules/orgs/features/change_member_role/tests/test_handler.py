@@ -64,7 +64,7 @@ async def test_changes_the_role_and_returns_the_member() -> None:
 
     member = await handler.handle(ChangeMemberRole(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
-    assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER)
+    assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER, 3)
     assert membership.role == Role.VIEWER
 
 

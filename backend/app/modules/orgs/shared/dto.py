@@ -15,3 +15,5 @@ class MembershipDTO(BaseModel):
     user_id: uuid.UUID
     org_id: uuid.UUID
     role: Role
+    wip_limit: int | None
+    """The most tasks the member may have in progress in the org at once; None means no limit."""

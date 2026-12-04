@@ -30,7 +30,7 @@ class FakeMemberList:
 
 
 def _member(name: str, role: Role = Role.VIEWER) -> Member:
-    return Member(uuid.uuid4(), f"{name}@x.com", name, role)
+    return Member(uuid.uuid4(), f"{name}@x.com", name, role, 3)
 
 
 @pytest.fixture

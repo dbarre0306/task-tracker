@@ -58,4 +58,4 @@ async def handle(cmd: ChangeMemberRole, actor: Actor, uow: ChangeMemberRoleUnitO
     membership.role = cmd.role
     if previous_role != cmd.role:
         await record_role_changed(uow, actor, membership, previous_role)
-    return OrgMember(user.id, user.email, user.full_name, membership.role)
+    return OrgMember(user.id, user.email, user.full_name, membership.role, membership.wip_limit)

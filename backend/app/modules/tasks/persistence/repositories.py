@@ -85,6 +85,24 @@ class SqlTaskRepository:
         )
         return int((await self._session.execute(stmt)).scalar_one())
 
+    async def reload(self, task_id: uuid.UUID) -> Task | None:
+        stmt = select(Task).where(tasks.c.id == task_id).execution_options(populate_existing=True)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def count_in_progress(
+        self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
+    ) -> int:
+        if not project_ids:
+            return 0
+        # Matches ix_tasks_in_progress_assignee_id. Core select: filter deleted rows by hand.
+        stmt = select(func.count()).where(
+            tasks.c.assignee_id == assignee_id,
+            tasks.c.status == TaskStatus.IN_PROGRESS.value,
+            tasks.c.deleted_at.is_(None),
+            tasks.c.project_id.in_(list(project_ids)),
+        )
+        return int((await self._session.execute(stmt)).scalar_one())
+
     async def save(self, task: Task) -> None:
         # The UPDATE matches the version that was read; zero rows means someone wrote in between.
         try:

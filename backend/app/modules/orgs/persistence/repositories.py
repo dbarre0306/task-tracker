@@ -36,6 +36,15 @@ class SqlMembershipRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def lock(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Membership | None:
+        stmt = (
+            select(Membership)
+            .where(memberships.c.user_id == user_id, memberships.c.org_id == org_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
     async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
         stmt = (
             select(Membership)

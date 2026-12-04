@@ -64,7 +64,7 @@ async def test_adds_the_user_with_the_chosen_role() -> None:
 
     member = await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
 
-    assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER)
+    assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER, 3)
     [added] = memberships.added
     assert (added.user_id, added.org_id, added.role) == (ann.id, org_id, Role.VIEWER)
 

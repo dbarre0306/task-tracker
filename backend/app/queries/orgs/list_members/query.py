@@ -17,7 +17,13 @@ class SqlMemberListQuery:
     async def list_for_org(self, org_id: uuid.UUID) -> list[Member]:
         # Neither table has `deleted_at`, so there is nothing to filter by hand.
         stmt = (
-            select(memberships.c.user_id, users.c.email, users.c.full_name, memberships.c.role)
+            select(
+                memberships.c.user_id,
+                users.c.email,
+                users.c.full_name,
+                memberships.c.role,
+                memberships.c.wip_limit,
+            )
             .select_from(memberships.join(users, users.c.id == memberships.c.user_id))
             .where(memberships.c.org_id == org_id)
             .order_by(memberships.c.created_at, memberships.c.id)

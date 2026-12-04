@@ -54,6 +54,21 @@ class TaskRepository(Protocol):
         """
         ...
 
+    async def reload(self, task_id: uuid.UUID) -> Task | None:
+        """Like `get`, but read again from the database, so the task is current rather than what
+        this transaction saw earlier."""
+        ...
+
+    async def count_in_progress(
+        self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
+    ) -> int:
+        """How many live tasks in these projects are in progress and assigned to the person.
+
+        To check a WIP limit, call while holding the person's membership lock (project →
+        membership → tasks), so no one else puts a task in progress for them meanwhile.
+        """
+        ...
+
     async def save(self, task: Task) -> None:
         """Write the task's changes now, bumping its `version`.
 

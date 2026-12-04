@@ -1,11 +1,13 @@
 import uuid
+from collections.abc import Collection
 from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
 
+from app.modules.orgs.features.lock_membership.local_endpoint import MembershipDTO
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
-from app.modules.tasks.domain.errors import TaskVersionConflict
+from app.modules.tasks.domain.errors import TaskVersionConflict, WipLimitExceeded
 from app.modules.tasks.domain.task import Priority, Task, TaskEdits, TaskStatus
 from app.modules.tasks.features.update_task import handler
 from app.modules.tasks.features.update_task.handler import UpdateTask
@@ -28,6 +30,15 @@ class FakeTasks:
     def __init__(self, *tasks: Task) -> None:
         self._tasks = {t.id: t for t in tasks}
         self.saved: list[uuid.UUID] = []
+        self.log: list[str] = []
+        self.in_progress: dict[uuid.UUID, int] = {}
+        """Each person's tasks in progress elsewhere in the org."""
+
+    async def count_in_progress(
+        self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
+    ) -> int:
+        assert list(project_ids) == [PROJECT.id]
+        return self.in_progress.get(assignee_id, 0)
 
     async def get(self, task_id: uuid.UUID) -> Task | None:
         return self._tasks.get(task_id)
@@ -76,20 +87,36 @@ def _uow(
     events: Events | None = None,
     audit: FakeAudit | None = None,
     repo: FakeTasks | None = None,
+    wip_limits: dict[uuid.UUID, int | None] | None = None,
 ) -> UpdateTaskUnitOfWork:
+    repo = repo or FakeTasks(*tasks)
+
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
 
     async def lock_project(project_id: uuid.UUID) -> None:
-        pass
+        repo.log.append("project")
+
+    async def lock_membership(user_id: uuid.UUID, org_id: uuid.UUID) -> MembershipDTO | None:
+        repo.log.append("membership")
+        if wip_limits is None or user_id not in wip_limits:
+            return None
+        return MembershipDTO(
+            user_id=user_id, org_id=org_id, role=Role.CONTRIBUTOR, wip_limit=wip_limits[user_id]
+        )
+
+    async def list_project_ids(org_id: uuid.UUID) -> list[uuid.UUID]:
+        return [PROJECT.id]
 
     return fake_uow(
         UpdateTaskUnitOfWork,
-        tasks=repo or FakeTasks(*tasks),
+        tasks=repo,
         org_roles=FakeOrgRoles(members or {}),
         authorize=authorize_as(role),
         find_project=find_project,
         lock_project=lock_project,
+        lock_membership=lock_membership,
+        list_project_ids=list_project_ids,
         enqueue_event=events or Events(),
         record_entry=audit or FakeAudit(),
     )
@@ -293,3 +320,88 @@ async def test_queues_a_task_updated_event_with_the_new_task_and_its_changes() -
     assert (org_id, event) == (PROJECT.org_id, "task.updated")
     assert (payload["key"], payload["status"], payload["version"]) == ("API-7", "done", 2)
     assert payload["changes"] == {"before": {"status": "todo"}, "after": {"status": "done"}}
+
+
+DOING = TaskStatus.IN_PROGRESS
+
+
+async def test_starting_work_below_the_limit_locks_project_then_membership() -> None:
+    task = _task()
+    task.assignee_id = BOB
+    repo = FakeTasks(task)
+    repo.in_progress[BOB] = 2
+
+    await handler.handle(_cmd(task, status=DOING), ACTOR, _uow(repo=repo, wip_limits={BOB: 3}))
+
+    assert (task.status, repo.log) == (DOING, ["project", "membership"])
+
+
+async def test_starting_work_at_the_limit_is_refused_and_nothing_changes() -> None:
+    task = _task(version=3)
+    task.assignee_id = BOB
+    repo, events, audit = FakeTasks(task), Events(), FakeAudit()
+    repo.in_progress[BOB] = 3
+
+    with pytest.raises(WipLimitExceeded) as exc:
+        await handler.handle(
+            _cmd(task, status=DOING, title="Started"),
+            ACTOR,
+            _uow(repo=repo, wip_limits={BOB: 3}, events=events, audit=audit),
+        )
+
+    assert exc.value.code == "wip_limit_exceeded"
+    assert (task.status, task.title, task.version) == (TaskStatus.TODO, "Fix login", 3)
+    assert (repo.saved, events.queued, audit.entries) == ([], [], [])
+
+
+async def test_handing_work_in_progress_to_someone_at_their_limit_is_refused() -> None:
+    task = _task()
+    task.status = DOING
+    repo = FakeTasks(task)
+    repo.in_progress[BOB] = 1
+
+    with pytest.raises(WipLimitExceeded):
+        await handler.handle(
+            _cmd(task, assignee_id=BOB),
+            ACTOR,
+            _uow(repo=repo, members={BOB: Role.CONTRIBUTOR}, wip_limits={BOB: 1}),
+        )
+
+    assert task.assignee_id is None
+
+
+async def test_assigning_and_starting_at_once_checks_the_new_assignee() -> None:
+    task = _task()
+    repo = FakeTasks(task)
+    repo.in_progress[BOB] = 2
+
+    with pytest.raises(WipLimitExceeded):
+        await handler.handle(
+            _cmd(task, assignee_id=BOB, status=DOING),
+            ACTOR,
+            _uow(repo=repo, members={BOB: Role.CONTRIBUTOR}, wip_limits={BOB: 2}),
+        )
+
+
+@pytest.mark.parametrize("limit", [None, "not a member"])
+async def test_no_limit_or_a_former_member_lets_work_start(limit: object) -> None:
+    task = _task()
+    task.assignee_id = BOB
+    repo = FakeTasks(task)
+    repo.in_progress[BOB] = 50
+    wip_limits: dict[uuid.UUID, int | None] = {BOB: None} if limit is None else {}
+
+    await handler.handle(_cmd(task, status=DOING), ACTOR, _uow(repo=repo, wip_limits=wip_limits))
+
+    assert task.status == DOING
+
+
+async def test_a_new_assignee_takes_the_project_lock_and_other_edits_take_none() -> None:
+    task = _task()
+    repo = FakeTasks(task)
+    uow = _uow(repo=repo, members={BOB: Role.CONTRIBUTOR}, wip_limits={BOB: 0})
+
+    await handler.handle(_cmd(task, title="Renamed"), ACTOR, uow)
+    assert repo.log == []
+    await handler.handle(_cmd(task, assignee_id=BOB), ACTOR, uow)  # to-do: no work starts
+    assert repo.log == ["project"]

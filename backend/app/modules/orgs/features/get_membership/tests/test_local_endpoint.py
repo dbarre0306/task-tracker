@@ -18,7 +18,7 @@ async def test_returns_a_dto(db_session: AsyncSession) -> None:
 
     found = await get_membership(UnitOfWork(db_session), user.id, org.id)
 
-    assert found == MembershipDTO(user_id=user.id, org_id=org.id, role=Role.VIEWER)
+    assert found == MembershipDTO(user_id=user.id, org_id=org.id, role=Role.VIEWER, wip_limit=3)
 
 
 async def test_non_member_returns_none(db_session: AsyncSession) -> None:

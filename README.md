@@ -51,17 +51,28 @@ Users belong to organizations (`orgs.create`, `orgs.list`, `orgs.info`) with one
 membership: `owner`, `contributor` or `viewer`. Owners manage the team:
 
 - **Methods.** `orgs.listMembers` (a `GET`), `orgs.addMember` (by email, for someone who already has
-  an account, with the role to give), `orgs.changeMemberRole` and `orgs.removeMember`.
-- **Owners only.** Contributors and viewers get `permission_denied` from all four.
+  an account, with the role to give), `orgs.changeMemberRole`, `orgs.setMemberWipLimit` and
+  `orgs.removeMember`.
+- **Owners only.** Contributors and viewers get `permission_denied` from all five.
 - **Clear errors.** Adding an unknown email fails with `user_not_found`, and adding someone who is
   already a member with `already_member`. Demoting or removing the only owner fails with
   `last_owner`, so an organization always keeps at least one owner.
 - **Audit trail.** Each change records who did what to whom (`org.member_added`,
-  `org.member_role_changed`, `org.member_removed`), including the role before and after for a role
-  change.
+  `org.member_role_changed`, `org.member_wip_limit_changed`, `org.member_removed`), including the
+  role or limit before and after for a change.
+- **WIP limits.** Each member has a work-in-progress limit in the organization (3 by default, 1 to
+  99, or `null` for none): the most tasks assigned to them that may be in progress at once,
+  across all of the organization's live projects. Putting a task in progress for someone at their
+  limit (moving it on the board, or editing its status or assignee) fails with 409
+  `wip_limit_exceeded`, with `wip_limit` and `in_progress` in `details`. Lowering a limit leaves
+  tasks already in progress alone. Concurrent requests can't slip past the limit: each locks the
+  assignee's membership row before counting (lock order project → membership → tasks), so a
+  test of five simultaneous moves for someone with limit 3 and 2 in progress lets exactly one
+  through.
 - **Members page.** Owners get a Members button on the organization page, which opens
-  `/orgs/<slug>/members`: a table of name, email and role, with a form to add a person, a role
-  dropdown on each row and a Remove button that asks for confirmation. Controls for the only owner
+  `/orgs/<slug>/members`: a table of name, email, role and WIP limit, with a form to add a person,
+  a role dropdown and a WIP-limit field (saved on Enter or leaving the field, empty for no limit)
+  on each row, and a Remove button that asks for confirmation. Controls for the only owner
   are disabled with an explanation. Contributors and viewers see no button, and visiting the URL shows
   them that the page is not available.
 

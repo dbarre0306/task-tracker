@@ -4,6 +4,7 @@ from datetime import datetime
 
 from app.modules.tasks.domain.board import finished_since, move_on_board, repositioned
 from app.modules.tasks.domain.task import Task, TaskStatus
+from app.modules.tasks.domain.wip import assignee_starting_work, ensure_can_start_task
 from app.modules.tasks.features.move_task.events import (
     TASK_UPDATED,
     task_changes,
@@ -32,9 +33,11 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     a deleted project and one in an org the actor is not in all give the same `NotFound`, so ids
     don't leak existence.
 
-    Locks in the order project → tasks: the project first, so moves in a project queue up (a
-    column's row locks alone can't hold back a task about to join it), then the task, reloaded so
-    its column is current, then the source and target columns. Both columns come out numbered
+    Locks in the order project → membership → tasks: the project first, so moves in a project
+    queue up (a column's row locks alone can't hold back a task about to join it); then, when the
+    move puts the task in progress for its assignee, their membership, to check their WIP limit
+    (`WipLimitExceeded` if they are at it); then the task, reloaded so its column is current, then
+    the source and target columns. Both columns come out numbered
     0, 1, 2, ... with no gaps or ties, so concurrent moves never leave two tasks in one place.
     A column holds only the tasks on the board (open, or finished in the last two weeks), so a
     move locks and renumbers those alone. A new status stamps when the task was finished (or
@@ -49,6 +52,11 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
         raise NotFound("organization")
     await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
     await uow.lock_project(project.id)
+    # Status and assignee only change under the project's lock, so this read stays true.
+    current = await uow.tasks.reload(cmd.task_id)
+    if current is None:  # deleted while we waited for the project's lock
+        raise NotFound("organization")
+    await check_wip_limit(uow, project.org_id, current, cmd.status)
     task = await uow.tasks.lock(cmd.task_id)
     if task is None:  # deleted while we waited for the project's lock
         raise NotFound("organization")
@@ -67,6 +75,27 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     await record_task_moved(uow, actor, project.org_id, task, changed)
     await uow.enqueue_event(project.org_id, TASK_UPDATED, task_moved_payload(task, changed))
     return task
+
+
+async def check_wip_limit(
+    uow: MoveTaskUnitOfWork, org_id: uuid.UUID, task: Task, status: TaskStatus
+) -> None:
+    """Refuse a move that puts the task in progress for an assignee already at their WIP limit.
+
+    Takes the assignee's membership lock (after the project's, before the task's), so concurrent
+    writes that start work for one person queue up and each counts the ones before it. Someone
+    with no limit, or no longer in the org, is not limited.
+    """
+    user_id = assignee_starting_work(task, status, task.assignee_id)
+    if user_id is None:
+        return
+    membership = await uow.lock_membership(user_id, org_id)
+    if membership is None or membership.wip_limit is None:
+        return
+    project_ids = await uow.list_project_ids(org_id)
+    ensure_can_start_task(
+        membership.wip_limit, await uow.tasks.count_in_progress(user_id, project_ids)
+    )
 
 
 def neighbours_only(positions: dict[uuid.UUID, int], task: Task) -> dict[uuid.UUID, int]:

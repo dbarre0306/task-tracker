@@ -1,6 +1,7 @@
 """Tables owned by the orgs module."""
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Enum,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     text,
 )
 
+from app.modules.orgs.domain.membership import MAX_WIP_LIMIT, MIN_WIP_LIMIT
 from app.persistence.metadata import metadata, timestamps
 from app.shared.domain.permissions import Role
 
@@ -43,7 +45,11 @@ memberships = Table(
         ),
         nullable=False,
     ),
+    # How many tasks the member may have in progress in the org at once; null means no limit.
     Column("wip_limit", Integer, nullable=True, server_default=text("3")),
     *timestamps(),
     UniqueConstraint("user_id", "org_id"),
+    CheckConstraint(
+        f"wip_limit BETWEEN {MIN_WIP_LIMIT} AND {MAX_WIP_LIMIT}", name="wip_limit_range"
+    ),
 )

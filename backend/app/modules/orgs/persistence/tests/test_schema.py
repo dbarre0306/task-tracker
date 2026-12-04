@@ -71,3 +71,16 @@ async def test_membership_wip_limit_defaults_to_3(db_session: AsyncSession) -> N
     assert membership.wip_limit == 3
     assert membership.role is Role.CONTRIBUTOR
     assert membership.created_at is not None
+
+
+@pytest.mark.parametrize("limit", [0, 100])
+async def test_wip_limit_check_rejects_a_limit_out_of_range(
+    db_session: AsyncSession, limit: int
+) -> None:
+    user = await insert_user(db_session)
+    org = await insert_organization(db_session)
+    membership = await insert_membership(db_session, user.id, org.id)
+    membership.wip_limit = limit
+
+    with pytest.raises(IntegrityError, match="ck_memberships_wip_limit_range"):
+        await db_session.flush()

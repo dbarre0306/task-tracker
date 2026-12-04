@@ -73,6 +73,14 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   (`tasks/domain/board.py`); older finished tasks are only in the list, so what `tasks.board`
   shows and what a move locks stay bounded. `tasks.board` sends each column's top
   `limit_<status>` cards (default 50, max 500) with per-column `total` and `older` counts.
+- **WIP limits** (`memberships.wip_limit`, set by `orgs.setMemberWipLimit`): a write that puts a
+  task in progress for someone (`tasks.move`, or `tasks.update` changing status/assignee; the rule
+  is `tasks/domain/wip.py`) locks their membership (`orgs`' `lock_membership` local endpoint)
+  after the project and before the task, then counts their in-progress tasks across the org's
+  live projects (`projects`' `list_project_ids`, `tasks.count_in_progress`) and raises
+  `WipLimitExceeded` (409 `wip_limit_exceeded`) at the limit. So a move's re-read of the task
+  stays true, every status or assignee change takes the project lock, `tasks.update` included.
+  `tasks.create` always starts a task in to-do, so it never checks.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
@@ -102,7 +110,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
-  `members`, `projects`: the project list with search, sort, create, rename and delete (a
+  `members` (with each member's WIP-limit field), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens

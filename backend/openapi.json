@@ -357,13 +357,25 @@
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wip Limit"
           }
         },
         "required": [
           "user_id",
           "email",
           "full_name",
-          "role"
+          "role",
+          "wip_limit"
         ],
         "title": "MemberOut",
         "type": "object"
@@ -646,6 +658,60 @@
           }
         },
         "title": "OrgsRemoveMemberResponse",
+        "type": "object"
+      },
+      "OrgsSetMemberWipLimitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "maximum": 99.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most tasks the member may have in progress at once; null for no limit.",
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "org_id",
+          "user_id",
+          "wip_limit"
+        ],
+        "title": "OrgsSetMemberWipLimitRequest",
+        "type": "object"
+      },
+      "OrgsSetMemberWipLimitResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberOut"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "OrgsSetMemberWipLimitResponse",
         "type": "object"
       },
       "Priority": {
@@ -2996,6 +3062,107 @@
           }
         },
         "summary": "orgs.removeMember",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/api/orgs.setMemberWipLimit": {
+      "post": {
+        "operationId": "orgsSetMemberWipLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgsSetMemberWipLimitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgsSetMemberWipLimitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "orgs.setMemberWipLimit",
         "tags": [
           "orgs"
         ]
