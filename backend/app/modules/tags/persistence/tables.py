@@ -1,6 +1,6 @@
 """Tables owned by the tags module."""
 
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Index, String, Table, Uuid, func
+from sqlalchemy import Boolean, Column, Enum, ForeignKey, Index, String, Table, Uuid, func, true
 
 from app.modules.tags.domain.tag import TagColor
 from app.persistence.metadata import metadata, timestamps
@@ -25,7 +25,9 @@ tags = Table(
         nullable=False,
     ),
     *timestamps(),
-    Column("deleted_at", DateTime(timezone=True), nullable=True),
+    # An inactive tag stays on the tasks that have it but is no longer offered for new ones; it
+    # keeps its name, so it can be turned back on.
+    Column("is_active", Boolean, nullable=False, server_default=true()),
 )
 
 # Names are unique per org ignoring case, so "Bug" and "bug" can't both exist.

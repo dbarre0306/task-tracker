@@ -23,5 +23,11 @@ async def tags_create(
     cmd = handler.CreateTag(body.org_id, body.name, body.color)
     tag = await handler.handle(cmd, actor, uow)
     return TagsCreateResponse(
-        tag=TagOut(id=tag.id, org_id=tag.org_id, name=tag.name, color=tag.color)
+        tag=TagOut(
+            id=tag.id,
+            org_id=tag.org_id,
+            name=tag.name,
+            color=tag.color,
+            is_active=tag.is_active,
+        )
     )

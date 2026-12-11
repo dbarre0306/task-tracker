@@ -8,7 +8,13 @@ import { server } from '@/test/server'
 import { CreateTagDialog } from './CreateTagDialog'
 
 const orgId = '00000000-0000-4000-8000-000000000010'
-const tag = { id: '00000000-0000-4000-8000-000000000201', org_id: orgId, name: 'Bug', color: 'red' }
+const tag = {
+  id: '00000000-0000-4000-8000-000000000201',
+  org_id: orgId,
+  name: 'Bug',
+  color: 'red',
+  is_active: true,
+}
 
 function setup(onOpenChange = vi.fn()) {
   render(

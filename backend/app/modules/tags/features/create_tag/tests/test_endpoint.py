@@ -67,6 +67,7 @@ async def test_contributor_and_owner_create_a_tag(db_client: AsyncClient, role: 
     assert r.status_code == 200
     tag = r.json()["tag"]
     assert (tag["org_id"], tag["name"], tag["color"]) == (org_id, "Bug", "blue")
+    assert tag["is_active"] is True
     assert uuid.UUID(tag["id"])
     assert await _stored() == [(org_id, "Bug", "blue")]
 
@@ -169,6 +170,19 @@ async def test_create_is_audited_and_rejections_leave_no_entry(db_client: AsyncC
             "tag.created",
             str(owner.id),
             created.json()["tag"]["id"],
-            {"after": {"name": "Bug", "color": "red"}},
+            {"after": {"name": "Bug", "color": "red", "is_active": True}},
         )
     ]
+
+
+async def test_a_new_tag_is_stored_active(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+
+    r = await _create(db_client, owner, org_id)
+
+    async with get_sessionmaker()() as session:
+        active = await session.scalar(
+            text("SELECT is_active FROM tags WHERE id = :id"), {"id": r.json()["tag"]["id"]}
+        )
+    assert active is True

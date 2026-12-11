@@ -21,7 +21,7 @@ class TagColor(StrEnum):
 
 class Tag:
     """A named, colored label shared by every project in an org. Names are unique per org,
-    ignoring case."""
+    ignoring case, inactive tags included. A tag starts active."""
 
     def __init__(
         self,
@@ -38,4 +38,4 @@ class Tag:
         self.color = color
         self.created_at = created_at
         self.updated_at = updated_at
-        self.deleted_at: datetime | None = None
+        self.is_active = True

@@ -1025,6 +1025,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1039,7 +1043,8 @@
           "id",
           "org_id",
           "name",
-          "color"
+          "color",
+          "is_active"
         ],
         "title": "TagOut",
         "type": "object"

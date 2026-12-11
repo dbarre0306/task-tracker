@@ -40,7 +40,7 @@ async def test_creates_the_tag_in_the_org(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert spy.calls == [(actor, Action.TAG_WRITE, org_id)]
     assert tags.added == [tag]
-    assert (tag.org_id, tag.name, tag.color) == (org_id, "Bug", TagColor.RED)
+    assert (tag.org_id, tag.name, tag.color, tag.is_active) == (org_id, "Bug", TagColor.RED, True)
     assert audit.entries == [
         {
             "org_id": org_id,
@@ -48,7 +48,7 @@ async def test_creates_the_tag_in_the_org(monkeypatch: pytest.MonkeyPatch) -> No
             "action": "tag.created",
             "entity_type": "tag",
             "entity_id": tag.id,
-            "changes": {"after": {"name": "Bug", "color": "red"}},
+            "changes": {"after": {"name": "Bug", "color": "red", "is_active": True}},
         }
     ]
 

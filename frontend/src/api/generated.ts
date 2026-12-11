@@ -605,6 +605,7 @@ export type TagColor =
 export type TagOut = {
   color: TagColor;
   id: string;
+  is_active: boolean;
   name: string;
   org_id: string;
 };

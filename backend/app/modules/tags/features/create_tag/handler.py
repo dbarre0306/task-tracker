@@ -22,7 +22,7 @@ async def record_tag_created(uow: CreateTagUnitOfWork, actor: Actor, tag: Tag) -
         action="tag.created",
         entity_type="tag",
         entity_id=tag.id,
-        changes={"after": {"name": tag.name, "color": tag.color.value}},
+        changes={"after": {"name": tag.name, "color": tag.color.value, "is_active": tag.is_active}},
     )
 
 

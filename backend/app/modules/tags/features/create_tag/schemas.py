@@ -20,6 +20,7 @@ class TagOut(BaseModel):
     org_id: uuid.UUID
     name: str
     color: TagColor
+    is_active: bool
 
 
 class TagsCreateResponse(OkResponse):
