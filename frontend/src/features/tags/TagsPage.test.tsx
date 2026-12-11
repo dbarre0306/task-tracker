@@ -112,14 +112,14 @@ describe('TagsPage', () => {
     await waitFor(() => expect(last(requests).limit).toBe('50'))
   })
 
-  it('lets an owner open the new-tag dialog', async () => {
+  it('lets an owner open the create-tag dialog', async () => {
     server.use(orgsAs('owner'))
     tagsList([])
     renderApp(['/orgs/acme/tags'])
     expect(await screen.findByRole('heading', { name: 'Tags' })).toBeInTheDocument()
     expect(screen.getByText(/shared by every project in acme/i)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /new tag/i }))
-    expect(await screen.findByRole('dialog', { name: /new tag/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /create tag/i }))
+    expect(await screen.findByRole('dialog', { name: /create tag/i })).toBeInTheDocument()
   })
 
   it('refreshes the list after a tag is created', async () => {
@@ -132,7 +132,7 @@ describe('TagsPage', () => {
     await screen.findByText('No tags yet.')
     const before = requests.length
 
-    await userEvent.click(screen.getByRole('button', { name: /new tag/i }))
+    await userEvent.click(screen.getByRole('button', { name: /create tag/i }))
     await userEvent.type(await screen.findByLabelText('Name'), 'Bug')
     await userEvent.click(screen.getByRole('button', { name: /^create$/i }))
 
@@ -166,12 +166,12 @@ describe('TagsPage', () => {
     expect(screen.queryByRole('button', { name: 'Edit Bug' })).not.toBeInTheDocument()
   })
 
-  it.each(['contributor', 'viewer'])('does not offer a %s the new-tag button', async (role) => {
+  it.each(['contributor', 'viewer'])('does not offer a %s the create-tag button', async (role) => {
     server.use(orgsAs(role))
     tagsList([])
     renderApp(['/orgs/acme/tags'])
     expect(await screen.findByRole('heading', { name: 'Tags' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /new tag/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /create tag/i })).not.toBeInTheDocument()
   })
 
   it('shows not-found for an org the user is not in', async () => {

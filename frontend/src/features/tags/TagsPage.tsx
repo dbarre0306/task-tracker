@@ -84,7 +84,7 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
           canManage && (
             <Button size="lg" onClick={() => setCreating(true)}>
               <Plus aria-hidden />
-              New tag
+              Create tag
             </Button>
           )
         }

@@ -30,7 +30,7 @@ export function CreateTagDialog({ open, orgId, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New tag</DialogTitle>
+          <DialogTitle>Create tag</DialogTitle>
           <DialogDescription>
             Tags are shared by every project in the organization.
           </DialogDescription>
