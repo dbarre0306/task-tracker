@@ -84,6 +84,12 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   `WipLimitExceeded` (409 `wip_limit_exceeded`) at the limit. So a move's re-read of the task
   stays true, every status or assignee change takes the project lock, `tasks.update` included.
   `tasks.create` always starts a task in to-do, so it never checks.
+- **Tags** (`tags` module; owners create and edit them, `TAG_WRITE`): never deleted, only made
+  inactive (`is_active`), which keeps them on their tasks and their name taken. A task's tags are
+  `task_tags` rows owned by `tasks`; `tasks.setTags` replaces the whole set under the task's lock,
+  checks the ids through `tags`' `find_tags` local endpoint (other org's or unknown ids are
+  `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps the
+  task's version via `Task.touch`.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one

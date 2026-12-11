@@ -255,6 +255,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.tasksMoveRequest,
       }),
     }),
+    tasksSetTags: build.mutation<TasksSetTagsApiResponse, TasksSetTagsApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tasks.setTags`,
+        method: "POST",
+        body: queryArg.tasksSetTagsRequest,
+      }),
+    }),
     tasksUpdate: build.mutation<TasksUpdateApiResponse, TasksUpdateApiArg>({
       query: (queryArg) => ({
         url: `/api/tasks.update`,
@@ -442,6 +449,11 @@ export type TasksMoveApiResponse =
   /** status 200 Successful Response */ TasksMoveResponse;
 export type TasksMoveApiArg = {
   tasksMoveRequest: TasksMoveRequest;
+};
+export type TasksSetTagsApiResponse =
+  /** status 200 Successful Response */ TasksSetTagsResponse;
+export type TasksSetTagsApiArg = {
+  tasksSetTagsRequest: TasksSetTagsRequest;
 };
 export type TasksUpdateApiResponse =
   /** status 200 Successful Response */ TasksUpdateResponse;
@@ -819,12 +831,36 @@ export type TaskOut3 = {
   project_id: string;
   reporter_id: string;
   status: TaskStatus;
+  /** Sorted, so equal sets compare equal. */
+  tag_ids: string[];
+  title: string;
+  version: number;
+};
+export type TasksSetTagsResponse = {
+  ok?: true;
+  task: TaskOut3;
+};
+export type TasksSetTagsRequest = {
+  tag_ids: string[];
+  task_id: string;
+};
+export type TaskOut4 = {
+  assignee_id: string | null;
+  description: string;
+  due_date: string | null;
+  id: string;
+  key: string;
+  number: number;
+  priority: Priority;
+  project_id: string;
+  reporter_id: string;
+  status: TaskStatus;
   title: string;
   version: number;
 };
 export type TasksUpdateResponse = {
   ok?: true;
-  task: TaskOut3;
+  task: TaskOut4;
 };
 export type TasksUpdateRequest = {
   assignee_id?: string | null;
@@ -876,6 +912,7 @@ export const {
   useTasksGetByKeyQuery,
   useTasksListQuery,
   useTasksMoveMutation,
+  useTasksSetTagsMutation,
   useTasksUpdateMutation,
   useUsersMeQuery,
   useHealthzQuery,

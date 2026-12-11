@@ -54,3 +54,14 @@ tasks = Table(
         postgresql_where=text("status = 'in_progress' AND deleted_at IS NULL"),
     ),
 )
+
+# A task's tags (Task ↔ Tag): one row per tag on a task. Tasks and tags are never hard-deleted;
+# the cascades only keep test clean-up simple.
+task_tags = Table(
+    "task_tags",
+    metadata,
+    Column("task_id", Uuid, ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", Uuid, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
+    # The tasks that have a tag (the tag filter in tasks.list, coming next).
+    Index("ix_task_tags_tag_id", "tag_id"),
+)

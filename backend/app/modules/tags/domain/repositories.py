@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from typing import Protocol
 
 from app.modules.tags.domain.tag import Tag
@@ -16,4 +17,9 @@ class TagRepository(Protocol):
     async def save(self, tag: Tag) -> None:
         """Write the tag's changes now; a name the org already uses on another tag (in any case)
         is `tag_name_taken`."""
+        ...
+
+    async def in_org(self, org_id: uuid.UUID, tag_ids: Collection[uuid.UUID]) -> list[Tag]:
+        """Those of `tag_ids` that are tags of the org; ids of no tag, or of another org's, are
+        left out."""
         ...

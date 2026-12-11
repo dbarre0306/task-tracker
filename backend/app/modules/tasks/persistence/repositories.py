@@ -1,14 +1,14 @@
 import uuid
 from collections.abc import Collection, Mapping
 
-from sqlalchemy import bindparam, func, select, update
+from sqlalchemy import bindparam, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.modules.tasks.domain.board import Slot
 from app.modules.tasks.domain.errors import TaskVersionConflict
 from app.modules.tasks.domain.task import Task, TaskStatus
-from app.modules.tasks.persistence.tables import tasks
+from app.modules.tasks.persistence.tables import task_tags, tasks
 
 
 class SqlTaskRepository:
@@ -93,6 +93,16 @@ class SqlTaskRepository:
             tasks.c.project_id.in_(list(project_ids)),
         )
         return int((await self._session.execute(stmt)).scalar_one())
+
+    async def tag_ids(self, task_id: uuid.UUID) -> frozenset[uuid.UUID]:
+        stmt = select(task_tags.c.tag_id).where(task_tags.c.task_id == task_id)
+        return frozenset((await self._session.execute(stmt)).scalars())
+
+    async def replace_tags(self, task_id: uuid.UUID, tag_ids: frozenset[uuid.UUID]) -> None:
+        await self._session.execute(delete(task_tags).where(task_tags.c.task_id == task_id))
+        if tag_ids:
+            rows = [{"task_id": task_id, "tag_id": tag_id} for tag_id in tag_ids]
+            await self._session.execute(insert(task_tags), rows)
 
     async def save(self, task: Task) -> None:
         # The UPDATE matches the version that was read; zero rows means someone wrote in between.

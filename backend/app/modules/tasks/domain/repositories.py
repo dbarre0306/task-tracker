@@ -69,6 +69,14 @@ class TaskRepository(Protocol):
         """
         ...
 
+    async def tag_ids(self, task_id: uuid.UUID) -> frozenset[uuid.UUID]:
+        """The ids of the task's tags."""
+        ...
+
+    async def replace_tags(self, task_id: uuid.UUID, tag_ids: frozenset[uuid.UUID]) -> None:
+        """Make `tag_ids` the task's whole set of tags. Call holding the task's lock."""
+        ...
+
     async def save(self, task: Task) -> None:
         """Write the task's changes now, bumping its `version`.
 

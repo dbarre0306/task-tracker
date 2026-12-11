@@ -74,6 +74,11 @@ class Task:
         # Bumped by the database mapping on every write (optimistic locking).
         self.version = version
 
+    def touch(self, now: datetime) -> None:
+        """Note a change kept outside the task's own row (its tags), so the task is written too:
+        that bumps its version and tells open copies they are out of date."""
+        self.updated_at = now
+
     def ensure_version(self, seen_version: int) -> None:
         """Refuse an edit made from an older copy than this one: someone changed it since."""
         if seen_version != self.version:

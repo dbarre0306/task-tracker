@@ -20,3 +20,25 @@ class WipLimitExceeded(DomainValidationError):
             f"and their limit is {wip_limit}.",
             details={"wip_limit": wip_limit, "in_progress": in_progress},
         )
+
+
+class UnknownTags(DomainValidationError):
+    """Some of the tags are not tags of the task's org (or don't exist at all)."""
+
+    def __init__(self, tag_ids: list[str]) -> None:
+        super().__init__(
+            "unknown_tag",
+            "Some of these tags are not in this organization.",
+            details={"tag_ids": tag_ids},
+        )
+
+
+class InactiveTagsAdded(DomainValidationError):
+    """Inactive tags stay on the tasks that have them but can't be put on others."""
+
+    def __init__(self, tag_ids: list[str]) -> None:
+        super().__init__(
+            "tag_inactive",
+            "Inactive tags can't be added to a task.",
+            details={"tag_ids": tag_ids},
+        )
