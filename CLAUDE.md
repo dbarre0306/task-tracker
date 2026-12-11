@@ -117,11 +117,12 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
-  the list or board last used, remembered in the `ui` slice);
+  the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page and
+  its new-tag dialog (palette swatches; chip colors are `--tag-<color>` tokens, `TagChip`);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
-  shared pieces (`RowActionButton`, `DataTable`, `SortHeader`, `SearchBox`, `KeyStamp`,
+  shared pieces (`TagChip`, `RowActionButton`, `DataTable`, `SortHeader`, `SearchBox`, `KeyStamp`,
   `PlaceLink`) in `src/components`. Errors stay until dismissed: `errorToast(title, why)` for a
   toast (never a bare `toast.error`), `ErrorNote` inline where it happened; both carry the one
   error mark (destructive left rule on a faint tint, styled in `src/index.css`).

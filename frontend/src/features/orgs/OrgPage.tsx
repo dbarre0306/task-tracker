@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { FolderKanban, Users } from 'lucide-react'
+import { FolderKanban, Tags, Users } from 'lucide-react'
 import { useParams } from 'react-router'
 import { useOrgsListQuery } from '@/api/enhanced'
 import { useAppDispatch } from '@/app/store'
@@ -35,6 +35,13 @@ export function OrgPage() {
             }
           >
             Projects
+          </PlaceLink>
+          <PlaceLink
+            to={`/orgs/${org.slug}/tags`}
+            icon={Tags}
+            hint="Label tasks across every project."
+          >
+            Tags
           </PlaceLink>
           {org.role === 'owner' && (
             <PlaceLink

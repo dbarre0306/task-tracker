@@ -18,6 +18,26 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-signal: var(--signal);
+  --color-tag-gray: var(--tag-gray);
+  --color-tag-gray-foreground: var(--tag-gray-foreground);
+  --color-tag-red: var(--tag-red);
+  --color-tag-red-foreground: var(--tag-red-foreground);
+  --color-tag-orange: var(--tag-orange);
+  --color-tag-orange-foreground: var(--tag-orange-foreground);
+  --color-tag-amber: var(--tag-amber);
+  --color-tag-amber-foreground: var(--tag-amber-foreground);
+  --color-tag-green: var(--tag-green);
+  --color-tag-green-foreground: var(--tag-green-foreground);
+  --color-tag-teal: var(--tag-teal);
+  --color-tag-teal-foreground: var(--tag-teal-foreground);
+  --color-tag-blue: var(--tag-blue);
+  --color-tag-blue-foreground: var(--tag-blue-foreground);
+  --color-tag-indigo: var(--tag-indigo);
+  --color-tag-indigo-foreground: var(--tag-indigo-foreground);
+  --color-tag-purple: var(--tag-purple);
+  --color-tag-purple-foreground: var(--tag-purple-foreground);
+  --color-tag-pink: var(--tag-pink);
+  --color-tag-pink-foreground: var(--tag-pink-foreground);
   --color-signal-foreground: var(--signal-foreground);
   --color-surface: var(--surface);
   --color-chart-5: var(--chart-5);
@@ -113,6 +133,27 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2e3646;
   --sidebar-ring: #f0b429;
+  /* Tag chips: a soft tint with dark text (TagChip); one pair per backend TagColor. */
+  --tag-gray: #e6e8eb;
+  --tag-gray-foreground: #3b4252;
+  --tag-red: #fbe1df;
+  --tag-red-foreground: #9b2c2c;
+  --tag-orange: #fde6d3;
+  --tag-orange-foreground: #9a4410;
+  --tag-amber: #fbefc9;
+  --tag-amber-foreground: #7f5a07;
+  --tag-green: #dcf1e2;
+  --tag-green-foreground: #1f6b3d;
+  --tag-teal: #d6f0ee;
+  --tag-teal-foreground: #17615c;
+  --tag-blue: #dde9fb;
+  --tag-blue-foreground: #23509b;
+  --tag-indigo: #e3e3fa;
+  --tag-indigo-foreground: #3c3c9a;
+  --tag-purple: #eee1f8;
+  --tag-purple-foreground: #64308f;
+  --tag-pink: #fbe0ec;
+  --tag-pink-foreground: #9a2a5c;
 }
 
 .dark {
@@ -141,6 +182,27 @@
   --sidebar-foreground: #b9c0cc;
   --sidebar-accent: #1b2130;
   --sidebar-border: #1f2533;
+  /* Tag chips: a deep tint with light text. */
+  --tag-gray: #2c3340;
+  --tag-gray-foreground: #c9cfda;
+  --tag-red: #4a2124;
+  --tag-red-foreground: #f4a9a9;
+  --tag-orange: #4a2e1b;
+  --tag-orange-foreground: #f7b98a;
+  --tag-amber: #46391a;
+  --tag-amber-foreground: #f3cf73;
+  --tag-green: #1d3d2a;
+  --tag-green-foreground: #8fd8a8;
+  --tag-teal: #173c3a;
+  --tag-teal-foreground: #84d4cc;
+  --tag-blue: #1d3150;
+  --tag-blue-foreground: #9cc0f4;
+  --tag-indigo: #2a2b52;
+  --tag-indigo-foreground: #b3b5f3;
+  --tag-purple: #382650;
+  --tag-purple-foreground: #d2b0f0;
+  --tag-pink: #4b2137;
+  --tag-pink-foreground: #f3a8cb;
 }
 
 @layer base {

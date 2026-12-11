@@ -9,6 +9,7 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { TagsPage } from '@/features/tags/TagsPage'
 import { TaskSheet } from '@/features/tasks/TaskSheet'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { ProjectHome } from '@/features/tasks/TaskViewToggle'
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
+      { path: 'orgs/:orgSlug/tags', element: <TagsPage /> },
       // A project is its tasks; its own address opens the view (list or board) last used.
       { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectHome /> },
       {

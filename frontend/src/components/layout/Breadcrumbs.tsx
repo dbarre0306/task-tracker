@@ -15,6 +15,7 @@ function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>):
   const orgPath = `/orgs/${org.slug}`
   const rest = pathname.slice(orgPath.length).split('/').filter(Boolean)
   const crumbs: Crumb[] = [{ label: org.name, to: orgPath }]
+  if (rest[0] === 'tags') crumbs.push({ label: 'Tags', to: `${orgPath}/tags` })
   if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${orgPath}/members` })
   if (rest[0] === 'projects') {
     crumbs.push({ label: 'Projects', to: `${orgPath}/projects` })
