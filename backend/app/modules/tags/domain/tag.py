@@ -1,6 +1,8 @@
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 
 class TagColor(StrEnum):
@@ -17,6 +19,15 @@ class TagColor(StrEnum):
     INDIGO = "indigo"
     PURPLE = "purple"
     PINK = "pink"
+
+
+@dataclass(frozen=True)
+class TagEdits:
+    """The fields an edit sets; None means "leave as it is" (none of them can be cleared)."""
+
+    name: str | None = None
+    color: TagColor | None = None
+    is_active: bool | None = None
 
 
 class Tag:
@@ -39,3 +50,17 @@ class Tag:
         self.created_at = created_at
         self.updated_at = updated_at
         self.is_active = True
+
+    def edit(self, edits: TagEdits) -> dict[str, dict[str, Any]]:
+        """Apply the edits and return what really changed as `{"before": ..., "after": ...}`
+        holding only those fields (both empty when nothing did)."""
+        before: dict[str, Any] = {}
+        after: dict[str, Any] = {}
+        for field in ("name", "color", "is_active"):
+            value = getattr(edits, field)
+            if value is None or value == getattr(self, field):
+                continue
+            before[field] = getattr(self, field)
+            after[field] = value
+            setattr(self, field, value)
+        return {"before": before, "after": after}

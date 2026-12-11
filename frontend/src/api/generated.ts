@@ -182,6 +182,13 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    tagsUpdate: build.mutation<TagsUpdateApiResponse, TagsUpdateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tags.update`,
+        method: "POST",
+        body: queryArg.tagsUpdateRequest,
+      }),
+    }),
     tasksBoard: build.query<TasksBoardApiResponse, TasksBoardApiArg>({
       query: (queryArg) => ({
         url: `/api/tasks.board`,
@@ -378,6 +385,11 @@ export type TagsListApiArg = {
   sort?: TagSort;
   dir?: SortDirection;
   limit?: number;
+};
+export type TagsUpdateApiResponse =
+  /** status 200 Successful Response */ TagsUpdateResponse;
+export type TagsUpdateApiArg = {
+  tagsUpdateRequest: TagsUpdateRequest;
 };
 export type TasksBoardApiResponse =
   /** status 200 Successful Response */ TasksBoardResponse;
@@ -648,6 +660,16 @@ export type TagsListResponse = {
 };
 export type ActiveFilter = "all" | "active" | "inactive";
 export type TagSort = "name" | "active";
+export type TagsUpdateResponse = {
+  ok?: true;
+  tag: TagOut;
+};
+export type TagsUpdateRequest = {
+  color?: TagColor | null;
+  is_active?: boolean | null;
+  name?: string | null;
+  tag_id: string;
+};
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
 export type BoardColumnOut = {
   /** Done or cancelled tasks that have left the board (by age). */
@@ -846,6 +868,7 @@ export const {
   useProjectsRenameMutation,
   useTagsCreateMutation,
   useTagsListQuery,
+  useTagsUpdateMutation,
   useTasksBoardQuery,
   useTasksCreateMutation,
   useTasksDeleteMutation,

@@ -118,8 +118,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
   the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
-  All/Active/Inactive switch, sortable Name and Active columns) and its new-tag dialog (palette
-  swatches; chip colors are `--tag-<color>` tokens, `TagChip`);
+  All/Active/Inactive switch, sortable Name and Active columns), its new-tag and edit-tag dialogs
+  (owners only; palette swatches in `ColorPicker`; chip colors are `--tag-<color>` tokens,
+  `TagChip`);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

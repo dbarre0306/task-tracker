@@ -1,3 +1,4 @@
+import uuid
 from typing import Protocol
 
 from app.modules.tags.domain.tag import Tag
@@ -6,4 +7,13 @@ from app.modules.tags.domain.tag import Tag
 class TagRepository(Protocol):
     async def add(self, tag: Tag) -> None:
         """Persist the tag; a name the org already uses (in any case) is `tag_name_taken`."""
+        ...
+
+    async def get(self, tag_id: uuid.UUID) -> Tag | None:
+        """The tag with this id, if there is one."""
+        ...
+
+    async def save(self, tag: Tag) -> None:
+        """Write the tag's changes now; a name the org already uses on another tag (in any case)
+        is `tag_name_taken`."""
         ...

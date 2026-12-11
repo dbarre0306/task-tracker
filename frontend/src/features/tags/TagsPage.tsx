@@ -1,10 +1,11 @@
-import { Check, Minus, Plus } from 'lucide-react'
+import { Check, Minus, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { TagOut, TagSort } from '@/api/generated'
 import { useOrgsListQuery, useTagsListQuery } from '@/api/enhanced'
-import { DataTable, EmptyState, TD, TR } from '@/components/DataTable'
+import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { RowActionButton } from '@/components/RowActionButton'
 import { SearchBox } from '@/components/SearchBox'
 import { SortHeader } from '@/components/SortHeader'
 import { TagChip } from '@/components/TagChip'
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { CreateTagDialog } from './CreateTagDialog'
+import { EditTagDialog } from './EditTagDialog'
 import { StateFilter } from './StateFilter'
 import {
   MAX_ROWS,
@@ -32,7 +34,7 @@ export function TagsPage() {
   const org = data?.orgs.find((o) => o.slug === orgSlug)
 
   // Owners curate the org's tags; everyone else reads them.
-  if (org) return <Tags orgId={org.id} orgName={org.name} canCreate={org.role === 'owner'} />
+  if (org) return <Tags orgId={org.id} orgName={org.name} canManage={org.role === 'owner'} />
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
@@ -47,10 +49,11 @@ export function TagsPage() {
 interface TagsProps {
   orgId: string
   orgName: string
-  canCreate: boolean
+  /** Owners may create and edit tags. */
+  canManage: boolean
 }
 
-function Tags({ orgId, orgName, canCreate }: TagsProps) {
+function Tags({ orgId, orgName, canManage }: TagsProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = parseTableView(searchParams)
   const { data, isLoading, isError } = useTagsListQuery({
@@ -63,6 +66,8 @@ function Tags({ orgId, orgName, canCreate }: TagsProps) {
     limit: view.rows,
   })
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<TagOut | null>(null)
+  const onEdit = canManage ? setEditing : undefined
   const show = (next: TableView, replace = false) =>
     setSearchParams(toSearchParams(next), { replace })
   const sortBy = (column: TagSort) => ({
@@ -76,7 +81,7 @@ function Tags({ orgId, orgName, canCreate }: TagsProps) {
         title="Tags"
         description={`Shared by every project in ${orgName}.`}
         actions={
-          canCreate && (
+          canManage && (
             <Button size="lg" onClick={() => setCreating(true)}>
               <Plus aria-hidden />
               New tag
@@ -108,10 +113,15 @@ function Tags({ orgId, orgName, canCreate }: TagsProps) {
             <tr>
               <SortHeader label="Name" {...sortBy('name')} />
               <SortHeader label="Active" {...sortBy('active')} />
+              {onEdit && (
+                <th className={TH}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
-            <TagRows tags={data.tags} />
+            <TagRows tags={data.tags} onEdit={onEdit} />
           </tbody>
         </DataTable>
       )}
@@ -125,7 +135,12 @@ function Tags({ orgId, orgName, canCreate }: TagsProps) {
           Showing the first {MAX_ROWS} tags. Search to narrow the list.
         </p>
       )}
-      {canCreate && <CreateTagDialog open={creating} orgId={orgId} onOpenChange={setCreating} />}
+      {canManage && (
+        <>
+          <CreateTagDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
+          <EditTagDialog tag={editing} onClose={() => setEditing(null)} />
+        </>
+      )}
     </section>
   )
 }
@@ -138,18 +153,34 @@ function emptyMessage(view: TableView): string {
   return 'No tags yet.'
 }
 
-function TagRows({ tags }: { tags: TagOut[] }) {
+interface RowsProps {
+  tags: TagOut[]
+  /** Set only for owners; without it the rows have no actions. */
+  onEdit?: (tag: TagOut) => void
+}
+
+function TagRows({ tags, onEdit }: RowsProps) {
   return (
     <>
       {tags.map((t) => (
-        // Inactive tags fade back: a normal state, not an error.
-        <tr key={t.id} className={cn(TR, !t.is_active && 'opacity-60')}>
-          <td className={cn(TD, 'py-2.5 align-middle')}>
+        <tr key={t.id} className={TR}>
+          {/* Inactive tags fade back (a normal state, not an error); their actions don't. */}
+          <td className={cn(TD, 'py-2.5 align-middle', !t.is_active && 'opacity-60')}>
             <TagChip name={t.name} color={t.color} />
           </td>
-          <td className={cn(TD, 'align-middle')}>
+          <td className={cn(TD, 'align-middle', !t.is_active && 'opacity-60')}>
             <ActiveMark active={t.is_active} />
           </td>
+          {onEdit && (
+            <td className={cn(TD, 'py-1 text-right align-middle whitespace-nowrap')}>
+              <RowActionButton
+                icon={Pencil}
+                tooltip="Edit"
+                label={`Edit ${t.name}`}
+                onClick={() => onEdit(t)}
+              />
+            </td>
+          )}
         </tr>
       ))}
     </>

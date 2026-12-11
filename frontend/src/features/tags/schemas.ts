@@ -13,3 +13,6 @@ export const createTagSchema = z.object({
   color: z.enum(TAG_COLORS),
 })
 export type CreateTagValues = z.infer<typeof createTagSchema>
+
+export const editTagSchema = createTagSchema.extend({ is_active: z.boolean() })
+export type EditTagValues = z.infer<typeof editTagSchema>

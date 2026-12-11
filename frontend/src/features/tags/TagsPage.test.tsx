@@ -139,6 +139,33 @@ describe('TagsPage', () => {
     await waitFor(() => expect(requests.length).toBeGreaterThan(before))
   })
 
+  it('lets an owner edit a tag from its row and refreshes the list', async () => {
+    server.use(orgsAs('owner'))
+    const requests = tagsList([tag('Bug')])
+    server.use(
+      http.post('/api/tags.update', () =>
+        HttpResponse.json({ ok: true, tag: { ...tag('Bug'), is_active: false } }),
+      ),
+    )
+    renderApp(['/orgs/acme/tags'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Bug' }))
+    expect(await screen.findByRole('dialog', { name: /edit tag/i })).toBeInTheDocument()
+    const before = requests.length
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }))
+
+    await waitFor(() => expect(requests.length).toBeGreaterThan(before))
+  })
+
+  it.each(['contributor', 'viewer'])('offers a %s no edit buttons', async (role) => {
+    server.use(orgsAs(role))
+    tagsList([tag('Bug')])
+    renderApp(['/orgs/acme/tags'])
+    expect(await screen.findByText('Bug')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Bug' })).not.toBeInTheDocument()
+  })
+
   it.each(['contributor', 'viewer'])('does not offer a %s the new-tag button', async (role) => {
     server.use(orgsAs(role))
     tagsList([])
