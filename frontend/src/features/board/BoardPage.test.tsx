@@ -22,6 +22,7 @@ const card = (number: number, status: string, position: number, over: object = {
   finished_at: null,
   assignee: null,
   due_date: null,
+  tags: [],
   ...over,
 })
 
@@ -78,6 +79,31 @@ describe('the kanban board', () => {
     expect(screen.getByRole('button', { name: 'Move API-1' })).toBeInTheDocument()
   })
 
+  it("shows each card's tags under its title", async () => {
+    const tags = [
+      { id: 't-bug', name: 'Bug', color: 'red', is_active: true },
+      { id: 't-ui', name: 'UI', color: 'blue', is_active: true },
+    ]
+    server.use(
+      // First match wins, so this comes before the default board.
+      http.get('/api/tasks.board', () =>
+        HttpResponse.json(boardOf([card(1, 'todo', 0, { tags }), card(2, 'todo', 1)])),
+      ),
+      ...backend(),
+    )
+    renderApp([boardUrl])
+
+    const todo = await screen.findByRole('list', { name: 'To do' })
+    const [tagged] = within(todo).getAllByRole('list', { name: 'Tags' })
+    expect(
+      within(tagged)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Bug', 'UI'])
+    expect(within(todo).getAllByRole('list', { name: 'Tags' })).toHaveLength(1)
+    expect(column('To do')).toEqual(['API-1', 'API-2'])
+  })
+
   it('gives viewers no way to move cards', async () => {
     server.use(...backend('viewer'))
     renderApp([boardUrl])
@@ -88,17 +114,34 @@ describe('the kanban board', () => {
   })
 
   it('moves a card at once and keeps it there when the server agrees', async () => {
+    // The server holds its answer until the test releases it, so the first checks run while the
+    // move is certainly pending; once it agrees, the board it sends has the card moved too.
     let body: unknown
+    let release!: () => void
+    const answered = new Promise<void>((resolve) => (release = resolve))
+    let moved = false
+    let boardReads = 0
+    const afterMove = [
+      card(2, 'todo', 0),
+      cards[2],
+      { ...cards[1], status: 'in_progress', position: 1 },
+    ]
     server.use(
-      ...backend(),
+      http.get('/api/tasks.board', () => {
+        boardReads += 1
+        return HttpResponse.json(boardOf(moved ? afterMove : cards))
+      }),
       http.post('/api/tasks.move', async ({ request }) => {
         body = await request.json()
-        await delay(50)
+        await answered
+        moved = true
         return HttpResponse.json({ ok: true, task: {} })
       }),
+      ...backend(),
     )
     const { store } = renderApp([boardUrl])
     await screen.findByRole('list', { name: 'To do' })
+    const readsBeforeMove = boardReads
 
     const moving = store.dispatch(
       api.endpoints.tasksMove.initiate({
@@ -106,12 +149,20 @@ describe('the kanban board', () => {
       }),
     )
 
+    // At once: the server has not answered yet.
     await waitFor(() => expect(column('In progress')).toEqual(['API-3', 'API-1']))
     expect(column('To do')).toEqual(['API-2'])
     // The counts move with the card: To do and In progress now hold 1 and 2.
     expect(screen.getByLabelText('2 tasks')).toBeInTheDocument()
+    expect(boardReads).toBe(readsBeforeMove)
+
+    release()
     await moving
     expect(body).toEqual({ task_id: cards[1].id, status: 'in_progress', position: 1 })
+    // The move refetches the board; the card stays where it was dropped.
+    await waitFor(() => expect(boardReads).toBeGreaterThan(readsBeforeMove))
+    await waitFor(() => expect(column('In progress')).toEqual(['API-3', 'API-1']))
+    expect(column('To do')).toEqual(['API-2'])
   })
 
   it('snaps the card back when the server refuses the move', async () => {

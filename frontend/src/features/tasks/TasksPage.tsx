@@ -10,6 +10,7 @@ import { RowActionButton } from '@/components/RowActionButton'
 import { SortHeader } from '@/components/SortHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TagChips } from '@/components/TagChips'
 import { cn } from '@/lib/utils'
 import { CreateTaskDialog } from './CreateTaskDialog'
 import { DeleteTaskDialog, type DeletableTask } from './DeleteTaskDialog'
@@ -208,6 +209,7 @@ function TaskRows({ tasks, basePath, search, onDelete }: RowsProps) {
           </td>
           <td className={cn(TD, 'min-w-52 font-medium', !isDeleted(t) && 'text-foreground')}>
             {t.title}
+            <TagChips tags={t.tags} className="mt-1.5" />
           </td>
           <td className={cn(TD, 'whitespace-nowrap')}>
             <Assignee task={t} />

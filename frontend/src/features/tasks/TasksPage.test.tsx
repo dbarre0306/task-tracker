@@ -44,6 +44,7 @@ const task = (n: number, over: object = {}) => ({
   due_date: null,
   deleted_at: null,
   version: 1,
+  tags: [],
   ...over,
 })
 
@@ -63,6 +64,27 @@ const reject = (status: number, error: string, details: unknown = null) =>
 const url = '/orgs/acme/projects/API/tasks'
 
 describe('TasksPage', () => {
+  it("shows each task's tags under its title", async () => {
+    const bug = { id: 't-bug', name: 'Bug', color: 'red', is_active: true }
+    const old = { id: 't-old', name: 'Old', color: 'gray', is_active: false }
+    server.use(
+      ...base(),
+      http.get('/api/tasks.list', () =>
+        HttpResponse.json(page([task(2, { tags: [bug, old] }), task(1)])),
+      ),
+    )
+    renderApp([url])
+    const row = await screen.findByRole('row', { name: /API-2/ })
+    const tags = within(row).getByRole('list', { name: 'Tags' })
+    expect(
+      within(tags)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Bug', 'Old (inactive)'])
+    const untagged = screen.getByRole('row', { name: /API-1/ })
+    expect(within(untagged).queryByRole('list', { name: 'Tags' })).not.toBeInTheDocument()
+  })
+
   it('lists the tasks with their key and title', async () => {
     server.use(
       ...base(),

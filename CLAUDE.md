@@ -130,9 +130,10 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
-  shared pieces (`TagChip`, `RowActionButton`, `DataTable`, `SortHeader`, `SearchBox`, `KeyStamp`,
-  `PlaceLink`) in `src/components`. Errors stay until dismissed: `errorToast(title, why)` for a
-  toast (never a bare `toast.error`), `ErrorNote` inline where it happened; both carry the one
+  shared pieces (`TagChip`, `TagChips`, `RowActionButton`, `DataTable`, `SortHeader`,
+  `SearchBox`, `KeyStamp`, `PlaceLink`) in `src/components`. Errors stay until dismissed:
+  `errorToast(title, why)` for a toast (never a bare `toast.error`), `ErrorNote` inline where it
+  happened; both carry the one
   error mark (destructive left rule on a faint tint, styled in `src/index.css`).
 - Theme tokens are in `src/index.css`: paper/ink, a slate `sidebar` rail and one marigold `signal`
   used only for "you are here" and focus. Headings use `font-heading` (Bricolage Grotesque).

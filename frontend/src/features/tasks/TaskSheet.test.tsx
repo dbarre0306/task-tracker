@@ -28,6 +28,7 @@ const task7 = (over: object = {}) => ({
   assignee: null,
   due_date: null,
   version: 1,
+  tags: [],
   ...over,
 })
 

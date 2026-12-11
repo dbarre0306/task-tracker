@@ -13,6 +13,7 @@ import { KeyStamp } from '@/components/KeyStamp'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TagChips } from '@/components/TagChips'
 import { cn } from '@/lib/utils'
 import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog'
 import { ProjectGate, type ProjectPageProps } from '@/features/tasks/ProjectGate'
@@ -342,6 +343,7 @@ function BoardCard({ card, index, status, href, canMove, refused }: CardProps) {
             {card.assignee && <Initials name={card.assignee.name} />}
           </div>
           <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
+          <TagChips tags={card.tags} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <PriorityMark priority={card.priority} />
             {card.due_date && <DueDate task={card} />}
