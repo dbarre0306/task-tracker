@@ -7,13 +7,17 @@ column is filtered here by hand.
 """
 
 import uuid
+from collections import defaultdict
+from collections.abc import Collection
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import ColumnElement, RowMapping, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tags.persistence.tables import tags
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.modules.tasks.persistence.tables import tasks
+from app.modules.tasks.persistence.tables import task_tags, tasks
 from app.modules.users.persistence.tables import users
 from app.queries.tasks.list_tasks.model import (
     UNASSIGNED,
@@ -22,6 +26,7 @@ from app.queries.tasks.list_tasks.model import (
     TaskFilter,
     TaskListItem,
     TaskSort,
+    TaskTag,
 )
 
 
@@ -109,7 +114,9 @@ class SqlTaskListQuery:
             .limit(limit + 1)
         )
         rows = (await self._session.execute(stmt)).mappings().all()
-        return [to_task_list_item(row) for row in rows[:limit]], len(rows) > limit
+        items = [to_task_list_item(row) for row in rows[:limit]]
+        tags_of = await tags_by_task(self._session, [item.id for item in items])
+        return with_tags(items, tags_of), len(rows) > limit
 
 
 def to_task_list_item(row: RowMapping) -> TaskListItem:
@@ -121,3 +128,28 @@ def to_task_list_item(row: RowMapping) -> TaskListItem:
     assignee_id, assignee_name = fields.pop("assignee_id"), fields.pop("assignee_name")
     assignee = Assignee(assignee_id, assignee_name) if assignee_id is not None else None
     return TaskListItem(**fields, assignee=assignee)
+
+
+async def tags_by_task(
+    session: AsyncSession, task_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[TaskTag, ...]]:
+    """The tags of each of the tasks, by name: one query however many tasks there are."""
+    if not task_ids:
+        return {}
+    stmt = (
+        select(task_tags.c.task_id, tags.c.id, tags.c.name, tags.c.color, tags.c.is_active)
+        .join(tags, tags.c.id == task_tags.c.tag_id)
+        .where(task_tags.c.task_id.in_(task_ids))
+        .order_by(func.lower(tags.c.name), tags.c.id)
+    )
+    found: dict[uuid.UUID, list[TaskTag]] = defaultdict(list)
+    for row in await session.execute(stmt):
+        found[row.task_id].append(TaskTag(row.id, row.name, row.color, row.is_active))
+    return {task_id: tuple(tags_) for task_id, tags_ in found.items()}
+
+
+def with_tags(
+    items: list[TaskListItem], tags_of: dict[uuid.UUID, tuple[TaskTag, ...]]
+) -> list[TaskListItem]:
+    """Each item with its tags put in (none when it has none)."""
+    return [replace(item, tags=tags_of.get(item.id, ())) for item in items]

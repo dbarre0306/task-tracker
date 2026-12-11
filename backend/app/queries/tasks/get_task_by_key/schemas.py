@@ -3,6 +3,7 @@ from datetime import date
 
 from pydantic import BaseModel
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.shared.http.rpc import OkResponse, RpcRequest
 
@@ -22,6 +23,13 @@ class AssigneeOut(BaseModel):
     name: str
 
 
+class TaskTagOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
+
+
 class TaskDetailOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -35,6 +43,7 @@ class TaskDetailOut(BaseModel):
     assignee: AssigneeOut | None
     due_date: date | None
     version: int
+    tags: list[TaskTagOut]
 
 
 class TasksGetByKeyResponse(OkResponse):

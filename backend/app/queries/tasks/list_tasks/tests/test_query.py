@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
 from app.queries.tasks.list_tasks.model import (
@@ -14,9 +15,18 @@ from app.queries.tasks.list_tasks.model import (
     TaskFilter,
     TaskListItem,
     TaskSort,
+    TaskTag,
 )
 from app.queries.tasks.list_tasks.query import SqlTaskListQuery
-from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
+from tests.helpers.db import (
+    insert_organization,
+    insert_project,
+    insert_tag,
+    insert_task,
+    insert_user,
+    tag_task,
+)
+from tests.helpers.statements import count_statements
 
 pytestmark = pytest.mark.db
 
@@ -332,3 +342,64 @@ async def test_deleted_lists_only_the_deleted_tasks_and_says_when_they_were_dele
     assert await _filter(project, TaskFilter()) == [4, 1]
     assert await _filter(project, TaskFilter(deleted=True, text="Task 2")) == [2]
     assert await _filter(project, TaskFilter(deleted=True, text="Task 1")) == []
+
+
+async def _tagged_project(session: AsyncSession, tasks_: int) -> uuid.UUID:
+    """A project with `tasks_` tasks, each with two tags of its org."""
+    org = await insert_organization(session)
+    reporter = await insert_user(session)
+    project = await insert_project(session, org.id)
+    bug = await insert_tag(session, org.id, "Bug")
+    ui = await insert_tag(session, org.id, "UI")
+    for number in range(1, tasks_ + 1):
+        task = await insert_task(session, project.id, reporter.id, number)
+        await tag_task(session, task.id, bug.id, ui.id)
+    return project.id
+
+
+async def test_each_task_has_its_tags_by_name_inactive_ones_included(
+    db_session: AsyncSession,
+) -> None:
+    org = await insert_organization(db_session)
+    reporter = await insert_user(db_session)
+    project = await insert_project(db_session, org.id)
+    zed = await insert_tag(db_session, org.id, "zed", TagColor.BLUE)
+    api = await insert_tag(db_session, org.id, "API", TagColor.GREEN, is_active=False)
+    tagged = await insert_task(db_session, project.id, reporter.id, 1)
+    await insert_task(db_session, project.id, reporter.id, 2)
+    await tag_task(db_session, tagged.id, zed.id, api.id)
+
+    items, _ = await SqlTaskListQuery(db_session).list_for_project(
+        project.id, filters=NO_FILTER, sort=TaskSort.KEY, direction=SortDirection.ASC, limit=25
+    )
+
+    assert [i.tags for i in items] == [
+        (
+            TaskTag(api.id, "API", TagColor.GREEN, False),
+            TaskTag(zed.id, "zed", TagColor.BLUE, True),
+        ),
+        (),
+    ]
+
+
+async def test_listing_tagged_tasks_takes_the_same_queries_for_one_task_or_many(
+    db_session: AsyncSession,
+) -> None:
+    query = SqlTaskListQuery(db_session)
+
+    async def statements_for(project_id: uuid.UUID) -> int:
+        with count_statements(db_session) as count:
+            items, _ = await query.list_for_project(
+                project_id,
+                filters=NO_FILTER,
+                sort=TaskSort.KEY,
+                direction=SortDirection.ASC,
+                limit=25,
+            )
+        assert all(len(i.tags) == 2 for i in items)
+        return count.value
+
+    one = await _tagged_project(db_session, 1)
+    many = await _tagged_project(db_session, 10)
+
+    assert await statements_for(one) == await statements_for(many) == 2

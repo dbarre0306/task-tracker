@@ -281,6 +281,13 @@
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
           },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TaskTagOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -296,7 +303,8 @@
           "position",
           "finished_at",
           "assignee",
-          "due_date"
+          "due_date",
+          "tags"
         ],
         "title": "BoardCardOut",
         "type": "object"
@@ -1264,6 +1272,13 @@
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
           },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TaskTagOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1285,7 +1300,8 @@
           "reporter_id",
           "assignee",
           "due_date",
-          "version"
+          "version",
+          "tags"
         ],
         "title": "TaskDetailOut",
         "type": "object"
@@ -1359,6 +1375,13 @@
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
           },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TaskTagOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1376,7 +1399,8 @@
           "reporter_id",
           "assignee",
           "due_date",
-          "deleted_at"
+          "deleted_at",
+          "tags"
         ],
         "title": "TaskListItemOut",
         "type": "object"
@@ -1403,6 +1427,34 @@
         ],
         "title": "TaskStatus",
         "type": "string"
+      },
+      "TaskTagOut": {
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color",
+          "is_active"
+        ],
+        "title": "TaskTagOut",
+        "type": "object"
       },
       "TasksBoardResponse": {
         "description": "The top cards of each column, by status, then position (0 at the top) in to do and in\nprogress, and latest `finished_at` first in done and cancelled.\n\n`columns` has every status in board order with its counts. Done and cancelled tasks leave\nthe board `finished_shown_days` after they were finished; the list still has them.",

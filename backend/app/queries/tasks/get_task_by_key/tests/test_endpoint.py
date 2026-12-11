@@ -45,8 +45,9 @@ async def _create_task(c: AsyncClient, user: AuthedUser, project_id: str) -> dic
 
 
 def _as_detail(created: dict[str, object], assignee: dict[str, str] | None) -> dict[str, object]:
-    """What `tasks.create` returned, as `tasks.getByKey` shows it: the assignee grouped."""
-    return {**{k: v for k, v in created.items() if k != "assignee_id"}, "assignee": assignee}
+    """What `tasks.create` returned, as `tasks.getByKey` shows it: the assignee grouped, no tags."""
+    fields = {k: v for k, v in created.items() if k != "assignee_id"}
+    return {**fields, "assignee": assignee, "tags": []}
 
 
 async def _by_key(c: AsyncClient, user: AuthedUser, org_id: str, key: str) -> Response:

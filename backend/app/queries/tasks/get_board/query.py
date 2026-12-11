@@ -5,16 +5,19 @@ by hand.
 """
 
 import uuid
-from collections.abc import Mapping
+from collections import defaultdict
+from collections.abc import Collection, Mapping
+from dataclasses import replace
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, RowMapping, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tags.persistence.tables import tags
 from app.modules.tasks.domain.task import TaskStatus
-from app.modules.tasks.persistence.tables import tasks
+from app.modules.tasks.persistence.tables import task_tags, tasks
 from app.modules.users.persistence.tables import users
-from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount
+from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount, TaskTag
 
 STATUS_RANK = case({s.value: rank for rank, s in enumerate(TaskStatus)}, value=tasks.c.status)
 FINISHED = [s.value for s in TaskStatus if s.is_finished]
@@ -74,7 +77,8 @@ class SqlBoardQuery:
             .order_by(ranked.c.status_rank, ranked.c.place)
         )
         rows = (await self._session.execute(stmt)).mappings().all()
-        return [to_card(row) for row in rows]
+        cards = [to_card(row) for row in rows]
+        return with_tags(cards, await tags_by_task(self._session, [card.id for card in cards]))
 
     async def counts(
         self, project_id: uuid.UUID, finished_since: datetime
@@ -103,3 +107,28 @@ def to_card(row: RowMapping) -> BoardCard:
     assignee_id, assignee_name = fields.pop("assignee_id"), fields.pop("assignee_name")
     assignee = Assignee(assignee_id, assignee_name) if assignee_id is not None else None
     return BoardCard(**fields, assignee=assignee)
+
+
+async def tags_by_task(
+    session: AsyncSession, task_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, tuple[TaskTag, ...]]:
+    """The tags of each of the tasks, by name: one query however many tasks there are."""
+    if not task_ids:
+        return {}
+    stmt = (
+        select(task_tags.c.task_id, tags.c.id, tags.c.name, tags.c.color, tags.c.is_active)
+        .join(tags, tags.c.id == task_tags.c.tag_id)
+        .where(task_tags.c.task_id.in_(task_ids))
+        .order_by(func.lower(tags.c.name), tags.c.id)
+    )
+    found: dict[uuid.UUID, list[TaskTag]] = defaultdict(list)
+    for row in await session.execute(stmt):
+        found[row.task_id].append(TaskTag(row.id, row.name, row.color, row.is_active))
+    return {task_id: tuple(tags_) for task_id, tags_ in found.items()}
+
+
+def with_tags(
+    items: list[BoardCard], tags_of: dict[uuid.UUID, tuple[TaskTag, ...]]
+) -> list[BoardCard]:
+    """Each item with its tags put in (none when it has none)."""
+    return [replace(item, tags=tags_of.get(item.id, ())) for item in items]

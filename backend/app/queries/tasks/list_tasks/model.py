@@ -6,6 +6,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Protocol
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 
 
@@ -53,6 +54,16 @@ class Assignee:
 
 
 @dataclass(frozen=True)
+class TaskTag:
+    """A tag on the task, inactive ones included: what a chip needs."""
+
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
+
+
+@dataclass(frozen=True)
 class TaskListItem:
     """A task as a table row shows it, with its assignee already joined in."""
 
@@ -68,6 +79,8 @@ class TaskListItem:
     assignee: Assignee | None
     due_date: date | None
     deleted_at: datetime | None
+    tags: tuple[TaskTag, ...] = ()
+    """The task's tags by name, A to Z."""
 
 
 class TaskListQuery(Protocol):
@@ -88,6 +101,7 @@ class TaskListQuery(Protocol):
         meaning (todo before done, low before urgent), not alphabetically. Tasks with no assignee
         or no due date come last in both directions. Ties break on the task number, so the order
         never wobbles. `assignee` is the user's id and full name, or None when unassigned.
+        `tags` are each task's tags (inactive ones too) by name, loaded in one more query.
         Returns the tasks and whether more follow them.
         """
         ...

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 
 
@@ -14,6 +15,16 @@ class Assignee:
 
     id: uuid.UUID
     name: str
+
+
+@dataclass(frozen=True)
+class TaskTag:
+    """A tag on the task, inactive ones included: what a chip needs."""
+
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
 
 
 @dataclass(frozen=True)
@@ -32,12 +43,15 @@ class TaskDetail:
     assignee: Assignee | None
     due_date: date | None
     version: int
+    tags: tuple[TaskTag, ...] = ()
+    """The task's tags by name, A to Z."""
 
 
 class TaskDetailQuery(Protocol):
     async def get(self, task_id: uuid.UUID) -> TaskDetail | None:
         """The task with this id, or None if there is none (deleted tasks are not returned).
 
-        `assignee` is the user's id and full name, or None when the task is unassigned.
+        `assignee` is the user's id and full name, or None when the task is unassigned. `tags`
+        are its tags (inactive ones too) by name.
         """
         ...

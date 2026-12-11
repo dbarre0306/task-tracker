@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.queries.tasks.list_tasks.model import SortDirection, TaskFilter, TaskSort
 from app.shared.http.rpc import OkResponse, RpcRequest
@@ -40,6 +41,13 @@ class AssigneeOut(BaseModel):
     name: str
 
 
+class TaskTagOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
+
+
 class TaskListItemOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -53,6 +61,7 @@ class TaskListItemOut(BaseModel):
     assignee: AssigneeOut | None
     due_date: date | None
     deleted_at: datetime | None
+    tags: list[TaskTagOut]
 
 
 class TasksListResponse(OkResponse):

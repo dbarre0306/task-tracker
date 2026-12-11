@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 
 
@@ -15,6 +16,16 @@ class Assignee:
 
     id: uuid.UUID
     name: str
+
+
+@dataclass(frozen=True)
+class TaskTag:
+    """A tag on the task, inactive ones included: what a chip needs."""
+
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
 
 
 @dataclass(frozen=True)
@@ -32,6 +43,8 @@ class BoardCard:
     finished_at: datetime | None
     assignee: Assignee | None
     due_date: date | None
+    tags: tuple[TaskTag, ...] = ()
+    """The task's tags by name, A to Z."""
 
 
 @dataclass(frozen=True)
@@ -57,6 +70,7 @@ class BoardQuery(Protocol):
         since `finished_since`. Board order is by status (todo, in progress, done, cancelled),
         then, in an open column, position (0 at the top), and in done and cancelled, finish time
         (latest first); then number, so a column reads top to bottom and ties never wobble.
+        Each card has its tags (inactive ones too) by name, loaded in one more query.
         """
         ...
 

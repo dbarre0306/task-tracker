@@ -90,6 +90,7 @@ async def test_every_member_opens_a_task_with_all_its_details(
             "assignee": {"id": str(owner.id), "name": "Al"},
             "due_date": "2027-01-31",
             "version": 1,
+            "tags": [],
         },
     }
 
@@ -185,3 +186,32 @@ async def test_deleted_task_is_not_found_and_so_is_one_that_never_existed(
 
     assert gone.status_code == 404
     assert gone.json() == never.json()
+
+
+async def test_shows_the_tags_set_on_the_task(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    created = [
+        (
+            await db_client.post(
+                "/api/tags.create",
+                json={"org_id": org_id, "name": name, "color": color},
+                headers=owner.headers,
+            )
+        ).json()["tag"]
+        for name, color in (("UI", "blue"), ("Bug", "red"))
+    ]
+    await db_client.post(
+        "/api/tasks.setTags",
+        json={"task_id": task_id, "tag_ids": [t["id"] for t in created]},
+        headers=owner.headers,
+    )
+
+    r = await _get(db_client, owner, task_id)
+
+    ui, bug = created
+    assert r.json()["task"]["tags"] == [
+        {"id": bug["id"], "name": "Bug", "color": "red", "is_active": True},
+        {"id": ui["id"], "name": "UI", "color": "blue", "is_active": True},
+    ]

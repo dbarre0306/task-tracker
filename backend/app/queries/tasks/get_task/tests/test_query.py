@@ -5,11 +5,19 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
-from app.queries.tasks.get_task.model import Assignee, TaskDetail
+from app.queries.tasks.get_task.model import Assignee, TaskDetail, TaskTag
 from app.queries.tasks.get_task.query import SqlTaskDetailQuery
-from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
+from tests.helpers.db import (
+    insert_organization,
+    insert_project,
+    insert_tag,
+    insert_task,
+    insert_user,
+    tag_task,
+)
 
 pytestmark = pytest.mark.db
 
@@ -75,3 +83,21 @@ async def test_a_deleted_task_is_none(db_session: AsyncSession) -> None:
     )
 
     assert await SqlTaskDetailQuery(db_session).get(task.id) is None
+
+
+async def test_the_task_has_its_tags_by_name(db_session: AsyncSession) -> None:
+    org = await insert_organization(db_session)
+    reporter = await insert_user(db_session)
+    project = await insert_project(db_session, org.id)
+    ui = await insert_tag(db_session, org.id, "UI")
+    old = await insert_tag(db_session, org.id, "old", TagColor.GRAY, is_active=False)
+    task = await insert_task(db_session, project.id, reporter.id, 1)
+    await tag_task(db_session, task.id, ui.id, old.id)
+
+    found = await SqlTaskDetailQuery(db_session).get(task.id)
+
+    assert found is not None
+    assert found.tags == (
+        TaskTag(old.id, "old", TagColor.GRAY, False),
+        TaskTag(ui.id, "UI", TagColor.RED, True),
+    )

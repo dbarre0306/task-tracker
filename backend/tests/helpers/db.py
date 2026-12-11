@@ -2,6 +2,7 @@
 
 import uuid
 
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orgs.domain.membership import Membership
@@ -9,6 +10,7 @@ from app.modules.orgs.domain.organization import Organization
 from app.modules.projects.domain.project import Project
 from app.modules.tags.domain.tag import Tag, TagColor
 from app.modules.tasks.domain.task import Task
+from app.modules.tasks.persistence.tables import task_tags
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
 from app.shared.domain.permissions import Role
@@ -84,3 +86,8 @@ async def insert_task(
     session.add(task)
     await session.flush()
     return task
+
+
+async def tag_task(session: AsyncSession, task_id: uuid.UUID, *tag_ids: uuid.UUID) -> None:
+    """Put the tags on the task (rows only: no version bump, audit or event)."""
+    await session.execute(insert(task_tags), [{"task_id": task_id, "tag_id": t} for t in tag_ids])

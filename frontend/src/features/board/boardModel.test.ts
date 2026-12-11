@@ -13,6 +13,7 @@ const card = (number: number, status: TaskStatus, position: number): BoardCardOu
   finished_at: null,
   assignee: null,
   due_date: null,
+  tags: [],
 })
 
 /** A done or cancelled card, finished at `finishedAt`; such cards have no position. */

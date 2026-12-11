@@ -96,7 +96,7 @@ async def test_each_task_has_all_its_details(db_client: AsyncClient) -> None:
     hidden = {"assignee_id", "version"}
     expected = {k: v for k, v in created.json()["task"].items() if k not in hidden}
     assignee = {"id": str(owner.id), "name": "Al"}
-    assert listed == [{**expected, "assignee": assignee, "deleted_at": None}]
+    assert listed == [{**expected, "assignee": assignee, "deleted_at": None, "tags": []}]
 
 
 async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(

@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.shared.http.rpc import OkResponse, RpcRequest
 
@@ -41,6 +42,13 @@ class BoardAssigneeOut(BaseModel):
     name: str
 
 
+class TaskTagOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    color: TagColor
+    is_active: bool
+
+
 class BoardCardOut(BaseModel):
     id: uuid.UUID
     number: int
@@ -52,6 +60,7 @@ class BoardCardOut(BaseModel):
     finished_at: datetime | None = Field(description="When it was done or cancelled.")
     assignee: BoardAssigneeOut | None
     due_date: date | None
+    tags: list[TaskTagOut]
 
 
 class BoardColumnOut(BaseModel):

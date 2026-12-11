@@ -4,10 +4,19 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.tags.domain.tag import TagColor
 from app.modules.tasks.domain.task import Priority, TaskStatus
-from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount
+from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount, TaskTag
 from app.queries.tasks.get_board.query import SqlBoardQuery
-from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
+from tests.helpers.db import (
+    insert_organization,
+    insert_project,
+    insert_tag,
+    insert_task,
+    insert_user,
+    tag_task,
+)
+from tests.helpers.statements import count_statements
 
 pytestmark = pytest.mark.db
 
@@ -160,3 +169,46 @@ async def test_a_card_has_its_details_and_assignee_name(db_session: AsyncSession
             due_date=date(2030, 1, 31),
         )
     ]
+
+
+async def test_each_card_has_its_tags_by_name(db_session: AsyncSession) -> None:
+    org = await insert_organization(db_session)
+    reporter = await insert_user(db_session)
+    project = await insert_project(db_session, org.id)
+    ui = await insert_tag(db_session, org.id, "UI", TagColor.PURPLE)
+    bug = await insert_tag(db_session, org.id, "bug")
+    tagged = await insert_task(db_session, project.id, reporter.id, 1, position=0)
+    await insert_task(db_session, project.id, reporter.id, 2, position=1)
+    await tag_task(db_session, tagged.id, ui.id, bug.id)
+
+    cards = await SqlBoardQuery(db_session).cards(project.id, ALL, SINCE)
+
+    assert [c.tags for c in cards] == [
+        (TaskTag(bug.id, "bug", TagColor.RED, True), TaskTag(ui.id, "UI", TagColor.PURPLE, True)),
+        (),
+    ]
+
+
+async def test_the_cards_take_the_same_queries_for_one_task_or_many(
+    db_session: AsyncSession,
+) -> None:
+    async def tagged_project(tasks_: int) -> uuid.UUID:
+        org = await insert_organization(db_session)
+        reporter = await insert_user(db_session)
+        project = await insert_project(db_session, org.id)
+        tag = await insert_tag(db_session, org.id)
+        for number in range(1, tasks_ + 1):
+            task = await insert_task(db_session, project.id, reporter.id, number, position=number)
+            await tag_task(db_session, task.id, tag.id)
+        return project.id
+
+    async def statements_for(project_id: uuid.UUID) -> int:
+        with count_statements(db_session) as count:
+            cards = await SqlBoardQuery(db_session).cards(project_id, ALL, SINCE)
+        assert all(len(c.tags) == 1 for c in cards)
+        return count.value
+
+    one = await tagged_project(1)
+    many = await tagged_project(10)
+
+    assert await statements_for(one) == await statements_for(many) == 2

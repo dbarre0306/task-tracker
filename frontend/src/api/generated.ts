@@ -695,6 +695,12 @@ export type BoardAssigneeOut = {
   name: string;
 };
 export type Priority = "low" | "medium" | "high" | "urgent";
+export type TaskTagOut = {
+  color: TagColor;
+  id: string;
+  is_active: boolean;
+  name: string;
+};
 export type BoardCardOut = {
   assignee: BoardAssigneeOut | null;
   due_date: string | null;
@@ -707,6 +713,7 @@ export type BoardCardOut = {
   position: number | null;
   priority: Priority;
   status: TaskStatus;
+  tags: TaskTagOut[];
   title: string;
 };
 export type TasksBoardResponse = {
@@ -762,6 +769,7 @@ export type TaskDetailOut = {
   project_id: string;
   reporter_id: string;
   status: TaskStatus;
+  tags: TaskTagOut[];
   title: string;
   version: number;
 };
@@ -785,6 +793,7 @@ export type TaskListItemOut = {
   project_id: string;
   reporter_id: string;
   status: TaskStatus;
+  tags: TaskTagOut[];
   title: string;
 };
 export type TasksListResponse = {
