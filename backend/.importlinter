@@ -13,6 +13,7 @@ source_modules =
     app.modules.audit.domain
     app.modules.webhooks.domain
     app.modules.projects.domain
+    app.modules.tags.domain
     app.modules.tasks.domain
     app.modules.health.domain
 forbidden_modules =
@@ -30,6 +31,7 @@ forbidden_modules =
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
+    app.modules.tags.persistence
     app.modules.tasks.persistence
     app.modules.users.features
     app.modules.auth.features
@@ -38,6 +40,7 @@ forbidden_modules =
     app.modules.webhooks.features
     app.modules.orgs.features
     app.modules.projects.features
+    app.modules.tags.features
     app.modules.tasks.features
     app.shared.http
 
@@ -65,6 +68,7 @@ source_modules =
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
+    app.modules.tags.persistence
     app.modules.tasks.persistence
 forbidden_modules =
     app.modules.users.features
@@ -75,6 +79,7 @@ forbidden_modules =
     app.modules.webhooks.features
     app.modules.orgs.features
     app.modules.projects.features
+    app.modules.tags.features
     app.modules.tasks.features
     app.shared.http
 ignore_imports =
@@ -110,6 +115,7 @@ forbidden_modules =
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
+    app.modules.tags.persistence
     app.modules.tasks.persistence
     app.shared.http
 
@@ -140,11 +146,11 @@ forbidden_modules =
     app.shared.http
 
 [importlinter:contract:module-layers]
-name = Modules depend only downward: registration | tasks -> projects -> orgs -> auth | audit | webhooks -> users
+name = Modules depend only downward: registration | tasks -> projects | tags -> orgs -> auth | audit | webhooks -> users
 type = layers
 layers =
     app.modules.registration | app.modules.tasks
-    app.modules.projects
+    app.modules.projects | app.modules.tags
     app.modules.orgs
     app.modules.auth | app.modules.audit | app.modules.webhooks
     app.modules.users
@@ -162,6 +168,7 @@ forbidden_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 
 [importlinter:contract:others-independent-of-health]
@@ -175,6 +182,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.health
@@ -191,6 +199,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.users.domain
@@ -213,6 +222,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.auth.domain
@@ -234,6 +244,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.registration.features
@@ -253,6 +264,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.health.domain
@@ -274,6 +286,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.orgs.domain
@@ -296,6 +309,7 @@ source_modules =
     app.modules.orgs
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.audit.domain
@@ -317,6 +331,7 @@ source_modules =
     app.modules.orgs
     app.modules.audit
     app.modules.projects
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.webhooks.domain
@@ -347,6 +362,7 @@ source_modules =
     app.modules.orgs
     app.modules.audit
     app.modules.webhooks
+    app.modules.tags
     app.modules.tasks
 forbidden_modules =
     app.modules.projects.domain
@@ -370,6 +386,7 @@ source_modules =
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
+    app.modules.tags
 forbidden_modules =
     app.modules.tasks.domain
     app.modules.tasks.features
@@ -416,3 +433,25 @@ source_modules =
     app.persistence
 forbidden_modules =
     app.queries
+
+[importlinter:contract:tags-internals-private]
+name = Other modules may import only tags's local endpoints
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
+    app.modules.projects
+    app.modules.tasks
+forbidden_modules =
+    app.modules.tags.domain
+    app.modules.tags.features
+    app.modules.tags.persistence
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint

@@ -13,6 +13,7 @@ from app.modules.orgs.persistence import tables as _orgs_tables  # noqa: F401  (
 from app.modules.projects.persistence import (  # noqa: F401  (registers tables)
     tables as _projects_tables,
 )
+from app.modules.tags.persistence import tables as _tags_tables  # noqa: F401  (registers tables)
 from app.modules.tasks.persistence import tables as _tasks_tables  # noqa: F401  (registers tables)
 from app.modules.users.persistence import tables as _users_tables  # noqa: F401  (registers tables)
 from app.modules.webhooks.persistence import (  # noqa: F401  (registers tables)

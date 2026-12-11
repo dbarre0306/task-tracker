@@ -8,6 +8,7 @@ class Action(StrEnum):
     TASK_WRITE = "task:write"
     COMMENT_WRITE = "comment:write"
     PROJECT_WRITE = "project:write"
+    TAG_WRITE = "tag:write"
     PROJECT_DELETE = "project:delete"
     TASK_VIEW_DELETED = "task:view_deleted"
     ORG_MANAGE = "org:manage"  # members, webhooks, audit log
@@ -23,7 +24,12 @@ class Role(StrEnum):
 
 
 _VIEWER = frozenset({Action.ORG_READ})
-_CONTRIBUTOR = _VIEWER | {Action.TASK_WRITE, Action.COMMENT_WRITE, Action.PROJECT_WRITE}
+_CONTRIBUTOR = _VIEWER | {
+    Action.TASK_WRITE,
+    Action.COMMENT_WRITE,
+    Action.PROJECT_WRITE,
+    Action.TAG_WRITE,
+}
 
 _ALLOWED: dict[Role, frozenset[Action]] = {
     Role.VIEWER: _VIEWER,

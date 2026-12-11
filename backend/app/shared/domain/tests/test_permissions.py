@@ -7,6 +7,7 @@ CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {
     Action.TASK_WRITE,
     Action.COMMENT_WRITE,
     Action.PROJECT_WRITE,
+    Action.TAG_WRITE,
 }
 OWNER_ACTIONS = set(Action)
 
