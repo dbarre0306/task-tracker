@@ -53,16 +53,11 @@ async def _tag_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]
         return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
 
 
-@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.OWNER])
-async def test_contributor_and_owner_create_a_tag(db_client: AsyncClient, role: Role) -> None:
+async def test_owner_creates_a_tag(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
-    member = owner
-    if role is not Role.OWNER:
-        member = await register_and_login(db_client)
-        await _join(org_id, member, role)
 
-    r = await _create(db_client, member, org_id, name="  Bug  ", color="blue")
+    r = await _create(db_client, owner, org_id, name="  Bug  ", color="blue")
 
     assert r.status_code == 200
     tag = r.json()["tag"]
@@ -72,13 +67,14 @@ async def test_contributor_and_owner_create_a_tag(db_client: AsyncClient, role: 
     assert await _stored() == [(org_id, "Bug", "blue")]
 
 
-async def test_viewer_cannot_create(db_client: AsyncClient) -> None:
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
+async def test_only_owners_may_create(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
-    viewer = await register_and_login(db_client)
+    member = await register_and_login(db_client)
     org_id = await _create_org(db_client, owner)
-    await _join(org_id, viewer, Role.VIEWER)
+    await _join(org_id, member, role)
 
-    r = await _create(db_client, viewer, org_id)
+    r = await _create(db_client, member, org_id)
 
     assert r.status_code == 403
     assert r.json()["error"] == "permission_denied"

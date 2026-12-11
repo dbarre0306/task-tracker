@@ -112,8 +112,8 @@ describe('TagsPage', () => {
     await waitFor(() => expect(last(requests).limit).toBe('50'))
   })
 
-  it.each(['owner', 'contributor'])('lets a %s open the new-tag dialog', async (role) => {
-    server.use(orgsAs(role))
+  it('lets an owner open the new-tag dialog', async () => {
+    server.use(orgsAs('owner'))
     tagsList([])
     renderApp(['/orgs/acme/tags'])
     expect(await screen.findByRole('heading', { name: 'Tags' })).toBeInTheDocument()
@@ -139,8 +139,8 @@ describe('TagsPage', () => {
     await waitFor(() => expect(requests.length).toBeGreaterThan(before))
   })
 
-  it('does not offer a viewer the new-tag button', async () => {
-    server.use(orgsAs('viewer'))
+  it.each(['contributor', 'viewer'])('does not offer a %s the new-tag button', async (role) => {
+    server.use(orgsAs(role))
     tagsList([])
     renderApp(['/orgs/acme/tags'])
     expect(await screen.findByRole('heading', { name: 'Tags' })).toBeInTheDocument()

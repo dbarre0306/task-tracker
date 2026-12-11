@@ -31,7 +31,8 @@ export function TagsPage() {
   const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
   const org = data?.orgs.find((o) => o.slug === orgSlug)
 
-  if (org) return <Tags orgId={org.id} orgName={org.name} canCreate={org.role !== 'viewer'} />
+  // Owners curate the org's tags; everyone else reads them.
+  if (org) return <Tags orgId={org.id} orgName={org.name} canCreate={org.role === 'owner'} />
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (

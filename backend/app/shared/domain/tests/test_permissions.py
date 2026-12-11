@@ -7,7 +7,6 @@ CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {
     Action.TASK_WRITE,
     Action.COMMENT_WRITE,
     Action.PROJECT_WRITE,
-    Action.TAG_WRITE,
 }
 OWNER_ACTIONS = set(Action)
 
@@ -27,6 +26,12 @@ def test_role_matrix(role: Role, action: Action) -> None:
 def test_member_cannot_delete_projects_or_manage_org() -> None:
     assert not Role.CONTRIBUTOR.can(Action.PROJECT_DELETE)
     assert not Role.CONTRIBUTOR.can(Action.ORG_MANAGE)
+
+
+def test_only_owners_create_and_edit_tags() -> None:
+    assert Role.OWNER.can(Action.TAG_WRITE)
+    assert not Role.CONTRIBUTOR.can(Action.TAG_WRITE)
+    assert not Role.VIEWER.can(Action.TAG_WRITE)
 
 
 def test_only_owners_see_deleted_tasks() -> None:
