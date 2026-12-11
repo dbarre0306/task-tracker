@@ -121,7 +121,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
   `members` (with each member's WIP-limit field), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
-  and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
+  and version-conflict dialog, and its tag picker (`TaskTags`: each tick saves at once through
+  `tasks.setTags`; Edit waits for the task to reload with its new version); `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
   the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
   All/Active/Inactive switch, sortable Name and Active columns), its create-tag and edit-tag dialogs

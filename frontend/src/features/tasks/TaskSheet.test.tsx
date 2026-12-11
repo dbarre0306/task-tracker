@@ -273,3 +273,146 @@ describe('editing a task in its sheet', () => {
     })
   })
 })
+
+describe("a task's tags in its sheet", () => {
+  const bug = { id: 'tag-bug', name: 'Bug', color: 'red', is_active: true }
+  const docs = { id: 'tag-docs', name: 'Docs', color: 'blue', is_active: true }
+  const old = { id: 'tag-old', name: 'Old', color: 'gray', is_active: false }
+
+  /** The sheet's backend plus the org's active tags, and a tasks.setTags that updates the task. */
+  function tagBackend(start: object[], role = 'owner') {
+    let current = task7({ tags: start })
+    const sent: unknown[] = []
+    server.use(
+      http.get('/api/tags.list', () =>
+        HttpResponse.json({ ok: true, tags: [bug, docs], has_more: false }),
+      ),
+      http.post('/api/tasks.setTags', async ({ request }) => {
+        const body = (await request.json()) as { tag_ids: string[] }
+        sent.push(body)
+        const tags = [bug, docs, old].filter((t) => body.tag_ids.includes(t.id))
+        current = task7({ tags, version: current.version + 1 })
+        return HttpResponse.json({ ok: true, task: { ...current, tag_ids: body.tag_ids } })
+      }),
+      ...backend(() => current, role),
+    )
+    return sent
+  }
+
+  const chipsIn = (el: HTMLElement) =>
+    within(el)
+      .queryAllByText(/^(Bug|Docs|Old)$/)
+      .map((c) => c.textContent)
+
+  async function openPicker() {
+    const u = userEvent.setup()
+    renderApp([sheetUrl])
+    const sheet = await screen.findByRole('dialog')
+    await u.click(await within(sheet).findByRole('button', { name: 'Edit tags' }))
+    // Docs is only in the org's list, so seeing it means the list has loaded.
+    await within(sheet).findByRole('checkbox', { name: /Docs/ })
+    return { u, sheet }
+  }
+
+  it('shows the tags, and a viewer cannot change them', async () => {
+    tagBackend([bug], 'viewer')
+    renderApp([sheetUrl])
+    const sheet = await screen.findByRole('dialog')
+    expect(await within(sheet).findByText('Bug')).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Edit tags' })).not.toBeInTheDocument()
+  })
+
+  it('says when a task has no tags', async () => {
+    tagBackend([])
+    renderApp([sheetUrl])
+    expect(await within(await screen.findByRole('dialog')).findByText('No tags')).toBeVisible()
+  })
+
+  it('adds a tag as soon as it is ticked', async () => {
+    const sent = tagBackend([bug])
+    const { u, sheet } = await openPicker()
+    expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).toBeChecked()
+
+    await u.click(within(sheet).getByRole('checkbox', { name: /Docs/ }))
+
+    await waitFor(() => expect(within(sheet).getByRole('checkbox', { name: /Docs/ })).toBeChecked())
+    expect(sent).toEqual([{ task_id: task7().id, tag_ids: ['tag-bug', 'tag-docs'] }])
+  })
+
+  it('removes a tag when it is unticked', async () => {
+    const sent = tagBackend([bug, docs])
+    const { u, sheet } = await openPicker()
+
+    await u.click(within(sheet).getByRole('checkbox', { name: /Bug/ }))
+
+    await waitFor(() =>
+      expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).not.toBeChecked(),
+    )
+    expect(sent).toEqual([{ task_id: task7().id, tag_ids: ['tag-docs'] }])
+  })
+
+  it('lists an inactive tag the task has, so it can be removed, but warns it cannot come back', async () => {
+    const sent = tagBackend([old])
+    const { u, sheet } = await openPicker()
+    const oldBox = within(sheet).getByRole('checkbox', { name: /Old/ })
+    expect(oldBox).toBeChecked()
+    expect(within(sheet).getByText(/can't be added back/)).toBeVisible()
+
+    await u.click(oldBox)
+
+    await waitFor(() => expect(sent).toEqual([{ task_id: task7().id, tag_ids: [] }]))
+    await waitFor(() =>
+      expect(within(sheet).queryByRole('checkbox', { name: /Old/ })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('explains a refused change and shows the tags as they were', async () => {
+    tagBackend([bug])
+    server.use(
+      http.post('/api/tasks.setTags', () =>
+        HttpResponse.json(
+          { ok: false, error: 'tag_inactive', message: 'x', details: { tag_ids: ['tag-docs'] } },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { u, sheet } = await openPicker()
+
+    await u.click(within(sheet).getByRole('checkbox', { name: /Docs/ }))
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(/made inactive/)
+    expect(within(sheet).getByRole('checkbox', { name: /Docs/ })).not.toBeChecked()
+    expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).toBeChecked()
+  })
+
+  it('holds Edit while a change of tags saves, so the form starts from the new version', async () => {
+    tagBackend([])
+    let release!: () => void
+    const answered = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      http.post('/api/tasks.setTags', async () => {
+        await answered
+        return HttpResponse.json({ ok: true, task: { ...task7(), tag_ids: ['tag-bug'] } })
+      }),
+    )
+    const { u, sheet } = await openPicker()
+
+    await u.click(within(sheet).getByRole('checkbox', { name: /Bug/ }))
+
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: /^edit$/i })).toBeDisabled(),
+    )
+    release()
+    await waitFor(() =>
+      expect(within(sheet).getByRole('button', { name: /^edit$/i })).toBeEnabled(),
+    )
+  })
+
+  it('Done closes the picker', async () => {
+    tagBackend([bug])
+    const { u, sheet } = await openPicker()
+    await u.click(within(sheet).getByRole('button', { name: 'Done' }))
+    expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(chipsIn(sheet)).toEqual(['Bug'])
+  })
+})

@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
 import { useTasksGetByKeyQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EditTaskForm } from './EditTaskForm'
+import { TaskTags } from './TaskTags'
 import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
 import type { TasksOutletContext } from './TasksPage'
 
@@ -22,11 +23,17 @@ export function TaskSheet() {
   const { taskKey = '' } = useParams()
   const { orgId, listPath, canWrite } = useOutletContext<TasksOutletContext>()
   const navigate = useNavigate()
-  const { data, isLoading, error, refetch } = useTasksGetByKeyQuery({ orgId, key: taskKey })
+  const { data, isLoading, isFetching, error, refetch } = useTasksGetByKeyQuery({
+    orgId,
+    key: taskKey,
+  })
   // The task as it was when editing began, frozen so a background refetch can't move the version
   // the save is checked against (that would silently overwrite someone else's changes).
   const [editing, setEditing] = useState<TaskDetailOut | null>(null)
   const reload = async () => (await refetch().unwrap()).task
+  // A tag change bumps the task's version: Edit waits until the sheet has the new one, so the
+  // form doesn't start from a stale version and hit a needless conflict.
+  const [savingTags, setSavingTags] = useState(false)
 
   return (
     <Sheet open onOpenChange={(open) => !open && void navigate(listPath)}>
@@ -49,7 +56,20 @@ export function TaskSheet() {
           </>
         )}
         {data && !editing && (
-          <TaskDetails task={data.task} onEdit={canWrite ? setEditing : undefined} />
+          <TaskDetails
+            task={data.task}
+            onEdit={canWrite ? setEditing : undefined}
+            editBlocked={savingTags || isFetching}
+            tags={
+              <TaskTags
+                task={data.task}
+                orgId={orgId}
+                canEdit={canWrite}
+                reload={reload}
+                onBusyChange={setSavingTags}
+              />
+            }
+          />
         )}
         {isLoading && <Skeleton className="h-8 w-48" />}
         {error && <TaskError missing={isMissingTask(error)} />}
@@ -81,9 +101,13 @@ interface DetailsProps {
   task: TaskDetailOut
   /** Set only for people who may edit; without it the sheet is read-only. */
   onEdit?: (task: TaskDetailOut) => void
+  /** Edit waits while a change of tags saves and the task reloads. */
+  editBlocked: boolean
+  /** The Tags row's content: the chips, and the picker for writers. */
+  tags: ReactNode
 }
 
-function TaskDetails({ task, onEdit }: DetailsProps) {
+function TaskDetails({ task, onEdit, editBlocked, tags }: DetailsProps) {
   return (
     <>
       <SheetHeader className="gap-2 border-b pb-5">
@@ -107,6 +131,8 @@ function TaskDetails({ task, onEdit }: DetailsProps) {
         <dd>{task.assignee ? task.assignee.name : 'Unassigned'}</dd>
         <dt className="text-muted-foreground">Due date</dt>
         <dd>{task.due_date ? <DueDate task={task} /> : 'No due date'}</dd>
+        <dt className="self-start pt-0.5 text-muted-foreground">Tags</dt>
+        <dd>{tags}</dd>
       </dl>
       <section className="border-t pt-5">
         <h3 className="mb-2 text-muted-foreground">Description</h3>
@@ -116,7 +142,7 @@ function TaskDetails({ task, onEdit }: DetailsProps) {
       </section>
       {onEdit && (
         <div className="border-t pt-5">
-          <Button variant="outline" onClick={() => onEdit(task)}>
+          <Button variant="outline" disabled={editBlocked} onClick={() => onEdit(task)}>
             <Pencil aria-hidden />
             Edit
           </Button>
