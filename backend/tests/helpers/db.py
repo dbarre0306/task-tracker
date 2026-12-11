@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
 from app.modules.projects.domain.project import Project
+from app.modules.tags.domain.tag import Tag, TagColor
 from app.modules.tasks.domain.task import Task
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
@@ -54,6 +55,21 @@ async def insert_project(
     session.add(project)
     await session.flush()
     return project
+
+
+async def insert_tag(
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    name: str = "Bug",
+    color: TagColor = TagColor.RED,
+    *,
+    is_active: bool = True,
+) -> Tag:
+    tag = Tag(org_id, name, color)
+    tag.is_active = is_active
+    session.add(tag)
+    await session.flush()
+    return tag
 
 
 async def insert_task(

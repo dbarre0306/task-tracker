@@ -1,12 +1,30 @@
-import { Plus } from 'lucide-react'
+import { Check, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router'
-import { useOrgsListQuery } from '@/api/enhanced'
+import { useParams, useSearchParams } from 'react-router'
+import type { TagOut, TagSort } from '@/api/generated'
+import { useOrgsListQuery, useTagsListQuery } from '@/api/enhanced'
+import { DataTable, EmptyState, TD, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SearchBox } from '@/components/SearchBox'
+import { SortHeader } from '@/components/SortHeader'
+import { TagChip } from '@/components/TagChip'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
+import { cn } from '@/lib/utils'
 import { CreateTagDialog } from './CreateTagDialog'
+import { StateFilter } from './StateFilter'
+import {
+  MAX_ROWS,
+  SEARCH_MAX,
+  afterHeaderClick,
+  parseTableView,
+  toSearchParams,
+  withMoreRows,
+  withSearch,
+  withState,
+  type TableView,
+} from './tableView'
 
 export function TagsPage() {
   const { orgSlug } = useParams()
@@ -32,24 +50,122 @@ interface TagsProps {
 }
 
 function Tags({ orgId, orgName, canCreate }: TagsProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = parseTableView(searchParams)
+  const { data, isLoading, isError } = useTagsListQuery({
+    orgId,
+    // An empty search is left out of the request rather than sent empty.
+    search: view.search || undefined,
+    active: view.state,
+    sort: view.sort,
+    dir: view.dir,
+    limit: view.rows,
+  })
   const [creating, setCreating] = useState(false)
+  const show = (next: TableView, replace = false) =>
+    setSearchParams(toSearchParams(next), { replace })
+  const sortBy = (column: TagSort) => ({
+    sorted: view.sort === column ? view.dir : undefined,
+    onSort: () => show(afterHeaderClick(view, column)),
+  })
+
   return (
-    <section className="space-y-8">
+    <section className="space-y-6">
       <PageHeader
         title="Tags"
         description={`Shared by every project in ${orgName}.`}
         actions={
           canCreate && (
-            <Button onClick={() => setCreating(true)}>
+            <Button size="lg" onClick={() => setCreating(true)}>
               <Plus aria-hidden />
               New tag
             </Button>
           )
         }
       />
-      {/* Replaced by the list of the org's tags once tags.list exists. */}
-      <p className="text-sm text-muted-foreground">The organization's tags will be listed here.</p>
+      {isLoading && <Skeleton className="h-24 w-full" />}
+      {isError && (
+        <p role="alert" className="text-destructive">
+          Could not load tags.
+        </p>
+      )}
+      <div role="search" className="flex flex-wrap items-center gap-3">
+        <SearchBox
+          label="Search tags"
+          placeholder="Search name"
+          maxLength={SEARCH_MAX}
+          search={view.search}
+          // Keystrokes replace the address instead of piling up history entries.
+          onSearch={(search) => show(withSearch(view, search), true)}
+        />
+        <StateFilter value={view.state} onChange={(state) => show(withState(view, state))} />
+      </div>
+      {data && data.tags.length === 0 && <EmptyState>{emptyMessage(view)}</EmptyState>}
+      {data && data.tags.length > 0 && (
+        <DataTable>
+          <thead>
+            <tr>
+              <SortHeader label="Name" {...sortBy('name')} />
+              <SortHeader label="Active" {...sortBy('active')} />
+            </tr>
+          </thead>
+          <tbody>
+            <TagRows tags={data.tags} />
+          </tbody>
+        </DataTable>
+      )}
+      {data?.has_more && view.rows < MAX_ROWS && (
+        <Button variant="outline" onClick={() => show(withMoreRows(view))}>
+          Load more
+        </Button>
+      )}
+      {data?.has_more && view.rows >= MAX_ROWS && (
+        <p className="text-sm text-muted-foreground">
+          Showing the first {MAX_ROWS} tags. Search to narrow the list.
+        </p>
+      )}
       {canCreate && <CreateTagDialog open={creating} orgId={orgId} onOpenChange={setCreating} />}
     </section>
+  )
+}
+
+/** Why the table is empty: nothing created yet, or nothing left after the search or state. */
+function emptyMessage(view: TableView): string {
+  if (view.search) return 'No tags match this search.'
+  if (view.state === 'active') return 'No active tags.'
+  if (view.state === 'inactive') return 'No inactive tags.'
+  return 'No tags yet.'
+}
+
+function TagRows({ tags }: { tags: TagOut[] }) {
+  return (
+    <>
+      {tags.map((t) => (
+        // Inactive tags fade back: a normal state, not an error.
+        <tr key={t.id} className={cn(TR, !t.is_active && 'opacity-60')}>
+          <td className={cn(TD, 'py-2.5 align-middle')}>
+            <TagChip name={t.name} color={t.color} />
+          </td>
+          <td className={cn(TD, 'align-middle')}>
+            <ActiveMark active={t.is_active} />
+          </td>
+        </tr>
+      ))}
+    </>
+  )
+}
+
+/** A check for active, a grey dash for inactive; the words are there for screen readers. */
+function ActiveMark({ active }: { active: boolean }) {
+  const Icon = active ? Check : Minus
+  return (
+    <span className="inline-flex">
+      <Icon
+        aria-hidden
+        strokeWidth={active ? 2.5 : 2}
+        className={cn('size-4', active ? 'text-tag-green-foreground' : 'text-muted-foreground')}
+      />
+      <span className="sr-only">{active ? 'Active' : 'Inactive'}</span>
+    </span>
   )
 }

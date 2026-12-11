@@ -1,6 +1,16 @@
 {
   "components": {
     "schemas": {
+      "ActiveFilter": {
+        "description": "Which tags to show by state.",
+        "enum": [
+          "all",
+          "active",
+          "inactive"
+        ],
+        "title": "ActiveFilter",
+        "type": "string"
+      },
       "ApiTestRequest": {
         "additionalProperties": true,
         "description": "`api.test` echoes any JSON object, so (unlike other methods) extra fields are allowed.",
@@ -1049,6 +1059,15 @@
         "title": "TagOut",
         "type": "object"
       },
+      "TagSort": {
+        "description": "The columns the table can be sorted by.",
+        "enum": [
+          "name",
+          "active"
+        ],
+        "title": "TagSort",
+        "type": "string"
+      },
       "TagsCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1091,6 +1110,33 @@
           "tag"
         ],
         "title": "TagsCreateResponse",
+        "type": "object"
+      },
+      "TagsListResponse": {
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagOut"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tags",
+          "has_more"
+        ],
+        "title": "TagsListResponse",
         "type": "object"
       },
       "TaskDetailOut": {
@@ -3950,6 +3996,159 @@
           }
         },
         "summary": "tags.create",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/tags.list": {
+      "get": {
+        "operationId": "tagsList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ActiveFilter",
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TagSort",
+              "default": "name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "tags.list",
         "tags": [
           "tags"
         ]

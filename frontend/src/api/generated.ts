@@ -169,6 +169,19 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.tagsCreateRequest,
       }),
     }),
+    tagsList: build.query<TagsListApiResponse, TagsListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tags.list`,
+        params: {
+          org_id: queryArg.orgId,
+          search: queryArg.search,
+          active: queryArg.active,
+          sort: queryArg.sort,
+          dir: queryArg.dir,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     tasksBoard: build.query<TasksBoardApiResponse, TasksBoardApiArg>({
       query: (queryArg) => ({
         url: `/api/tasks.board`,
@@ -355,6 +368,16 @@ export type TagsCreateApiResponse =
   /** status 200 Successful Response */ TagsCreateResponse;
 export type TagsCreateApiArg = {
   tagsCreateRequest: TagsCreateRequest;
+};
+export type TagsListApiResponse =
+  /** status 200 Successful Response */ TagsListResponse;
+export type TagsListApiArg = {
+  orgId: string;
+  search?: string;
+  active?: ActiveFilter;
+  sort?: TagSort;
+  dir?: SortDirection;
+  limit?: number;
 };
 export type TasksBoardApiResponse =
   /** status 200 Successful Response */ TasksBoardResponse;
@@ -618,6 +641,13 @@ export type TagsCreateRequest = {
   name: string;
   org_id: string;
 };
+export type TagsListResponse = {
+  has_more: boolean;
+  ok?: true;
+  tags: TagOut[];
+};
+export type ActiveFilter = "all" | "active" | "inactive";
+export type TagSort = "name" | "active";
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
 export type BoardColumnOut = {
   /** Done or cancelled tasks that have left the board (by age). */
@@ -815,6 +845,7 @@ export const {
   useProjectsListQuery,
   useProjectsRenameMutation,
   useTagsCreateMutation,
+  useTagsListQuery,
   useTasksBoardQuery,
   useTasksCreateMutation,
   useTasksDeleteMutation,

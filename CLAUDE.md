@@ -89,8 +89,8 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
-`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list` and
-`projects.get`.
+`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list`,
+`projects.get` and `tags.list`.
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
@@ -117,8 +117,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog; `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
-  the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page and
-  its new-tag dialog (palette swatches; chip colors are `--tag-<color>` tokens, `TagChip`);
+  the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
+  All/Active/Inactive switch, sortable Name and Active columns) and its new-tag dialog (palette
+  swatches; chip colors are `--tag-<color>` tokens, `TagChip`);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

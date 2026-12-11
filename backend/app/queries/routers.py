@@ -7,6 +7,7 @@ from app.queries.orgs.list_members.rpc_endpoint import router as list_members
 from app.queries.orgs.list_my_orgs.rpc_endpoint import router as list_my_orgs
 from app.queries.projects.get_project.rpc_endpoint import router as get_project
 from app.queries.projects.list_projects.rpc_endpoint import router as list_projects
+from app.queries.tags.list_tags.rpc_endpoint import router as list_tags
 from app.queries.tasks.get_board.rpc_endpoint import router as get_board
 from app.queries.tasks.get_task.rpc_endpoint import router as get_task
 from app.queries.tasks.get_task_by_key.rpc_endpoint import router as get_task_by_key
@@ -18,6 +19,7 @@ ROUTERS: list[APIRouter] = [
     list_my_orgs,
     get_project,
     list_projects,
+    list_tags,
     get_board,
     get_task,
     get_task_by_key,
