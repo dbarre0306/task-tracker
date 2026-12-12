@@ -15,6 +15,7 @@ from app.modules.registration.routers import ROUTERS as REGISTRATION_ROUTERS
 from app.modules.tags.routers import ROUTERS as TAGS_ROUTERS
 from app.modules.tasks.routers import ROUTERS as TASKS_ROUTERS
 from app.modules.users.routers import ROUTERS as USERS_ROUTERS
+from app.modules.webhooks.routers import ROUTERS as WEBHOOKS_ROUTERS
 from app.queries.routers import ROUTERS as QUERIES_ROUTERS
 
 ROUTERS: list[APIRouter] = [
@@ -27,5 +28,6 @@ ROUTERS: list[APIRouter] = [
     *TAGS_ROUTERS,
     *TASKS_ROUTERS,
     *COMMENTS_ROUTERS,
+    *WEBHOOKS_ROUTERS,
     *QUERIES_ROUTERS,
 ]

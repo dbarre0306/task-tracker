@@ -24,6 +24,10 @@ class SqlWebhookRepository:
         )
         return list((await self._session.execute(stmt)).scalars())
 
+    async def add(self, hook: Webhook) -> None:
+        self._session.add(hook)
+        await self._session.flush()
+
 
 class SqlDeliveryRepository:
     def __init__(self, session: AsyncSession) -> None:

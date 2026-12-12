@@ -152,14 +152,15 @@ forbidden_modules =
     app.shared.http
 
 [importlinter:contract:module-layers]
-name = Modules depend only downward: comments -> registration | tasks -> projects | tags -> orgs -> auth | audit | webhooks -> users
+name = Modules depend only downward: comments -> registration | tasks -> projects | tags -> orgs -> webhooks -> auth | audit -> users
 type = layers
 layers =
     app.modules.comments
     app.modules.registration | app.modules.tasks
     app.modules.projects | app.modules.tags
     app.modules.orgs
-    app.modules.auth | app.modules.audit | app.modules.webhooks
+    app.modules.webhooks
+    app.modules.auth | app.modules.audit
     app.modules.users
 
 [importlinter:contract:health-independent-of-others]

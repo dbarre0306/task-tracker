@@ -306,6 +306,16 @@ const injectedRtkApi = api.injectEndpoints({
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
+    webhooksRegister: build.mutation<
+      WebhooksRegisterApiResponse,
+      WebhooksRegisterApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/webhooks.register`,
+        method: "POST",
+        body: queryArg.webhooksRegisterRequest,
+      }),
+    }),
     healthz: build.query<HealthzApiResponse, HealthzApiArg>({
       query: () => ({ url: `/healthz` }),
     }),
@@ -519,6 +529,11 @@ export type TasksUpdateApiArg = {
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
 export type UsersMeApiArg = void;
+export type WebhooksRegisterApiResponse =
+  /** status 200 Successful Response */ WebhooksRegisterResponse;
+export type WebhooksRegisterApiArg = {
+  webhooksRegisterRequest: WebhooksRegisterRequest;
+};
 export type HealthzApiResponse =
   /** status 200 Successful Response */ LivenessResponse;
 export type HealthzApiArg = void;
@@ -993,6 +1008,32 @@ export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
 };
+export type WebhookEvent =
+  | "task.created"
+  | "task.updated"
+  | "task.deleted"
+  | "tag.deleted"
+  | "comment.created";
+export type WebhookOut = {
+  created_at: string;
+  disabled_at: string | null;
+  disabled_reason: string | null;
+  events: WebhookEvent[];
+  id: string;
+  is_active: boolean;
+  org_id: string;
+  url: string;
+};
+export type WebhooksRegisterResponse = {
+  ok?: true;
+  secret: string;
+  webhook: WebhookOut;
+};
+export type WebhooksRegisterRequest = {
+  events: WebhookEvent[];
+  org_id: string;
+  url: string;
+};
 export type LivenessResponse = {
   ok?: true;
 };
@@ -1035,6 +1076,7 @@ export const {
   useTasksSetTagsMutation,
   useTasksUpdateMutation,
   useUsersMeQuery,
+  useWebhooksRegisterMutation,
   useHealthzQuery,
   useReadyzQuery,
 } = injectedRtkApi;
