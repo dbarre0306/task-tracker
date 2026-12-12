@@ -174,6 +174,51 @@ describe('TagsPage', () => {
     expect(screen.queryByRole('button', { name: /create tag/i })).not.toBeInTheDocument()
   })
 
+  describe('the cap on tags', () => {
+    const tags = (n: number) => Array.from({ length: n }, (_, i) => tag(`Tag ${i}`, i > 0))
+
+    it('tells an owner how many of the tags are used', async () => {
+      server.use(orgsAs('owner'))
+      tagsList(tags(3))
+      renderApp(['/orgs/acme/tags'])
+
+      expect(await screen.findByText(/3 of 10 tags used/)).toBeVisible()
+      expect(screen.getByRole('button', { name: /create tag/i })).toBeEnabled()
+    })
+
+    it('stops an owner creating more once the org has them all, inactive ones too', async () => {
+      server.use(orgsAs('owner'))
+      tagsList(tags(10))
+      renderApp(['/orgs/acme/tags'])
+
+      expect(await screen.findByText(/10 of 10 tags used/)).toBeVisible()
+      const create = screen.getByRole('button', { name: /create tag/i })
+      expect(create).toBeDisabled()
+      expect(create).toHaveAccessibleDescription(/has all 10 of its tags, inactive ones included/)
+    })
+
+    it('counts whatever the table is filtered to', async () => {
+      server.use(orgsAs('owner'))
+      const requests = tagsList(tags(10))
+      renderApp(['/orgs/acme/tags?state=active&search=x'])
+
+      expect(await screen.findByText(/10 of 10 tags used/)).toBeVisible()
+      expect(requests.map((r) => Object.fromEntries(r))).toContainEqual({
+        org_id: orgId,
+        limit: '100',
+      })
+    })
+
+    it('shows a viewer no count', async () => {
+      server.use(orgsAs('viewer'))
+      tagsList(tags(10))
+      renderApp(['/orgs/acme/tags'])
+
+      expect(await screen.findByText('Tag 0')).toBeVisible()
+      expect(screen.queryByText(/tags used/)).not.toBeInTheDocument()
+    })
+  })
+
   it('shows not-found for an org the user is not in', async () => {
     server.use(orgsAs('owner'))
     renderApp(['/orgs/nope/tags'])

@@ -2,6 +2,7 @@ import uuid
 from typing import Any
 
 from app.modules.audit.features.record_entry.local_endpoint import record_entry
+from app.modules.orgs.features.lock_org.local_endpoint import lock_org
 from app.modules.tags.domain.repositories import TagRepository
 from app.modules.tags.persistence.repositories import SqlTagRepository
 from app.persistence.authorization import AuthUnitOfWork
@@ -12,6 +13,9 @@ class CreateTagUnitOfWork(AuthUnitOfWork):
     @property
     def tags(self) -> TagRepository:
         return self.repo(SqlTagRepository)
+
+    async def lock_org(self, org_id: uuid.UUID) -> None:
+        await lock_org(self, org_id)
 
     async def record_entry(
         self,

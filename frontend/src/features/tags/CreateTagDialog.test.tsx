@@ -94,6 +94,17 @@ describe('CreateTagDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it('explains when the org already has all its tags', async () => {
+    server.use(reject(409, 'tag_limit_reached'))
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'Bug')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /already has 10 tags, inactive ones included/,
+    )
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
   it('keeps the dialog open with a message when the server fails', async () => {
     server.use(reject(500, 'internal_error'))
     const { u, onOpenChange } = setup()

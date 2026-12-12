@@ -10,6 +10,15 @@ class OrganizationRepository(Protocol):
         """Persist the org so rows that refer to it can follow."""
         ...
 
+    async def lock(self, org_id: uuid.UUID) -> bool:
+        """Row-lock the org until this transaction ends; False if there is no such org.
+
+        For a rule about the org as a whole that a count alone can't hold, like the cap on its
+        tags: writes that take this lock first queue up, so each count sees the ones before it.
+        It comes before every other lock (org → project → membership → tasks).
+        """
+        ...
+
 
 class MembershipRepository(Protocol):
     async def add(self, membership: Membership) -> None:

@@ -15,6 +15,7 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { CreateTagDialog } from './CreateTagDialog'
 import { EditTagDialog } from './EditTagDialog'
+import { MAX_TAGS_PER_ORG } from './schemas'
 import { StateFilter } from './StateFilter'
 import {
   MAX_ROWS,
@@ -27,6 +28,9 @@ import {
   withState,
   type TableView,
 } from './tableView'
+
+/** The most tags.list sends at once; an org has fewer than this (MAX_TAGS_PER_ORG). */
+const COUNT_LIMIT = 100
 
 export function TagsPage() {
   const { orgSlug } = useParams()
@@ -56,6 +60,11 @@ interface TagsProps {
 function Tags({ orgId, orgName, canManage }: TagsProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = parseTableView(searchParams)
+  // All the org's tags whatever the table shows, for the owner's count: the cap keeps it well
+  // under one page. Asked first, so the table's own request is the last one sent.
+  const { data: everyTag } = useTagsListQuery({ orgId, limit: COUNT_LIMIT }, { skip: !canManage })
+  const tagCount = everyTag?.tags.length
+  const atLimit = tagCount !== undefined && isAtTagLimit(tagCount)
   const { data, isLoading, isError } = useTagsListQuery({
     orgId,
     // An empty search is left out of the request rather than sent empty.
@@ -79,16 +88,37 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
     <section className="space-y-6">
       <PageHeader
         title="Tags"
-        description={`Shared by every project in ${orgName}.`}
+        description={
+          <>
+            Shared by every project in {orgName}.
+            {canManage && tagCount !== undefined && (
+              <>
+                {' '}
+                {tagCount} of {MAX_TAGS_PER_ORG} tags used.
+              </>
+            )}
+          </>
+        }
         actions={
           canManage && (
-            <Button size="lg" onClick={() => setCreating(true)}>
+            <Button
+              size="lg"
+              disabled={atLimit}
+              aria-describedby={atLimit ? 'tag-limit-note' : undefined}
+              onClick={() => setCreating(true)}
+            >
               <Plus aria-hidden />
               Create tag
             </Button>
           )
         }
       />
+      {canManage && atLimit && (
+        <p id="tag-limit-note" className="text-sm text-muted-foreground">
+          {orgName} has all {MAX_TAGS_PER_ORG} of its tags, inactive ones included, so no more can
+          be created.
+        </p>
+      )}
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
         <p role="alert" className="text-destructive">
@@ -143,6 +173,11 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
       )}
     </section>
   )
+}
+
+/** The org has every tag it may, so another can't be created. */
+function isAtTagLimit(tagCount: number): boolean {
+  return tagCount >= MAX_TAGS_PER_ORG
 }
 
 /** Why the table is empty: nothing created yet, or nothing left after the search or state. */

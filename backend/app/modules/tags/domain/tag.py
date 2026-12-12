@@ -21,6 +21,15 @@ class TagColor(StrEnum):
     PINK = "pink"
 
 
+MAX_TAGS_PER_ORG = 10
+"""One tag per palette color, on average. Inactive tags count too: deleting one frees its place."""
+
+
+def is_at_tag_limit(tag_count: int) -> bool:
+    """The org has as many tags as it may, so it can't create another."""
+    return tag_count >= MAX_TAGS_PER_ORG
+
+
 @dataclass(frozen=True)
 class TagEdits:
     """The fields an edit sets; None means "leave as it is" (none of them can be cleared)."""

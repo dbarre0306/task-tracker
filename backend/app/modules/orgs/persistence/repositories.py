@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
-from app.modules.orgs.persistence.tables import memberships
+from app.modules.orgs.persistence.tables import memberships, organizations
 from app.shared.domain.permissions import Role
 
 
@@ -16,6 +16,10 @@ class SqlOrganizationRepository:
     async def add(self, org: Organization) -> None:
         self._session.add(org)
         await self._session.flush()
+
+    async def lock(self, org_id: uuid.UUID) -> bool:
+        stmt = select(organizations.c.id).where(organizations.c.id == org_id).with_for_update()
+        return (await self._session.execute(stmt)).scalar_one_or_none() is not None
 
 
 class SqlMembershipRepository:

@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ColorPicker } from './ColorPicker'
-import { createTagSchema, type CreateTagValues } from './schemas'
+import { MAX_TAGS_PER_ORG, createTagSchema, type CreateTagValues } from './schemas'
 
 interface Props {
   open: boolean
@@ -62,6 +62,10 @@ function CreateTagForm({ orgId, onDone }: { orgId: string; onDone: () => void })
       const { status, code } = apiError(err)
       if (code === 'tag_name_taken') {
         setError('name', { message: 'That tag name is already taken.' })
+      } else if (code === 'tag_limit_reached') {
+        setFormError(
+          `The organization already has ${MAX_TAGS_PER_ORG} tags, inactive ones included.`,
+        )
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {

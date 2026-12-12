@@ -3,6 +3,8 @@ import { TAG_COLORS } from '@/components/tagColors'
 
 // Mirrors the backend's tags.create rules (the server has the final say).
 export const TAG_NAME_MAX = 30
+/** The most tags an org may have, inactive ones included (`tag_limit_reached` past it). */
+export const MAX_TAGS_PER_ORG = 10
 
 export const createTagSchema = z.object({
   name: z

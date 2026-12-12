@@ -1,12 +1,14 @@
+import asyncio
 import uuid
 
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import text
 
+from app.modules.tags.domain.tag import MAX_TAGS_PER_ORG
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
-from tests.helpers.db import insert_membership
+from tests.helpers.db import insert_membership, insert_tag
 from tests.helpers.http import AuthedUser, register_and_login
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tags")]
@@ -182,3 +184,61 @@ async def test_a_new_tag_is_stored_active(db_client: AsyncClient) -> None:
             text("SELECT is_active FROM tags WHERE id = :id"), {"id": r.json()["tag"]["id"]}
         )
     assert active is True
+
+
+async def _fill(org_id: str, count: int, *, inactive: int = 0) -> None:
+    """Give the org `count` tags, the first `inactive` of them inactive."""
+    async with get_sessionmaker()() as session:
+        for n in range(count):
+            await insert_tag(session, uuid.UUID(org_id), f"Tag {n}", is_active=n >= inactive)
+        await commit_session(session)
+
+
+async def test_the_org_can_have_up_to_the_limit_of_tags(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _fill(org_id, MAX_TAGS_PER_ORG - 1)
+
+    last = await _create(db_client, owner, org_id, name="Last")
+    over = await _create(db_client, owner, org_id, name="Over")
+
+    assert last.status_code == 200
+    assert over.status_code == 409
+    assert over.json()["error"] == "tag_limit_reached"
+    assert over.json()["details"] == {"limit": MAX_TAGS_PER_ORG}
+    assert len(await _stored()) == MAX_TAGS_PER_ORG
+
+
+async def test_inactive_tags_count_toward_the_limit(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _fill(org_id, MAX_TAGS_PER_ORG, inactive=MAX_TAGS_PER_ORG)
+
+    r = await _create(db_client, owner, org_id, name="New")
+
+    assert r.status_code == 409
+    assert r.json()["error"] == "tag_limit_reached"
+
+
+async def test_the_limit_is_per_org(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    full_org = await _create_org(db_client, owner, "acme")
+    other_org = await _create_org(db_client, owner, "globex")
+    await _fill(full_org, MAX_TAGS_PER_ORG)
+
+    r = await _create(db_client, owner, other_org)
+
+    assert r.status_code == 200
+
+
+async def test_two_creates_for_the_last_place_get_one_tag(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    await _fill(org_id, MAX_TAGS_PER_ORG - 1)
+
+    first, second = await asyncio.gather(
+        _create(db_client, owner, org_id, name="One"), _create(db_client, owner, org_id, name="Two")
+    )
+
+    assert sorted([first.status_code, second.status_code]) == [200, 409]
+    assert len(await _stored()) == MAX_TAGS_PER_ORG

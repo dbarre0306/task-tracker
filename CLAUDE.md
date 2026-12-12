@@ -85,12 +85,14 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   stays true, every status or assignee change takes the project lock, `tasks.update` included.
   `tasks.create` always starts a task in to-do, so it never checks.
 - **Tags** (`tags` module; owners create and edit them, `TAG_WRITE`): never deleted, only made
-  inactive (`is_active`), which keeps them on their tasks and their name taken. A task's tags are
-  `task_tags` rows owned by `tasks`; `tasks.setTags` replaces the whole set under the task's lock,
-  checks the ids through `tags`' `find_tags` local endpoint (other org's or unknown ids are
-  `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps the
-  task's version via `Task.touch`.
-- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
+  inactive (`is_active`), which keeps them on their tasks and their name taken. An org has at
+  most 10 (`MAX_TAGS_PER_ORG`), inactive ones included: `tags.create` locks the org (`orgs`'
+  `lock_org` local endpoint) and counts before inserting, past it `tag_limit_reached`. A task's
+  tags are `task_tags` rows owned by `tasks`; `tasks.setTags` replaces the whole set under the
+  task's lock, checks the ids through `tags`' `find_tags` local endpoint (other org's or unknown
+  ids are `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps
+  the task's version via `Task.touch`.
+- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
@@ -141,10 +143,10 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   used only for "you are here" and focus. Headings use `font-heading` (Bricolage Grotesque).
   The rail renders once (aside on `lg`+, drawer below), so tests never see duplicate nav links.
 - Server state lives in RTK Query (generated hooks injected into `baseApi`, enhanced in `src/api/enhanced.ts`); Redux slices hold client state only. Read methods are `GET` and so are queries by verb; the operation-id regex in `openapi-config.ts` that forces POST reads to queries should go away once all reads are `GET` (until then, extend it for any remaining POST read).
-- Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
-- shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.
-- Vite proxies `/api`, `/healthz`, `/readyz` to `API_PROXY_TARGET` (default `http://localhost:8000`).
 - A `GET` list argument goes out as a repeated key (`tags=a&tags=b`, what FastAPI reads as a list):
   `fetchBaseQuery` uses `toQueryString` (`src/api/queryString.ts`) as its `paramsSerializer`,
   since plain `URLSearchParams` would send `tags=a,b`.
+- Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
+- shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.
+- Vite proxies `/api`, `/healthz`, `/readyz` to `API_PROXY_TARGET` (default `http://localhost:8000`).
 - pnpm 12 blocks dependency build scripts; approvals live in `frontend/pnpm-workspace.yaml` (`allowBuilds`). TypeScript is pinned to 6.0 because typescript-eslint doesn't support 7.

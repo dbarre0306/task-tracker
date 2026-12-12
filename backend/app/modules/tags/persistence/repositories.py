@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Collection
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tags.domain.tag import Tag
@@ -15,6 +15,10 @@ class SqlTagRepository:
     async def add(self, tag: Tag) -> None:
         self._session.add(tag)
         await self._session.flush()
+
+    async def count_in_org(self, org_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(tags).where(tags.c.org_id == org_id)
+        return (await self._session.execute(stmt)).scalar_one()
 
     async def get(self, tag_id: uuid.UUID) -> Tag | None:
         stmt = select(Tag).where(tags.c.id == tag_id)

@@ -10,6 +10,10 @@ class TagRepository(Protocol):
         """Persist the tag; a name the org already uses (in any case) is `tag_name_taken`."""
         ...
 
+    async def count_in_org(self, org_id: uuid.UUID) -> int:
+        """How many tags the org has, inactive ones included."""
+        ...
+
     async def get(self, tag_id: uuid.UUID) -> Tag | None:
         """The tag with this id, if there is one."""
         ...
