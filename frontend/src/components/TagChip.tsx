@@ -14,11 +14,20 @@ interface Props {
   size?: keyof typeof SIZES
   /** An inactive tag is dimmed and says so to screen readers. */
   inactive?: boolean
+  /** Crossed out, for a tag about to come off; screen readers hear "(will be removed)". */
+  struck?: boolean
   className?: string
 }
 
 /** A tag as a small colored pill, readable in light and dark themes. */
-export function TagChip({ name, color, size = 'md', inactive = false, className }: Props) {
+export function TagChip({
+  name,
+  color,
+  size = 'md',
+  inactive = false,
+  struck = false,
+  className,
+}: Props) {
   return (
     <span
       title={inactive ? `${name} (inactive)` : undefined}
@@ -30,8 +39,9 @@ export function TagChip({ name, color, size = 'md', inactive = false, className 
         className,
       )}
     >
-      <span className="truncate">{name}</span>
+      <span className={cn('truncate', struck && 'line-through')}>{name}</span>
       {inactive && <span className="sr-only"> (inactive)</span>}
+      {struck && <span className="sr-only"> (will be removed)</span>}
     </span>
   )
 }

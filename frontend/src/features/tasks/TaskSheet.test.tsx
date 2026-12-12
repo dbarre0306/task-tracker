@@ -328,45 +328,68 @@ describe("a task's tags in its sheet", () => {
     expect(await within(await screen.findByRole('dialog')).findByText('No tags')).toBeVisible()
   })
 
-  it('adds a tag as soon as it is ticked', async () => {
+  const box = (sheet: HTMLElement, name: string) =>
+    within(sheet).getByRole('checkbox', { name: new RegExp(name) })
+  const save = (sheet: HTMLElement) => within(sheet).getByRole('button', { name: 'Save' })
+
+  it('saves the ticks and unticks together on Save, then closes the picker', async () => {
     const sent = tagBackend([bug])
     const { u, sheet } = await openPicker()
-    expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).toBeChecked()
+    expect(box(sheet, 'Bug')).toBeChecked()
+    expect(save(sheet)).toBeDisabled()
 
-    await u.click(within(sheet).getByRole('checkbox', { name: /Docs/ }))
+    await u.click(box(sheet, 'Docs'))
+    await u.click(box(sheet, 'Bug'))
+    expect(sent).toEqual([])
+    await u.click(save(sheet))
 
-    await waitFor(() => expect(within(sheet).getByRole('checkbox', { name: /Docs/ })).toBeChecked())
-    expect(sent).toEqual([{ task_id: task7().id, tag_ids: ['tag-bug', 'tag-docs'] }])
-  })
-
-  it('removes a tag when it is unticked', async () => {
-    const sent = tagBackend([bug, docs])
-    const { u, sheet } = await openPicker()
-
-    await u.click(within(sheet).getByRole('checkbox', { name: /Bug/ }))
-
-    await waitFor(() =>
-      expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).not.toBeChecked(),
-    )
+    await waitFor(() => expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument())
     expect(sent).toEqual([{ task_id: task7().id, tag_ids: ['tag-docs'] }])
+    expect(chipsIn(sheet)).toEqual(['Docs'])
   })
 
-  it('lists an inactive tag the task has, so it can be removed, but warns it cannot come back', async () => {
-    const sent = tagBackend([old])
+  it('has nothing to save once the ticks are back as they were', async () => {
+    tagBackend([bug])
     const { u, sheet } = await openPicker()
-    const oldBox = within(sheet).getByRole('checkbox', { name: /Old/ })
-    expect(oldBox).toBeChecked()
-    expect(within(sheet).getByText(/can't be added back/)).toBeVisible()
-
-    await u.click(oldBox)
-
-    await waitFor(() => expect(sent).toEqual([{ task_id: task7().id, tag_ids: [] }]))
-    await waitFor(() =>
-      expect(within(sheet).queryByRole('checkbox', { name: /Old/ })).not.toBeInTheDocument(),
-    )
+    await u.click(box(sheet, 'Docs'))
+    expect(save(sheet)).toBeEnabled()
+    await u.click(box(sheet, 'Docs'))
+    expect(save(sheet)).toBeDisabled()
   })
 
-  it('explains a refused change and shows the tags as they were', async () => {
+  it('marks an inactive tag, crosses it out when unticked, and lets it be ticked again', async () => {
+    const sent = tagBackend([old, bug])
+    const { u, sheet } = await openPicker()
+    const picker = within(within(sheet).getByRole('group'))
+    expect(box(sheet, 'Old')).toBeChecked()
+    expect(picker.getByText('(inactive)', { ignore: '.sr-only' })).toBeVisible()
+
+    await u.click(box(sheet, 'Old'))
+    expect(picker.getByText('Old')).toHaveClass('line-through')
+    expect(box(sheet, 'Old')).toHaveAccessibleName(/will be removed/)
+
+    await u.click(box(sheet, 'Old'))
+    expect(box(sheet, 'Old')).toBeChecked()
+    expect(picker.getByText('Old')).not.toHaveClass('line-through')
+
+    await u.click(box(sheet, 'Old'))
+    await u.click(save(sheet))
+    await waitFor(() => expect(sent).toEqual([{ task_id: task7().id, tag_ids: ['tag-bug'] }]))
+    await waitFor(() => expect(chipsIn(sheet)).toEqual(['Bug']))
+  })
+
+  it('Cancel drops the changes', async () => {
+    const sent = tagBackend([bug])
+    const { u, sheet } = await openPicker()
+    await u.click(box(sheet, 'Bug'))
+    await u.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+
+    expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(chipsIn(sheet)).toEqual(['Bug'])
+    expect(sent).toEqual([])
+  })
+
+  it('explains a refused change and keeps the picks to try again', async () => {
     tagBackend([bug])
     server.use(
       http.post('/api/tasks.setTags', () =>
@@ -378,14 +401,15 @@ describe("a task's tags in its sheet", () => {
     )
     const { u, sheet } = await openPicker()
 
-    await u.click(within(sheet).getByRole('checkbox', { name: /Docs/ }))
+    await u.click(box(sheet, 'Docs'))
+    await u.click(save(sheet))
 
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(/made inactive/)
-    expect(within(sheet).getByRole('checkbox', { name: /Docs/ })).not.toBeChecked()
-    expect(within(sheet).getByRole('checkbox', { name: /Bug/ })).toBeChecked()
+    expect(box(sheet, 'Docs')).toBeChecked()
+    expect(box(sheet, 'Bug')).toBeChecked()
   })
 
-  it('holds Edit while a change of tags saves, so the form starts from the new version', async () => {
+  it('holds Edit while the tags save, so the form starts from the new version', async () => {
     tagBackend([])
     let release!: () => void
     const answered = new Promise<void>((resolve) => (release = resolve))
@@ -397,7 +421,8 @@ describe("a task's tags in its sheet", () => {
     )
     const { u, sheet } = await openPicker()
 
-    await u.click(within(sheet).getByRole('checkbox', { name: /Bug/ }))
+    await u.click(box(sheet, 'Bug'))
+    await u.click(save(sheet))
 
     await waitFor(() =>
       expect(within(sheet).getByRole('button', { name: /^edit$/i })).toBeDisabled(),
@@ -406,13 +431,5 @@ describe("a task's tags in its sheet", () => {
     await waitFor(() =>
       expect(within(sheet).getByRole('button', { name: /^edit$/i })).toBeEnabled(),
     )
-  })
-
-  it('Done closes the picker', async () => {
-    tagBackend([bug])
-    const { u, sheet } = await openPicker()
-    await u.click(within(sheet).getByRole('button', { name: 'Done' }))
-    expect(within(sheet).queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(chipsIn(sheet)).toEqual(['Bug'])
   })
 })

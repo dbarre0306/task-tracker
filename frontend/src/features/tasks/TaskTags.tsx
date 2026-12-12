@@ -21,11 +21,11 @@ interface Props {
   canEdit: boolean
   /** Fetches the task as it now is, so the sheet shows the saved tags (and the new version). */
   reload: () => Promise<unknown>
-  /** True while a change is being saved and the sheet reloads; the sheet holds Edit meanwhile. */
+  /** True while the tags are being saved and the sheet reloads; the sheet holds Edit meanwhile. */
   onBusyChange: (busy: boolean) => void
 }
 
-/** The task's tags as chips, and for writers a picker that saves each tick at once. */
+/** The task's tags as chips, and for writers a picker whose ticks are saved together on Save. */
 export function TaskTags({ task, orgId, canEdit, reload, onBusyChange }: Props) {
   const [picking, setPicking] = useState(false)
   return (
@@ -65,15 +65,28 @@ function setTagsError(err: unknown): string {
   return 'Something went wrong. Please try again.'
 }
 
+/** The picked ids are the task's tags already, so there is nothing to save. */
+function isUnchanged(picked: string[], current: TaskTagOut[]): boolean {
+  const ids = new Set(current.map((t) => t.id))
+  return picked.length === ids.size && picked.every((id) => ids.has(id))
+}
+
+/** An inactive tag the task has that is no longer ticked: Save will take it off for good. */
+function isLeaving(tag: TaskTagOut, picked: Set<string>): boolean {
+  return !tag.is_active && !picked.has(tag.id)
+}
+
 interface PickerProps extends Omit<Props, 'canEdit'> {
   onDone: () => void
 }
 
+/** Ticks and unticks stay here until Save sends them in one `tasks.setTags`; Cancel drops them.
+ * So an inactive tag unticked by mistake can be ticked again: it was never taken off. */
 function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
   const [search, setSearch] = useState('')
   const [setTags] = useTasksSetTagsMutation()
-  // The ids just picked, shown until the sheet has reloaded the task with them.
-  const [pending, setPending] = useState<string[] | null>(null)
+  const [picked, setPicked] = useState(() => task.tags.map((t) => t.id))
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { data, isLoading } = useTagsListQuery({
     orgId,
@@ -81,23 +94,26 @@ function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
     search: search || undefined,
     limit: PICKER_LIMIT,
   })
-  const ticked = new Set(pending ?? task.tags.map((t) => t.id))
+  const ticked = new Set(picked)
   const options = pickerOptions(data?.tags ?? [], task.tags, search)
 
-  const toggle = async (tag: TaskTagOut) => {
-    const next = ticked.has(tag.id)
-      ? [...ticked].filter((id) => id !== tag.id)
-      : [...ticked, tag.id]
+  const toggle = (tag: TaskTagOut) =>
+    setPicked((ids) =>
+      ids.includes(tag.id) ? ids.filter((id) => id !== tag.id) : [...ids, tag.id],
+    )
+
+  const save = async () => {
     setError(null)
-    setPending(next)
+    setSaving(true)
     onBusyChange(true)
     try {
-      await setTags({ tasksSetTagsRequest: { task_id: task.id, tag_ids: next } }).unwrap()
+      await setTags({ tasksSetTagsRequest: { task_id: task.id, tag_ids: picked } }).unwrap()
       await reload()
+      onDone()
     } catch (err) {
       setError(setTagsError(err))
     } finally {
-      setPending(null)
+      setSaving(false)
       onBusyChange(false)
     }
   }
@@ -119,7 +135,7 @@ function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
         </p>
       )}
       {options.length > 0 && (
-        <fieldset disabled={pending !== null}>
+        <fieldset disabled={saving}>
           <legend className="sr-only">Tags on {task.key}</legend>
           <ul className="max-h-64 space-y-0.5 overflow-y-auto">
             {options.map((t) => (
@@ -134,12 +150,19 @@ function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
                     type="checkbox"
                     className="size-4 accent-foreground"
                     checked={ticked.has(t.id)}
-                    onChange={() => void toggle(t)}
+                    onChange={() => toggle(t)}
                   />
-                  <TagChip name={t.name} color={t.color} size="sm" inactive={!t.is_active} />
+                  <TagChip
+                    name={t.name}
+                    color={t.color}
+                    size="sm"
+                    inactive={!t.is_active}
+                    struck={isLeaving(t, ticked)}
+                  />
                   {!t.is_active && (
-                    <span className="text-xs text-muted-foreground">
-                      inactive: can't be added back
+                    // The chip already tells screen readers it is inactive.
+                    <span aria-hidden className="text-xs text-muted-foreground">
+                      (inactive)
                     </span>
                   )}
                 </label>
@@ -153,12 +176,20 @@ function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
           Showing the first {PICKER_LIMIT} tags. Search to find others.
         </p>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <span aria-live="polite" className="text-xs text-muted-foreground">
-          {pending !== null ? 'Saving…' : ''}
+      <div className="flex items-center justify-end gap-2">
+        <span aria-live="polite" className="mr-auto text-xs text-muted-foreground">
+          {saving ? 'Saving…' : ''}
         </span>
-        <Button variant="outline" size="sm" onClick={onDone}>
-          Done
+        <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={saving || isUnchanged(picked, task.tags)}
+          onClick={() => void save()}
+        >
+          Save
         </Button>
       </div>
     </div>
