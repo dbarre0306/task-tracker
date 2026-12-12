@@ -54,7 +54,7 @@ async def test_every_member_lists_the_tags_by_name(db_client: AsyncClient, role:
     assert _names(r) == ["Bug", "chore", "Old"]
     assert r.json()["has_more"] is False
     bug = r.json()["tags"][0]
-    assert set(bug) == {"id", "org_id", "name", "color", "is_active"}
+    assert set(bug) == {"id", "org_id", "name", "color", "is_active", "task_count"}
     assert (bug["org_id"], bug["color"], bug["is_active"]) == (org_id, "red", True)
 
 

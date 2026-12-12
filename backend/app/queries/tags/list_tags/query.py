@@ -1,4 +1,8 @@
-"""Read side of the org's tag list. Tags are never soft-deleted, so there is no `deleted_at`."""
+"""Read side of the org's tag list, with how many tasks have each tag.
+
+Tags have no `deleted_at` (a deleted tag is gone), but tasks and projects do, so the count
+filters them by hand.
+"""
 
 import uuid
 from typing import Any
@@ -6,7 +10,9 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.projects.persistence.tables import projects
 from app.modules.tags.persistence.tables import tags
+from app.modules.tasks.persistence.tables import task_tags, tasks
 from app.queries.tags.list_tags.model import ActiveFilter, SortDirection, TagListItem, TagSort
 
 NAME_ORDER = func.lower(tags.c.name)
@@ -16,6 +22,25 @@ SORT_EXPRESSIONS: dict[TagSort, Any] = {
     TagSort.NAME: NAME_ORDER,
     TagSort.ACTIVE: tags.c.is_active.is_(False),
 }
+
+
+def task_count() -> Any:
+    """The number of live tasks in live projects that have the tag (a correlated count)."""
+    return (
+        select(func.count())
+        .select_from(
+            task_tags.join(tasks, tasks.c.id == task_tags.c.task_id).join(
+                projects, projects.c.id == tasks.c.project_id
+            )
+        )
+        .where(
+            task_tags.c.tag_id == tags.c.id,
+            tasks.c.deleted_at.is_(None),
+            projects.c.deleted_at.is_(None),
+        )
+        .scalar_subquery()
+        .label("task_count")
+    )
 
 
 def filter_conditions(
@@ -54,7 +79,14 @@ class SqlTagListQuery:
         limit: int,
     ) -> tuple[list[TagListItem], bool]:
         stmt = (
-            select(tags.c.id, tags.c.org_id, tags.c.name, tags.c.color, tags.c.is_active)
+            select(
+                tags.c.id,
+                tags.c.org_id,
+                tags.c.name,
+                tags.c.color,
+                tags.c.is_active,
+                task_count(),
+            )
             .where(*filter_conditions(org_id, text, active))
             .order_by(*order_by(sort, direction))
             .limit(limit + 1)

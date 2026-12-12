@@ -37,6 +37,8 @@ class TagListItem:
     name: str
     color: TagColor
     is_active: bool
+    task_count: int = 0
+    """How many live tasks, in live projects, have the tag: what deleting it would touch."""
 
 
 class TagListQuery(Protocol):

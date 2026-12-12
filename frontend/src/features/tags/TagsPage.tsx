@@ -1,7 +1,7 @@
-import { Check, Minus, Pencil, Plus } from 'lucide-react'
+import { Check, Minus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import type { TagOut, TagSort } from '@/api/generated'
+import type { TagListItemOut, TagSort } from '@/api/generated'
 import { useOrgsListQuery, useTagsListQuery } from '@/api/enhanced'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { CreateTagDialog } from './CreateTagDialog'
+import { DeleteTagDialog } from './DeleteTagDialog'
 import { EditTagDialog } from './EditTagDialog'
 import { MAX_TAGS_PER_ORG } from './schemas'
 import { StateFilter } from './StateFilter'
@@ -75,8 +76,9 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
     limit: view.rows,
   })
   const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<TagOut | null>(null)
-  const onEdit = canManage ? setEditing : undefined
+  const [editing, setEditing] = useState<TagListItemOut | null>(null)
+  const [deleting, setDeleting] = useState<TagListItemOut | null>(null)
+  const actions = canManage ? { onEdit: setEditing, onDelete: setDeleting } : undefined
   const show = (next: TableView, replace = false) =>
     setSearchParams(toSearchParams(next), { replace })
   const sortBy = (column: TagSort) => ({
@@ -115,8 +117,8 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
       />
       {canManage && atLimit && (
         <p id="tag-limit-note" className="text-sm text-muted-foreground">
-          {orgName} has all {MAX_TAGS_PER_ORG} of its tags, inactive ones included, so no more can
-          be created.
+          {orgName} has all {MAX_TAGS_PER_ORG} of its tags, inactive ones included. Delete one to
+          make room for another.
         </p>
       )}
       {isLoading && <Skeleton className="h-24 w-full" />}
@@ -143,7 +145,8 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
             <tr>
               <SortHeader label="Name" {...sortBy('name')} />
               <SortHeader label="Active" {...sortBy('active')} />
-              {onEdit && (
+              <th className={cn(TH, 'text-right')}>Tasks</th>
+              {actions && (
                 <th className={TH}>
                   <span className="sr-only">Actions</span>
                 </th>
@@ -151,7 +154,7 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
             </tr>
           </thead>
           <tbody>
-            <TagRows tags={data.tags} onEdit={onEdit} />
+            <TagRows tags={data.tags} actions={actions} />
           </tbody>
         </DataTable>
       )}
@@ -169,6 +172,7 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
         <>
           <CreateTagDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
           <EditTagDialog tag={editing} onClose={() => setEditing(null)} />
+          <DeleteTagDialog tag={deleting} onClose={() => setDeleting(null)} />
         </>
       )}
     </section>
@@ -188,13 +192,18 @@ function emptyMessage(view: TableView): string {
   return 'No tags yet.'
 }
 
-interface RowsProps {
-  tags: TagOut[]
-  /** Set only for owners; without it the rows have no actions. */
-  onEdit?: (tag: TagOut) => void
+interface RowActions {
+  onEdit: (tag: TagListItemOut) => void
+  onDelete: (tag: TagListItemOut) => void
 }
 
-function TagRows({ tags, onEdit }: RowsProps) {
+interface RowsProps {
+  tags: TagListItemOut[]
+  /** Set only for owners; without it the rows have no actions. */
+  actions?: RowActions
+}
+
+function TagRows({ tags, actions }: RowsProps) {
   return (
     <>
       {tags.map((t) => (
@@ -206,13 +215,24 @@ function TagRows({ tags, onEdit }: RowsProps) {
           <td className={cn(TD, 'align-middle', !t.is_active && 'opacity-60')}>
             <ActiveMark active={t.is_active} />
           </td>
-          {onEdit && (
+          <td
+            className={cn(TD, 'text-right align-middle tabular-nums', !t.is_active && 'opacity-60')}
+          >
+            {t.task_count}
+          </td>
+          {actions && (
             <td className={cn(TD, 'py-1 text-right align-middle whitespace-nowrap')}>
               <RowActionButton
                 icon={Pencil}
                 tooltip="Edit"
                 label={`Edit ${t.name}`}
-                onClick={() => onEdit(t)}
+                onClick={() => actions.onEdit(t)}
+              />
+              <RowActionButton
+                icon={Trash2}
+                tooltip="Delete"
+                label={`Delete ${t.name}`}
+                onClick={() => actions.onDelete(t)}
               />
             </td>
           )}

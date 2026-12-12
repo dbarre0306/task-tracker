@@ -169,6 +169,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.tagsCreateRequest,
       }),
     }),
+    tagsDelete: build.mutation<TagsDeleteApiResponse, TagsDeleteApiArg>({
+      query: (queryArg) => ({
+        url: `/api/tags.delete`,
+        method: "POST",
+        body: queryArg.tagsDeleteRequest,
+      }),
+    }),
     tagsList: build.query<TagsListApiResponse, TagsListApiArg>({
       query: (queryArg) => ({
         url: `/api/tags.list`,
@@ -383,6 +390,11 @@ export type TagsCreateApiResponse =
   /** status 200 Successful Response */ TagsCreateResponse;
 export type TagsCreateApiArg = {
   tagsCreateRequest: TagsCreateRequest;
+};
+export type TagsDeleteApiResponse =
+  /** status 200 Successful Response */ TagsDeleteResponse;
+export type TagsDeleteApiArg = {
+  tagsDeleteRequest: TagsDeleteRequest;
 };
 export type TagsListApiResponse =
   /** status 200 Successful Response */ TagsListResponse;
@@ -667,10 +679,24 @@ export type TagsCreateRequest = {
   name: string;
   org_id: string;
 };
+export type TagsDeleteResponse = {
+  ok?: true;
+};
+export type TagsDeleteRequest = {
+  tag_id: string;
+};
+export type TagListItemOut = {
+  color: TagColor;
+  id: string;
+  is_active: boolean;
+  name: string;
+  org_id: string;
+  task_count: number;
+};
 export type TagsListResponse = {
   has_more: boolean;
   ok?: true;
-  tags: TagOut[];
+  tags: TagListItemOut[];
 };
 export type ActiveFilter = "all" | "active" | "inactive";
 export type TagSort = "name" | "active";
@@ -914,6 +940,7 @@ export const {
   useProjectsListQuery,
   useProjectsRenameMutation,
   useTagsCreateMutation,
+  useTagsDeleteMutation,
   useTagsListQuery,
   useTagsUpdateMutation,
   useTasksBoardQuery,

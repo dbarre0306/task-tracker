@@ -28,14 +28,16 @@ class TagsListRequest(RpcRequest):
     limit: int = Field(default=25, ge=1, le=100)
 
 
-class TagOut(BaseModel):
+class TagListItemOut(BaseModel):
     id: uuid.UUID
     org_id: uuid.UUID
     name: str
     color: TagColor
     is_active: bool
+    task_count: int
+    """Live tasks that have the tag: what deleting it would take it off."""
 
 
 class TagsListResponse(OkResponse):
-    tags: list[TagOut]
+    tags: list[TagListItemOut]
     has_more: bool

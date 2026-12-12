@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import type { TagOut } from '@/api/generated'
+import type { TagListItemOut } from '@/api/generated'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
@@ -16,16 +16,22 @@ const orgsAs = (role: string) =>
   )
 
 let nextId = 0
-const tag = (name: string, is_active = true, color: TagOut['color'] = 'red'): TagOut => ({
+const tag = (
+  name: string,
+  is_active = true,
+  color: TagListItemOut['color'] = 'red',
+  task_count = 0,
+): TagListItemOut => ({
   id: `00000000-0000-4000-8000-${String(++nextId).padStart(12, '0')}`,
   org_id: orgId,
   name,
   color,
   is_active,
+  task_count,
 })
 
 /** Answers tags.list with `tags` and records each request's query string. */
-function tagsList(tags: TagOut[], hasMore = false) {
+function tagsList(tags: TagListItemOut[], hasMore = false) {
   const requests: URLSearchParams[] = []
   server.use(
     http.get('/api/tags.list', ({ request }) => {
@@ -158,12 +164,48 @@ describe('TagsPage', () => {
     await waitFor(() => expect(requests.length).toBeGreaterThan(before))
   })
 
-  it.each(['contributor', 'viewer'])('offers a %s no edit buttons', async (role) => {
+  it.each(['contributor', 'viewer'])('offers a %s no edit or delete buttons', async (role) => {
     server.use(orgsAs(role))
     tagsList([tag('Bug')])
     renderApp(['/orgs/acme/tags'])
     expect(await screen.findByText('Bug')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit Bug' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete Bug' })).not.toBeInTheDocument()
+  })
+
+  it('shows how many tasks have each tag', async () => {
+    server.use(orgsAs('viewer'))
+    tagsList([tag('Bug', true, 'red', 14), tag('Docs')])
+    renderApp(['/orgs/acme/tags'])
+
+    const rows = await screen.findAllByRole('row')
+    expect(within(rows[0]).getByRole('columnheader', { name: 'Tasks' })).toBeInTheDocument()
+    expect(within(rows[1]).getByText('14')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('0')).toBeInTheDocument()
+  })
+
+  it('lets an owner delete a tag from its row after confirming, and refreshes', async () => {
+    server.use(orgsAs('owner'))
+    const bug = tag('Bug', true, 'red', 2)
+    const requests = tagsList([bug])
+    const sent: unknown[] = []
+    server.use(
+      http.post('/api/tags.delete', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    renderApp(['/orgs/acme/tags'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Bug' }))
+    const dialog = await screen.findByRole('dialog', { name: /delete tag bug/i })
+    expect(dialog).toHaveTextContent(/removed from 2 tasks/)
+    const before = requests.length
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^delete$/i }))
+
+    await waitFor(() => expect(sent).toEqual([{ tag_id: bug.id }]))
+    await waitFor(() => expect(requests.length).toBeGreaterThan(before))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it.each(['contributor', 'viewer'])('does not offer a %s the create-tag button', async (role) => {

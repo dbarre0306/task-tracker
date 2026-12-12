@@ -27,8 +27,16 @@ class SqlTagRepository:
     async def save(self, tag: Tag) -> None:
         await self._session.flush()
 
+    async def remove(self, tag: Tag) -> None:
+        await self._session.delete(tag)
+        await self._session.flush()
+
     async def in_org(self, org_id: uuid.UUID, tag_ids: Collection[uuid.UUID]) -> list[Tag]:
         if not tag_ids:
             return []
-        stmt = select(Tag).where(tags.c.org_id == org_id, tags.c.id.in_(tag_ids))
+        stmt = (
+            select(Tag)
+            .where(tags.c.org_id == org_id, tags.c.id.in_(tag_ids))
+            .with_for_update(read=True)
+        )
         return list((await self._session.execute(stmt)).scalars())

@@ -1033,6 +1033,45 @@
         "title": "TagColor",
         "type": "string"
       },
+      "TagListItemOut": {
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/TagColor"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "name",
+          "color",
+          "is_active",
+          "task_count"
+        ],
+        "title": "TagListItemOut",
+        "type": "object"
+      },
       "TagOut": {
         "properties": {
           "color": {
@@ -1120,6 +1159,33 @@
         "title": "TagsCreateResponse",
         "type": "object"
       },
+      "TagsDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "tag_id": {
+            "format": "uuid",
+            "title": "Tag Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag_id"
+        ],
+        "title": "TagsDeleteRequest",
+        "type": "object"
+      },
+      "TagsDeleteResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "TagsDeleteResponse",
+        "type": "object"
+      },
       "TagsListResponse": {
         "properties": {
           "has_more": {
@@ -1134,7 +1200,7 @@
           },
           "tags": {
             "items": {
-              "$ref": "#/components/schemas/TagOut"
+              "$ref": "#/components/schemas/TagListItemOut"
             },
             "title": "Tags",
             "type": "array"
@@ -4255,6 +4321,107 @@
           }
         },
         "summary": "tags.create",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
+    "/api/tags.delete": {
+      "post": {
+        "operationId": "tagsDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsDeleteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "tags.delete",
         "tags": [
           "tags"
         ]

@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.queries.tags.list_tags import handler
-from app.queries.tags.list_tags.schemas import TagOut, TagsListRequest, TagsListResponse
+from app.queries.tags.list_tags.schemas import TagListItemOut, TagsListRequest, TagsListResponse
 from app.queries.tags.list_tags.unit_of_work import ListTagsUnitOfWork, get_uow
 from app.shared.actor import Actor
 from app.shared.http.auth import current_actor
@@ -23,6 +23,6 @@ async def tags_list(
     )
     page = await handler.handle(cmd, actor, uow)
     return TagsListResponse(
-        tags=[TagOut.model_validate(t, from_attributes=True) for t in page.tags],
+        tags=[TagListItemOut.model_validate(t, from_attributes=True) for t in page.tags],
         has_more=page.has_more,
     )

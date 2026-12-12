@@ -23,7 +23,15 @@ class TagRepository(Protocol):
         is `tag_name_taken`."""
         ...
 
+    async def remove(self, tag: Tag) -> None:
+        """Delete the tag for good; the database takes it off every task that has it."""
+        ...
+
     async def in_org(self, org_id: uuid.UUID, tag_ids: Collection[uuid.UUID]) -> list[Tag]:
         """Those of `tag_ids` that are tags of the org; ids of no tag, or of another org's, are
-        left out."""
+        left out.
+
+        The tags found are share-locked until the transaction ends, so none can be deleted
+        before the caller puts it on a task; a tag deleted while this waits is left out.
+        """
         ...

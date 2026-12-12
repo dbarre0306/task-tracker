@@ -226,3 +226,23 @@ async def test_concurrent_calls_apply_one_after_the_other(db_client: AsyncClient
     tags, version = await _stored(task["id"])
     assert tags in ([bug], [docs])
     assert version == 3
+
+
+async def test_a_tag_deleted_meanwhile_is_refused_or_removed_never_a_crash(
+    db_client: AsyncClient,
+) -> None:
+    owner, org_id, task = await _setup(db_client)
+    [bug] = await _tags(org_id, "Bug")
+
+    tagged, deleted = await asyncio.gather(
+        _set(db_client, owner, task["id"], [bug]),
+        db_client.post("/api/tags.delete", json={"tag_id": bug}, headers=owner.headers),
+    )
+
+    assert deleted.status_code == 200
+    # Either the tag went on first and the delete took it off, or the delete went first.
+    assert tagged.status_code in (200, 409)
+    if tagged.status_code == 409:
+        assert tagged.json()["error"] == "unknown_tag"
+    tags, _ = await _stored(task["id"])
+    assert tags == []

@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,7 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.tags.domain.tag import TagColor
 from app.queries.tags.list_tags.model import ActiveFilter, SortDirection, TagListItem, TagSort
 from app.queries.tags.list_tags.query import SqlTagListQuery
-from tests.helpers.db import insert_organization, insert_tag
+from tests.helpers.db import (
+    insert_organization,
+    insert_project,
+    insert_tag,
+    insert_task,
+    insert_user,
+    tag_task,
+)
 
 pytestmark = pytest.mark.db
 
@@ -125,3 +133,37 @@ async def test_limit_cuts_the_page_and_says_more_follow(db_session: AsyncSession
 
     assert await _names(db_session, org_id, limit=2) == (["a", "b"], True)
     assert await _names(db_session, org_id, limit=3) == (["a", "b", "c"], False)
+
+
+async def test_counts_the_live_tasks_of_live_projects_that_have_each_tag(
+    db_session: AsyncSession,
+) -> None:
+    org = await insert_organization(db_session)
+    user = await insert_user(db_session)
+    bug = await insert_tag(db_session, org.id, "Bug")
+    docs = await insert_tag(db_session, org.id, "Docs")
+    unused = await insert_tag(db_session, org.id, "Unused")
+    live = await insert_project(db_session, org.id, "API")
+    gone = await insert_project(db_session, org.id, "OLD")
+    gone.deleted_at = datetime.now(UTC)
+    first = await insert_task(db_session, live.id, user.id, 1)
+    second = await insert_task(db_session, live.id, user.id, 2)
+    deleted = await insert_task(db_session, live.id, user.id, 3)
+    deleted.deleted_at = datetime.now(UTC)
+    in_gone = await insert_task(db_session, gone.id, user.id, 1)
+    await tag_task(db_session, first.id, bug.id, docs.id)
+    await tag_task(db_session, second.id, bug.id)
+    await tag_task(db_session, deleted.id, bug.id, docs.id)
+    await tag_task(db_session, in_gone.id, bug.id)
+    await db_session.flush()
+
+    items, _ = await SqlTagListQuery(db_session).list_for_org(
+        org.id,
+        text="",
+        active=ActiveFilter.ALL,
+        sort=TagSort.NAME,
+        direction=SortDirection.ASC,
+        limit=25,
+    )
+
+    assert {i.id: i.task_count for i in items} == {bug.id: 2, docs.id: 1, unused.id: 0}

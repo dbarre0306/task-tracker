@@ -84,14 +84,19 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   `WipLimitExceeded` (409 `wip_limit_exceeded`) at the limit. So a move's re-read of the task
   stays true, every status or assignee change takes the project lock, `tasks.update` included.
   `tasks.create` always starts a task in to-do, so it never checks.
-- **Tags** (`tags` module; owners create and edit them, `TAG_WRITE`): never deleted, only made
-  inactive (`is_active`), which keeps them on their tasks and their name taken. An org has at
-  most 10 (`MAX_TAGS_PER_ORG`), inactive ones included: `tags.create` locks the org (`orgs`'
-  `lock_org` local endpoint) and counts before inserting, past it `tag_limit_reached`. A task's
-  tags are `task_tags` rows owned by `tasks`; `tasks.setTags` replaces the whole set under the
-  task's lock, checks the ids through `tags`' `find_tags` local endpoint (other org's or unknown
-  ids are `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps
-  the task's version via `Task.touch`.
+- **Tags** (`tags` module; owners create, edit and delete them, `TAG_WRITE`): made inactive
+  (`is_active`) to stop new use while staying on their tasks with their name taken, or deleted
+  for good by `tags.delete`: the `task_tags.tag_id` cascade takes the tag off every task in one
+  statement, and those tasks get no version bump, audit entry or `task.updated` (one
+  `tag.deleted` audit entry and webhook instead). An org has at most 10 (`MAX_TAGS_PER_ORG`),
+  inactive ones included: `tags.create` locks the org (`orgs`' `lock_org` local endpoint) and
+  counts before inserting, past it `tag_limit_reached`. A task's tags are `task_tags` rows owned
+  by `tasks`; `tasks.setTags` replaces the whole set under the task's lock, checks the ids
+  through `tags`' `find_tags` local endpoint, which share-locks them (`FOR SHARE`) so a
+  concurrent delete can't leave a dangling link (other org's, unknown or just-deleted ids are
+  `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps the
+  task's version via `Task.touch`. `tags.list` gives each tag's `task_count` (live tasks in
+  live projects).
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
@@ -128,9 +133,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   waits for the task to reload with its new version); `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
   the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
-  All/Active/Inactive switch, sortable Name and Active columns), its create-tag and edit-tag dialogs
-  (owners only; palette swatches in `ColorPicker`; chip colors are `--tag-<color>` tokens,
-  `TagChip`);
+  All/Active/Inactive switch, sortable Name and Active columns, a Tasks count), its create, edit
+  and delete dialogs (owners only; delete says how many tasks lose the tag; palette swatches in
+  `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
