@@ -77,6 +77,7 @@ describe("a task's comments in its sheet", () => {
       'Comment 1',
     ])
     expect(items[0]).toHaveTextContent('Ada Lovelace')
+    expect(within(items[0]).getByText('AL')).toHaveAttribute('aria-hidden')
     expect(items[1]).toHaveTextContent('Bob')
     expect(within(items[0]).getByText(/./, { selector: 'time' })).toHaveAttribute(
       'datetime',

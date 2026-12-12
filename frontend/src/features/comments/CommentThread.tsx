@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { useCommentsListQuery } from '@/api/enhanced'
 import type { CommentListItemOut } from '@/api/generated'
 import { ErrorNote } from '@/components/ErrorNote'
+import { tintFor } from '@/components/keyTint'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+import { initials } from './initials'
 
 /** How many comments a sheet opens with, and how many more each "Show earlier" adds. */
 export const COMMENT_PAGE = 20
@@ -49,10 +52,21 @@ export function CommentThread({ taskId }: { taskId: string }) {
 }
 
 function Comment({ comment }: { comment: CommentListItemOut }) {
+  const { author } = comment
   return (
-    <li className="flex flex-col gap-1">
+    <li className="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-1">
+      {/* The author's tint, the same in every thread, tells who wrote what at a glance. */}
+      <span
+        aria-hidden
+        className={cn(
+          'row-span-2 flex size-8 items-center justify-center rounded-full text-xs font-semibold',
+          tintFor(author.id),
+        )}
+      >
+        {initials(author.name)}
+      </span>
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-medium">{comment.author.name}</span>
+        <span className="font-semibold">{author.name}</span>
         <time dateTime={comment.created_at} className="text-xs text-muted-foreground">
           {writtenAt(comment.created_at)}
         </time>
