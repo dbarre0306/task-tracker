@@ -1,11 +1,11 @@
 import uuid
 
-from sqlalchemy import any_, select
+from sqlalchemy import any_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.webhooks.domain.webhook import Webhook
-from app.modules.webhooks.domain.webhook_delivery import WebhookDelivery
-from app.modules.webhooks.persistence.tables import webhooks
+from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, WebhookDelivery
+from app.modules.webhooks.persistence.tables import webhook_deliveries, webhooks
 
 
 class SqlWebhookRepository:
@@ -28,6 +28,10 @@ class SqlWebhookRepository:
         self._session.add(hook)
         await self._session.flush()
 
+    async def get(self, webhook_id: uuid.UUID) -> Webhook | None:
+        stmt = select(Webhook).where(webhooks.c.id == webhook_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
 
 class SqlDeliveryRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -36,3 +40,15 @@ class SqlDeliveryRepository:
     async def add(self, delivery: WebhookDelivery) -> None:
         self._session.add(delivery)
         await self._session.flush()
+
+    async def cancel_pending(self, webhook_id: uuid.UUID, reason: str) -> int:
+        stmt = (
+            update(webhook_deliveries)
+            .where(
+                webhook_deliveries.c.webhook_id == webhook_id,
+                webhook_deliveries.c.status == DeliveryStatus.PENDING,
+            )
+            .values(status=DeliveryStatus.FAILED, last_error=reason)
+        )
+        result = await self._session.execute(stmt)
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]

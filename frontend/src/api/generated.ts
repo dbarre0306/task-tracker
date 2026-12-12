@@ -306,6 +306,16 @@ const injectedRtkApi = api.injectEndpoints({
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
+    webhooksDelete: build.mutation<
+      WebhooksDeleteApiResponse,
+      WebhooksDeleteApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/webhooks.delete`,
+        method: "POST",
+        body: queryArg.webhooksDeleteRequest,
+      }),
+    }),
     webhooksList: build.query<WebhooksListApiResponse, WebhooksListApiArg>({
       query: (queryArg) => ({
         url: `/api/webhooks.list`,
@@ -538,6 +548,11 @@ export type TasksUpdateApiArg = {
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
 export type UsersMeApiArg = void;
+export type WebhooksDeleteApiResponse =
+  /** status 200 Successful Response */ WebhooksDeleteResponse;
+export type WebhooksDeleteApiArg = {
+  webhooksDeleteRequest: WebhooksDeleteRequest;
+};
 export type WebhooksListApiResponse =
   /** status 200 Successful Response */ WebhooksListResponse;
 export type WebhooksListApiArg = {
@@ -1023,6 +1038,12 @@ export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
 };
+export type WebhooksDeleteResponse = {
+  ok?: true;
+};
+export type WebhooksDeleteRequest = {
+  webhook_id: string;
+};
 export type WebhookEvent =
   | "task.created"
   | "task.updated"
@@ -1106,6 +1127,7 @@ export const {
   useTasksSetTagsMutation,
   useTasksUpdateMutation,
   useUsersMeQuery,
+  useWebhooksDeleteMutation,
   useWebhooksListQuery,
   useWebhooksRegisterMutation,
   useHealthzQuery,
