@@ -1,10 +1,12 @@
 """Test-only database helpers that may reach into any module's entities."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.comments.domain.comment import Comment
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.domain.organization import Organization
 from app.modules.projects.domain.project import Project
@@ -91,3 +93,19 @@ async def insert_task(
 async def tag_task(session: AsyncSession, task_id: uuid.UUID, *tag_ids: uuid.UUID) -> None:
     """Put the tags on the task (rows only: no version bump, audit or event)."""
     await session.execute(insert(task_tags), [{"task_id": task_id, "tag_id": t} for t in tag_ids])
+
+
+async def insert_comment(
+    session: AsyncSession,
+    task_id: uuid.UUID,
+    author_id: uuid.UUID,
+    body: str,
+    created_at: datetime,
+    *,
+    deleted_at: datetime | None = None,
+) -> Comment:
+    comment = Comment(task_id, author_id, body, created_at=created_at)
+    comment.deleted_at = deleted_at
+    session.add(comment)
+    await session.flush()
+    return comment

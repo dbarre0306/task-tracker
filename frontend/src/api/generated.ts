@@ -43,6 +43,15 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.commentsAddRequest,
       }),
     }),
+    commentsList: build.query<CommentsListApiResponse, CommentsListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/comments.list`,
+        params: {
+          task_id: queryArg.taskId,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     orgsAddMember: build.mutation<
       OrgsAddMemberApiResponse,
       OrgsAddMemberApiArg
@@ -327,6 +336,12 @@ export type CommentsAddApiResponse =
 export type CommentsAddApiArg = {
   commentsAddRequest: CommentsAddRequest;
 };
+export type CommentsListApiResponse =
+  /** status 200 Successful Response */ CommentsListResponse;
+export type CommentsListApiArg = {
+  taskId: string;
+  limit?: number;
+};
 export type OrgsAddMemberApiResponse =
   /** status 200 Successful Response */ OrgsAddMemberResponse;
 export type OrgsAddMemberApiArg = {
@@ -558,6 +573,22 @@ export type CommentsAddResponse = {
 export type CommentsAddRequest = {
   body: string;
   task_id: string;
+};
+export type CommentAuthorOut = {
+  id: string;
+  name: string;
+};
+export type CommentListItemOut = {
+  author: CommentAuthorOut;
+  body: string;
+  created_at: string;
+  id: string;
+  task_id: string;
+};
+export type CommentsListResponse = {
+  comments: CommentListItemOut[];
+  has_more: boolean;
+  ok?: true;
 };
 export type Role = "owner" | "contributor" | "viewer";
 export type MemberOut = {
@@ -954,6 +985,7 @@ export const {
   useAuthRefreshMutation,
   useAuthRegisterMutation,
   useCommentsAddMutation,
+  useCommentsListQuery,
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,
   useOrgsCreateMutation,

@@ -24,7 +24,7 @@ function isSendShortcut(e: KeyboardEvent): boolean {
   return e.key === 'Enter' && (e.metaKey || e.ctrlKey)
 }
 
-/** A box to write a comment on the task; a sent comment empties it, ready for the next one. */
+/** A box to write a comment on the task; a sent comment joins the thread and empties the box. */
 export function CommentComposer({ taskId }: { taskId: string }) {
   const [addComment, { isLoading }] = useCommentsAddMutation()
   const [formError, setFormError] = useState<string | null>(null)

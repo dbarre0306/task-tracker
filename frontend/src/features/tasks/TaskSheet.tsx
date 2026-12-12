@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CommentComposer } from '@/features/comments/CommentComposer'
+import { CommentThread } from '@/features/comments/CommentThread'
 import { EditTaskForm } from './EditTaskForm'
 import { TaskTags } from './TaskTags'
 import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
@@ -78,7 +79,10 @@ export function TaskSheet() {
             <h3 id="comments-heading" className="mb-2 text-muted-foreground">
               Comments
             </h3>
-            <CommentComposer key={data.task.id} taskId={data.task.id} />
+            <div className="flex flex-col gap-4">
+              <CommentThread key={data.task.id} taskId={data.task.id} />
+              <CommentComposer key={data.task.id} taskId={data.task.id} />
+            </div>
           </section>
         )}
         {isLoading && <Skeleton className="h-8 w-48" />}

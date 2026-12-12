@@ -15,7 +15,7 @@ async def purge_committed_tasks(db_client: AsyncClient) -> AsyncIterator[None]:
         for table in (
             "webhook_deliveries",
             "webhooks",
-            "tasks",  # cascades to task_tags
+            "tasks",  # cascades to task_tags and comments
             "tags",
             "projects",
             "audit_log",

@@ -42,23 +42,26 @@ const backend = (role = 'owner') => [
   http.get('/api/tasks.getByKey', () => HttpResponse.json({ ok: true, task: task7 })),
 ]
 
-/** Answers comments.add as the server would, keeping each request body it was sent. */
+/** Answers comments.add and comments.list as the server would, keeping each body it was sent. */
 function acceptComments() {
-  const sent: unknown[] = []
+  const sent: { task_id: string; body: string }[] = []
+  const stored = () =>
+    sent.map((c, n) => ({
+      id: `00000000-0000-4000-8000-00000000030${n}`,
+      task_id: c.task_id,
+      author: { id: ada.user_id, name: ada.full_name },
+      body: c.body,
+      created_at: '2026-12-11T09:30:00Z',
+    }))
   server.use(
     http.post('/api/comments.add', async ({ request }) => {
-      const body = (await request.json()) as { task_id: string; body: string }
-      sent.push(body)
-      return HttpResponse.json({
-        ok: true,
-        comment: {
-          id: '00000000-0000-4000-8000-000000000301',
-          author_id: ada.user_id,
-          created_at: '2026-12-11T09:30:00Z',
-          ...body,
-        },
-      })
+      sent.push((await request.json()) as { task_id: string; body: string })
+      const { author, ...comment } = stored().at(-1)!
+      return HttpResponse.json({ ok: true, comment: { ...comment, author_id: author.id } })
     }),
+    http.get('/api/comments.list', () =>
+      HttpResponse.json({ ok: true, comments: stored(), has_more: false }),
+    ),
   )
   return sent
 }
@@ -73,16 +76,18 @@ async function openComposer(role = 'owner') {
 }
 
 describe('commenting on a task in its sheet', () => {
-  it('sends the comment for the task and empties the box, showing nothing more', async () => {
+  it('sends the comment for the task, empties the box and shows it in the thread', async () => {
     const sent = acceptComments()
     const { u, sheet, box } = await openComposer()
+    expect(await sheet.findByText('No comments yet.')).toBeInTheDocument()
 
     await u.type(box, '  Looks good  ')
     await u.click(sheet.getByRole('button', { name: 'Comment' }))
 
-    await waitFor(() => expect(box).toHaveValue(''))
+    const thread = await sheet.findByRole('list', { name: 'Comments' })
+    expect(await within(thread).findByText('Looks good')).toBeInTheDocument()
+    expect(box).toHaveValue('')
     expect(sent).toEqual([{ task_id: task7.id, body: 'Looks good' }])
-    expect(sheet.queryByText('Looks good')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

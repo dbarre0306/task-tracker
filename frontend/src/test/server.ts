@@ -5,6 +5,7 @@ import type {
   ApiTestResponse,
   OrgsListResponse,
   TagsListResponse,
+  CommentsListResponse,
 } from '@/api/generated'
 
 // Handlers are typed from the generated API types so they stay in sync with the contract.
@@ -22,6 +23,11 @@ export const handlers = [
   // Default: the org has no tags (the task filter bar and the tag picker ask).
   http.get('/api/tags.list', () => {
     const body: TagsListResponse = { ok: true, tags: [], has_more: false }
+    return HttpResponse.json(body)
+  }),
+  // Default: a task has no comments yet (every task sheet asks).
+  http.get('/api/comments.list', () => {
+    const body: CommentsListResponse = { ok: true, comments: [], has_more: false }
     return HttpResponse.json(body)
   }),
 ]

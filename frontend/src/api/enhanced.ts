@@ -24,6 +24,8 @@ export const api = generatedApi.enhanceEndpoints({
     tagsUpdate: { invalidatesTags: ['Tags'] },
     // A deleted tag is gone from every task too.
     tagsDelete: { invalidatesTags: ['Tags', 'Tasks'] },
+    commentsList: { providesTags: ['Comments'] },
+    commentsAdd: { invalidatesTags: ['Comments'] },
     tasksList: { providesTags: ['Tasks'] },
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
@@ -85,5 +87,6 @@ export const {
   useTasksBoardQuery,
   useTasksMoveMutation,
   useTasksSetTagsMutation,
+  useCommentsListQuery,
   useCommentsAddMutation,
 } = api

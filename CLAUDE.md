@@ -101,14 +101,15 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   (`COMMENT_WRITE` is in every role). `comments.add` finds the task through `tasks`' `find_task`
   local endpoint and its org through `projects`' `find_project`, so a missing or deleted task, one
   in a deleted project and one in another org are the same `NotFound`; it audits
-  `comment.created` and sends the `comment.created` webhook.
+  `comment.created` and sends the `comment.created` webhook. `comments.list` (read side) sends a
+  task's latest `limit` comments (default 20, max 500) oldest first, with `has_more`.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
 `tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list`,
-`projects.get` and `tags.list`.
+`projects.get`, `tags.list` and `comments.list`.
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
@@ -140,8 +141,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
   All/Active/Inactive switch, sortable Name and Active columns, a Tasks count), its create, edit
   and delete dialogs (owners only; delete says how many tasks lose the tag; palette swatches in
-  `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`); `comments`: the composer
-  at the foot of the task sheet (every role may comment; the thread itself comes later);
+  `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`); `comments`: the thread
+  and composer at the foot of the task sheet (every role may comment; "Show earlier" asks for 20
+  more);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
