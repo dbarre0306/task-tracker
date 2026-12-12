@@ -306,6 +306,15 @@ const injectedRtkApi = api.injectEndpoints({
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
+    webhooksList: build.query<WebhooksListApiResponse, WebhooksListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/webhooks.list`,
+        params: {
+          org_id: queryArg.orgId,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     webhooksRegister: build.mutation<
       WebhooksRegisterApiResponse,
       WebhooksRegisterApiArg
@@ -529,6 +538,12 @@ export type TasksUpdateApiArg = {
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
 export type UsersMeApiArg = void;
+export type WebhooksListApiResponse =
+  /** status 200 Successful Response */ WebhooksListResponse;
+export type WebhooksListApiArg = {
+  orgId: string;
+  limit?: number;
+};
 export type WebhooksRegisterApiResponse =
   /** status 200 Successful Response */ WebhooksRegisterResponse;
 export type WebhooksRegisterApiArg = {
@@ -1014,6 +1029,21 @@ export type WebhookEvent =
   | "task.deleted"
   | "tag.deleted"
   | "comment.created";
+export type WebhookListItemOut = {
+  consecutive_failures: number;
+  created_at: string;
+  disabled_at: string | null;
+  disabled_reason: string | null;
+  events: WebhookEvent[];
+  id: string;
+  is_active: boolean;
+  url: string;
+};
+export type WebhooksListResponse = {
+  has_more: boolean;
+  ok?: true;
+  webhooks: WebhookListItemOut[];
+};
 export type WebhookOut = {
   created_at: string;
   disabled_at: string | null;
@@ -1076,6 +1106,7 @@ export const {
   useTasksSetTagsMutation,
   useTasksUpdateMutation,
   useUsersMeQuery,
+  useWebhooksListQuery,
   useWebhooksRegisterMutation,
   useHealthzQuery,
   useReadyzQuery,
