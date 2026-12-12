@@ -103,6 +103,8 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
   in a deleted project and one in another org are the same `NotFound`; it audits
   `comment.created` and sends the `comment.created` webhook. `comments.list` (read side) sends a
   task's latest `limit` comments (default 20, max 500) oldest first, with `has_more`.
+  `comments.delete` hides a comment (`deleted_at`): anyone may delete their own (`COMMENT_WRITE`),
+  only owners someone else's (`COMMENT_DELETE_ANY`, `action_to_delete`); audited, no webhook.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
@@ -143,7 +145,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   and delete dialogs (owners only; delete says how many tasks lose the tag; palette swatches in
   `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`); `comments`: the thread
   and composer at the foot of the task sheet (every role may comment; "Show earlier" asks for 20
-  more);
+  more; a trash icon on your own comments, on all of them for owners, opens a confirmation);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

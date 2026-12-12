@@ -37,6 +37,8 @@ export interface TasksOutletContext {
   listPath: string
   /** Whether the user may edit the task (viewers may not). */
   canWrite: boolean
+  /** Owners may delete anyone's comment; everyone else only their own. */
+  isOwner: boolean
 }
 
 export function TasksPage() {
@@ -67,7 +69,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
   const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
   const basePath = `${projectPath}/tasks`
   // Closing the sheet comes back to the same filters, sort and size.
-  const context: TasksOutletContext = { orgId, listPath: basePath + search, canWrite }
+  const context: TasksOutletContext = { orgId, listPath: basePath + search, canWrite, isOwner }
   const show = (next: TableView, replace = false) =>
     setSearchParams(toSearchParams(next), { replace })
   const filtered = hasFilters(view.filters)

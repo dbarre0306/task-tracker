@@ -34,6 +34,12 @@ def test_every_role_may_comment() -> None:
     assert all(role.can(Action.COMMENT_WRITE) for role in Role)
 
 
+def test_only_owners_delete_other_peoples_comments() -> None:
+    assert Role.OWNER.can(Action.COMMENT_DELETE_ANY)
+    assert not Role.CONTRIBUTOR.can(Action.COMMENT_DELETE_ANY)
+    assert not Role.VIEWER.can(Action.COMMENT_DELETE_ANY)
+
+
 def test_only_owners_see_deleted_tasks() -> None:
     assert Role.OWNER.can(Action.TASK_VIEW_DELETED)
     assert not Role.CONTRIBUTOR.can(Action.TASK_VIEW_DELETED)

@@ -26,6 +26,7 @@ export const api = generatedApi.enhanceEndpoints({
     tagsDelete: { invalidatesTags: ['Tags', 'Tasks'] },
     commentsList: { providesTags: ['Comments'] },
     commentsAdd: { invalidatesTags: ['Comments'] },
+    commentsDelete: { invalidatesTags: ['Comments'] },
     tasksList: { providesTags: ['Tasks'] },
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
@@ -89,4 +90,5 @@ export const {
   useTasksSetTagsMutation,
   useCommentsListQuery,
   useCommentsAddMutation,
+  useCommentsDeleteMutation,
 } = api

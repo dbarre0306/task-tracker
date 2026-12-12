@@ -7,6 +7,7 @@ class Action(StrEnum):
     ORG_READ = "org:read"
     TASK_WRITE = "task:write"
     COMMENT_WRITE = "comment:write"  # every member may comment, viewers included
+    COMMENT_DELETE_ANY = "comment:delete_any"  # owners may delete anyone's comment
     PROJECT_WRITE = "project:write"
     TAG_WRITE = "tag:write"  # owners curate the org's tags; everyone may apply them
     PROJECT_DELETE = "project:delete"

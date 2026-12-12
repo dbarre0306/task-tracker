@@ -23,7 +23,7 @@ import type { TasksOutletContext } from './TasksPage'
 /** The detail sheet over the task list, opened by the task's address; closing returns to the list. */
 export function TaskSheet() {
   const { taskKey = '' } = useParams()
-  const { orgId, listPath, canWrite } = useOutletContext<TasksOutletContext>()
+  const { orgId, listPath, canWrite, isOwner } = useOutletContext<TasksOutletContext>()
   const navigate = useNavigate()
   const { data, isLoading, isFetching, error, refetch } = useTasksGetByKeyQuery({
     orgId,
@@ -80,7 +80,7 @@ export function TaskSheet() {
               Comments
             </h3>
             <div className="flex flex-col gap-4">
-              <CommentThread key={data.task.id} taskId={data.task.id} />
+              <CommentThread key={data.task.id} taskId={data.task.id} isOwner={isOwner} />
               <CommentComposer key={data.task.id} taskId={data.task.id} />
             </div>
           </section>

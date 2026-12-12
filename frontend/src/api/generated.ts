@@ -43,6 +43,16 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.commentsAddRequest,
       }),
     }),
+    commentsDelete: build.mutation<
+      CommentsDeleteApiResponse,
+      CommentsDeleteApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/comments.delete`,
+        method: "POST",
+        body: queryArg.commentsDeleteRequest,
+      }),
+    }),
     commentsList: build.query<CommentsListApiResponse, CommentsListApiArg>({
       query: (queryArg) => ({
         url: `/api/comments.list`,
@@ -336,6 +346,11 @@ export type CommentsAddApiResponse =
 export type CommentsAddApiArg = {
   commentsAddRequest: CommentsAddRequest;
 };
+export type CommentsDeleteApiResponse =
+  /** status 200 Successful Response */ CommentsDeleteResponse;
+export type CommentsDeleteApiArg = {
+  commentsDeleteRequest: CommentsDeleteRequest;
+};
 export type CommentsListApiResponse =
   /** status 200 Successful Response */ CommentsListResponse;
 export type CommentsListApiArg = {
@@ -573,6 +588,12 @@ export type CommentsAddResponse = {
 export type CommentsAddRequest = {
   body: string;
   task_id: string;
+};
+export type CommentsDeleteResponse = {
+  ok?: true;
+};
+export type CommentsDeleteRequest = {
+  comment_id: string;
 };
 export type CommentAuthorOut = {
   id: string;
@@ -985,6 +1006,7 @@ export const {
   useAuthRefreshMutation,
   useAuthRegisterMutation,
   useCommentsAddMutation,
+  useCommentsDeleteMutation,
   useCommentsListQuery,
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,

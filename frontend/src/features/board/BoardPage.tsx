@@ -39,7 +39,7 @@ export function BoardPage() {
   return <ProjectGate render={(props) => <Board {...props} />} />
 }
 
-function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
+function Board({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps) {
   useRememberTaskView('board')
   // How many cards each column shows; "Show more" raises one column's limit.
   const [limits, setLimits] = useState(FIRST_PAGE)
@@ -59,7 +59,7 @@ function Board({ orgId, orgSlug, project, canWrite }: ProjectPageProps) {
   const [refusedId, setRefusedId] = useState<string | null>(null)
   const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
   const boardPath = `${projectPath}/board`
-  const context: TasksOutletContext = { orgId, listPath: boardPath, canWrite }
+  const context: TasksOutletContext = { orgId, listPath: boardPath, canWrite, isOwner }
 
   const cards = data?.tasks ?? []
   const byId = new Map(cards.map((c) => [c.id, c]))

@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime
 
+from app.shared.domain.permissions import Action
+
 
 class Comment:
     """A remark someone left on a task. It belongs to the task's org through the task; hidden
@@ -22,3 +24,14 @@ class Comment:
         self.created_at = created_at
         self.updated_at = updated_at
         self.deleted_at: datetime | None = None
+
+
+def is_own_comment(comment: Comment, user_id: uuid.UUID) -> bool:
+    """The user wrote the comment."""
+    return comment.author_id == user_id
+
+
+def action_to_delete(comment: Comment, user_id: uuid.UUID) -> Action:
+    """What the user must be allowed to do to delete the comment: anyone may delete their own,
+    only owners someone else's."""
+    return Action.COMMENT_WRITE if is_own_comment(comment, user_id) else Action.COMMENT_DELETE_ANY
