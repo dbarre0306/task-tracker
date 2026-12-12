@@ -17,6 +17,18 @@ def split_commas(value: Any) -> Any:
 CommaSeparated = Annotated[list[PositiveInt], NoDecode, BeforeValidator(split_commas)]
 
 
+def host_ports(value: Any) -> Any:
+    """`host:port` entries, trimmed and lowercased, empty ones dropped (`a:1, ,B:2` is two)."""
+    if isinstance(value, str):
+        value = split_commas(value)
+    if isinstance(value, list):
+        return [item.strip().lower() for item in value if item.strip()]
+    return value
+
+
+HostPorts = Annotated[list[str], NoDecode, BeforeValidator(host_ports)]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -31,6 +43,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     # Seconds to wait before each retry of a failed webhook delivery; one retry per value.
     webhook_retry_delays: CommaSeparated = [30, 120]
+    # Demo only: exact `host:port`s webhooks may reach despite the private-address rules, e.g.
+    # `webhook-receiver:8080`. Leave unset in real use.
+    webhook_allowed_hosts: HostPorts = []
 
 
 @lru_cache

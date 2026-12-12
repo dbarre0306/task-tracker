@@ -27,3 +27,21 @@ def test_bad_retry_delays_fail_at_startup(monkeypatch: pytest.MonkeyPatch, raw: 
 
     with pytest.raises(ValidationError):
         _settings()
+
+
+def test_allowed_hosts_default_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("WEBHOOK_ALLOWED_HOSTS", raising=False)
+
+    assert _settings().webhook_allowed_hosts == []
+
+
+def test_allowed_hosts_are_trimmed_and_lowercased(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEBHOOK_ALLOWED_HOSTS", " Webhook-Receiver:8080 , ,localhost:9000")
+
+    assert _settings().webhook_allowed_hosts == ["webhook-receiver:8080", "localhost:9000"]
+
+
+def test_empty_allowed_hosts_allow_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEBHOOK_ALLOWED_HOSTS", "")
+
+    assert _settings().webhook_allowed_hosts == []
