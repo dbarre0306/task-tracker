@@ -36,6 +36,13 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.authRegisterRequest,
       }),
     }),
+    commentsAdd: build.mutation<CommentsAddApiResponse, CommentsAddApiArg>({
+      query: (queryArg) => ({
+        url: `/api/comments.add`,
+        method: "POST",
+        body: queryArg.commentsAddRequest,
+      }),
+    }),
     orgsAddMember: build.mutation<
       OrgsAddMemberApiResponse,
       OrgsAddMemberApiArg
@@ -315,6 +322,11 @@ export type AuthRegisterApiResponse =
 export type AuthRegisterApiArg = {
   authRegisterRequest: AuthRegisterRequest;
 };
+export type CommentsAddApiResponse =
+  /** status 200 Successful Response */ CommentsAddResponse;
+export type CommentsAddApiArg = {
+  commentsAddRequest: CommentsAddRequest;
+};
 export type OrgsAddMemberApiResponse =
   /** status 200 Successful Response */ OrgsAddMemberResponse;
 export type OrgsAddMemberApiArg = {
@@ -531,6 +543,21 @@ export type AuthRegisterRequest = {
   email: string;
   full_name: string;
   password: string;
+};
+export type CommentOut = {
+  author_id: string;
+  body: string;
+  created_at: string;
+  id: string;
+  task_id: string;
+};
+export type CommentsAddResponse = {
+  comment: CommentOut;
+  ok?: true;
+};
+export type CommentsAddRequest = {
+  body: string;
+  task_id: string;
 };
 export type Role = "owner" | "contributor" | "viewer";
 export type MemberOut = {
@@ -926,6 +953,7 @@ export const {
   useAuthLogoutMutation,
   useAuthRefreshMutation,
   useAuthRegisterMutation,
+  useCommentsAddMutation,
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,
   useOrgsCreateMutation,

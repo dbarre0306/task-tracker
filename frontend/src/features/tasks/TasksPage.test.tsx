@@ -834,7 +834,7 @@ describe('TasksPage', () => {
       expect(sheet).toHaveTextContent('To do')
       expect(await within(sheet).findByText('Ada Lovelace')).toBeInTheDocument()
       expect(sheet).toHaveTextContent(new Date('2026-12-31T00:00:00').toLocaleDateString())
-      expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(sheet).queryByRole('form', { name: /^edit/i })).not.toBeInTheDocument()
       // The list stays behind the sheet; closing returns to it.
       await u.click(within(sheet).getByRole('button', { name: /close/i }))
       await waitFor(() => expect(router.state.location.pathname).toBe(url))

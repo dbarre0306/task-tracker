@@ -2,12 +2,8 @@ import pytest
 
 from app.shared.domain.permissions import Action, Role
 
-VIEWER_ACTIONS = {Action.ORG_READ}
-CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {
-    Action.TASK_WRITE,
-    Action.COMMENT_WRITE,
-    Action.PROJECT_WRITE,
-}
+VIEWER_ACTIONS = {Action.ORG_READ, Action.COMMENT_WRITE}
+CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {Action.TASK_WRITE, Action.PROJECT_WRITE}
 OWNER_ACTIONS = set(Action)
 
 ALLOWED = {
@@ -32,6 +28,10 @@ def test_only_owners_create_and_edit_tags() -> None:
     assert Role.OWNER.can(Action.TAG_WRITE)
     assert not Role.CONTRIBUTOR.can(Action.TAG_WRITE)
     assert not Role.VIEWER.can(Action.TAG_WRITE)
+
+
+def test_every_role_may_comment() -> None:
+    assert all(role.can(Action.COMMENT_WRITE) for role in Role)
 
 
 def test_only_owners_see_deleted_tasks() -> None:

@@ -3,6 +3,7 @@
 import app.persistence.soft_delete  # noqa: F401  (registers the soft-delete ORM listener)
 from app.modules.audit.persistence.mappers import start_mappers as start_audit_mappers
 from app.modules.auth.persistence.mappers import start_mappers as start_auth_mappers
+from app.modules.comments.persistence.mappers import start_mappers as start_comments_mappers
 from app.modules.orgs.persistence.mappers import start_mappers as start_orgs_mappers
 from app.modules.projects.persistence.mappers import start_mappers as start_projects_mappers
 from app.modules.tags.persistence.mappers import start_mappers as start_tags_mappers
@@ -21,3 +22,4 @@ def start_mappers() -> None:
     start_projects_mappers()
     start_tags_mappers()
     start_tasks_mappers()
+    start_comments_mappers()

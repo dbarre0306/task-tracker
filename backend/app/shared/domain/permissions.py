@@ -6,7 +6,7 @@ from enum import StrEnum
 class Action(StrEnum):
     ORG_READ = "org:read"
     TASK_WRITE = "task:write"
-    COMMENT_WRITE = "comment:write"
+    COMMENT_WRITE = "comment:write"  # every member may comment, viewers included
     PROJECT_WRITE = "project:write"
     TAG_WRITE = "tag:write"  # owners curate the org's tags; everyone may apply them
     PROJECT_DELETE = "project:delete"
@@ -23,8 +23,8 @@ class Role(StrEnum):
         return action in _ALLOWED[self]
 
 
-_VIEWER = frozenset({Action.ORG_READ})
-_CONTRIBUTOR = _VIEWER | {Action.TASK_WRITE, Action.COMMENT_WRITE, Action.PROJECT_WRITE}
+_VIEWER = frozenset({Action.ORG_READ, Action.COMMENT_WRITE})
+_CONTRIBUTOR = _VIEWER | {Action.TASK_WRITE, Action.PROJECT_WRITE}
 
 _ALLOWED: dict[Role, frozenset[Action]] = {
     Role.VIEWER: _VIEWER,

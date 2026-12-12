@@ -96,7 +96,7 @@ describe('editing a task in its sheet', () => {
     const sheet = await screen.findByRole('dialog')
     expect(await within(sheet).findByText('Fix logout')).toBeInTheDocument()
     expect(sheet).toHaveTextContent('In progress')
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Edit API-7' })).not.toBeInTheDocument()
   })
 
   it('sends null to clear the assignee and the due date', async () => {
@@ -134,7 +134,9 @@ describe('editing a task in its sheet', () => {
     await u.type(form.getByLabelText('Title'), ' (draft)')
     await u.click(form.getByRole('button', { name: /^cancel$/i }))
 
-    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByRole('form', { name: 'Edit API-7' })).not.toBeInTheDocument(),
+    )
     expect(screen.getByRole('dialog')).toHaveTextContent('Fix login')
     expect(spy).not.toHaveBeenCalled()
   })
@@ -240,7 +242,7 @@ describe('editing a task in its sheet', () => {
       await u.click(dialog.getByRole('button', { name: /reload and discard my changes/i }))
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
-      expect(screen.queryByRole('form')).not.toBeInTheDocument()
+      expect(screen.queryByRole('form', { name: 'Edit API-7' })).not.toBeInTheDocument()
       expect(screen.getByRole('dialog')).toHaveTextContent('Fix login on mobile')
       expect(attempts).toHaveLength(1)
     })
@@ -258,7 +260,9 @@ describe('editing a task in its sheet', () => {
           title: 'Fix sign-in',
         }),
       )
-      await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+      await waitFor(() =>
+        expect(screen.queryByRole('form', { name: 'Edit API-7' })).not.toBeInTheDocument(),
+      )
     })
 
     it('Cancel goes back to the form with the changes kept', async () => {

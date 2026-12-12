@@ -85,4 +85,5 @@ export const {
   useTasksBoardQuery,
   useTasksMoveMutation,
   useTasksSetTagsMutation,
+  useCommentsAddMutation,
 } = api

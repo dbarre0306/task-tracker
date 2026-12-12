@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CommentComposer } from '@/features/comments/CommentComposer'
 import { EditTaskForm } from './EditTaskForm'
 import { TaskTags } from './TaskTags'
 import { DueDate, PriorityMark, StatusMark } from './TaskMarks'
@@ -37,7 +38,8 @@ export function TaskSheet() {
 
   return (
     <Sheet open onOpenChange={(open) => !open && void navigate(listPath)}>
-      <SheetContent className="overflow-y-auto">
+      {/* Wider than the default sheet: the task's description and comments are read here. */}
+      <SheetContent className="overflow-y-auto sm:max-w-xl">
         {editing && (
           <>
             <SheetHeader className="border-b pb-5">
@@ -70,6 +72,14 @@ export function TaskSheet() {
               />
             }
           />
+        )}
+        {data && !editing && (
+          <section aria-labelledby="comments-heading" className="border-t pt-5">
+            <h3 id="comments-heading" className="mb-2 text-muted-foreground">
+              Comments
+            </h3>
+            <CommentComposer key={data.task.id} taskId={data.task.id} />
+          </section>
         )}
         {isLoading && <Skeleton className="h-8 w-48" />}
         {error && <TaskError missing={isMissingTask(error)} />}

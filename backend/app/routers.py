@@ -7,6 +7,7 @@ The read side (`app/queries`) lists its own slices the same way.
 from fastapi import APIRouter
 
 from app.modules.auth.routers import ROUTERS as AUTH_ROUTERS
+from app.modules.comments.routers import ROUTERS as COMMENTS_ROUTERS
 from app.modules.health.routers import ROUTERS as HEALTH_ROUTERS
 from app.modules.orgs.routers import ROUTERS as ORGS_ROUTERS
 from app.modules.projects.routers import ROUTERS as PROJECTS_ROUTERS
@@ -25,5 +26,6 @@ ROUTERS: list[APIRouter] = [
     *PROJECTS_ROUTERS,
     *TAGS_ROUTERS,
     *TASKS_ROUTERS,
+    *COMMENTS_ROUTERS,
     *QUERIES_ROUTERS,
 ]
