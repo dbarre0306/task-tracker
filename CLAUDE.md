@@ -147,6 +147,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`); `comments`: the thread
   and composer at the foot of the task sheet (every role may comment; "Show earlier" asks for 20
   more; a trash icon on your own comments, on all of them for owners, opens a confirmation);
+  `webhooks`: the owners-only Webhooks page (list with Active/Disabled, register dialog with
+  event checkboxes, the signing secret shown once in `SecretDialog` with a copy button, delete);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

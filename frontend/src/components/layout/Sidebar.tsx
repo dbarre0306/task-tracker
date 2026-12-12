@@ -1,4 +1,4 @@
-import { FolderKanban, LayoutDashboard, type LucideIcon, Tags, Users } from 'lucide-react'
+import { FolderKanban, LayoutDashboard, type LucideIcon, Tags, Users, Webhook } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { tintFor } from '@/components/keyTint'
@@ -30,9 +30,14 @@ export function Sidebar() {
               Tags
             </RailLink>
             {org.role === 'owner' && (
-              <RailLink to={`${orgPath}/members`} icon={Users}>
-                Members
-              </RailLink>
+              <>
+                <RailLink to={`${orgPath}/members`} icon={Users}>
+                  Members
+                </RailLink>
+                <RailLink to={`${orgPath}/webhooks`} icon={Webhook}>
+                  Webhooks
+                </RailLink>
+              </>
             )}
           </ul>
         </nav>

@@ -14,6 +14,7 @@ import { TaskSheet } from '@/features/tasks/TaskSheet'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { ProjectHome } from '@/features/tasks/TaskViewToggle'
 import { BoardPage } from '@/features/board/BoardPage'
+import { WebhooksPage } from '@/features/webhooks/WebhooksPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
       { path: 'orgs/:orgSlug/tags', element: <TagsPage /> },
+      { path: 'orgs/:orgSlug/webhooks', element: <WebhooksPage /> },
       // A project is its tasks; its own address opens the view (list or board) last used.
       { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectHome /> },
       {

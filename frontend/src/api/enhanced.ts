@@ -27,6 +27,9 @@ export const api = generatedApi.enhanceEndpoints({
     commentsList: { providesTags: ['Comments'] },
     commentsAdd: { invalidatesTags: ['Comments'] },
     commentsDelete: { invalidatesTags: ['Comments'] },
+    webhooksList: { providesTags: ['Webhooks'] },
+    webhooksRegister: { invalidatesTags: ['Webhooks'] },
+    webhooksDelete: { invalidatesTags: ['Webhooks'] },
     tasksList: { providesTags: ['Tasks'] },
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
@@ -91,4 +94,7 @@ export const {
   useCommentsListQuery,
   useCommentsAddMutation,
   useCommentsDeleteMutation,
+  useWebhooksListQuery,
+  useWebhooksRegisterMutation,
+  useWebhooksDeleteMutation,
 } = api
