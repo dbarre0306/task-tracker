@@ -31,6 +31,11 @@ webhooks = Table(
     Column("secret", String(128), nullable=False),
     Column("events", ARRAY(String(64)), nullable=False),
     Column("is_active", Boolean, nullable=False, server_default=true()),
+    # Set when the worker turns the webhook off after too many failed deliveries in a row.
+    Column("disabled_at", DateTime(timezone=True), nullable=True),
+    Column("disabled_reason", Text, nullable=True),
+    Column("consecutive_failures", Integer, nullable=False, server_default=text("0")),
+    Column("deleted_at", DateTime(timezone=True), nullable=True),
     *timestamps(),
 )
 

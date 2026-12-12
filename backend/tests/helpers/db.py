@@ -44,9 +44,14 @@ async def insert_membership(
 
 
 async def insert_webhook(
-    session: AsyncSession, org_id: uuid.UUID, events: list[str], is_active: bool = True
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    events: list[str],
+    is_active: bool = True,
+    **overrides: object,
 ) -> Webhook:
-    hook = Webhook(org_id, "https://example.test/hook", "s3cret", events, is_active)
+    url = "https://example.test/hook"
+    hook = Webhook(org_id, url, "s3cret", events, is_active, **overrides)  # type: ignore[arg-type]
     session.add(hook)
     await session.flush()
     return hook

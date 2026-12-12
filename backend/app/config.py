@@ -1,6 +1,20 @@
 from functools import lru_cache
+from typing import Annotated, Any
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BeforeValidator, PositiveInt
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+def split_commas(value: Any) -> Any:
+    """Read `a, b,c` from the environment as `["a", "b", "c"]` (other inputs pass through)."""
+    if isinstance(value, str):
+        return [item.strip() for item in value.split(",")]
+    return value
+
+
+# A list given in the environment as comma-separated values rather than JSON. Empty items are
+# kept, so a typo like `5,,5` fails validation instead of being silently dropped.
+CommaSeparated = Annotated[list[PositiveInt], NoDecode, BeforeValidator(split_commas)]
 
 
 class Settings(BaseSettings):
@@ -15,6 +29,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     log_level: str = "INFO"
     cors_origins: list[str] = []
+    # Seconds to wait before each retry of a failed webhook delivery; one retry per value.
+    webhook_retry_delays: CommaSeparated = [30, 120]
 
 
 @lru_cache
