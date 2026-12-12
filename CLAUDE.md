@@ -151,6 +151,11 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 - A `GET` list argument goes out as a repeated key (`tags=a&tags=b`, what FastAPI reads as a list):
   `fetchBaseQuery` uses `toQueryString` (`src/api/queryString.ts`) as its `paramsSerializer`,
   since plain `URLSearchParams` would send `tags=a,b`.
+- **Sheet or dialog.** Something you open to read and stay in gets a side `Sheet` with its own
+  address, keeping the list or board beside it (the task: `TaskSheet` at
+  `/projects/:projectKey/tasks/:taskKey`). A quick edit of a few fields, a create form, or a
+  confirmation gets a `Dialog` with no address (tags, projects, orgs, members, deletes, and
+  creating a task, which has nothing to read until it exists).
 - Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
 - shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.
 - Vite proxies `/api`, `/healthz`, `/readyz` to `API_PROXY_TARGET` (default `http://localhost:8000`).
