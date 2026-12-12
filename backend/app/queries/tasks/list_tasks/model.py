@@ -34,8 +34,9 @@ class TaskFilter:
     """Which tasks the table shows; every field left empty lets all tasks through.
 
     `assignee` is a user's id, or `UNASSIGNED` for the tasks nobody is assigned to. `text` is
-    matched, ignoring case, anywhere in the key or title (not the description). `deleted` lists
-    only the deleted tasks instead of the live ones.
+    matched, ignoring case, anywhere in the key or title (not the description). `tags`, when not
+    empty, keeps the tasks that have any of them. `deleted` lists only the deleted tasks instead
+    of the live ones.
     """
 
     status: TaskStatus | None = None
@@ -43,6 +44,7 @@ class TaskFilter:
     assignee: uuid.UUID | Literal["unassigned"] | None = None
     text: str = ""
     deleted: bool = False
+    tags: frozenset[uuid.UUID] = frozenset()
 
 
 @dataclass(frozen=True)

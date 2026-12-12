@@ -532,6 +532,81 @@ describe('TasksPage', () => {
     })
   })
 
+  describe('filtering by tag', () => {
+    const BUG = '00000000-0000-4000-8000-0000000003b1'
+    const UI = '00000000-0000-4000-8000-0000000003c1'
+    const OLD = '00000000-0000-4000-8000-0000000003d1'
+    const orgTags = [
+      { id: BUG, org_id: acme.id, name: 'Bug', color: 'red', is_active: true },
+      { id: OLD, org_id: acme.id, name: 'Old', color: 'gray', is_active: false },
+      { id: UI, org_id: acme.id, name: 'UI', color: 'blue', is_active: true },
+    ]
+    const asked = () => {
+      const calls: URLSearchParams[] = []
+      server.use(
+        http.get('/api/tags.list', () =>
+          HttpResponse.json({ ok: true, tags: orgTags, has_more: false }),
+        ),
+        http.get('/api/tasks.list', ({ request }) => {
+          calls.push(new URL(request.url).searchParams)
+          return HttpResponse.json(page([task(2), task(1)]))
+        }),
+        ...base(),
+      )
+      return calls
+    }
+    const tagMenuButton = () => screen.getByRole('button', { name: /^filter by tag/i })
+
+    it("lists the org's tags, inactive ones too, and sends each picked tag", async () => {
+      const calls = asked()
+      const { router } = renderApp([url])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      expect(tagMenuButton()).toHaveTextContent('All tags')
+
+      await u.click(tagMenuButton())
+      const items = await screen.findAllByRole('menuitemcheckbox')
+      expect(items.map((i) => i.textContent)).toEqual(['Bug', 'Old (inactive)', 'UI'])
+      await u.click(screen.getByRole('menuitemcheckbox', { name: /Bug/ }))
+      await u.click(screen.getByRole('menuitemcheckbox', { name: /UI/ }))
+
+      await waitFor(() => expect(calls.at(-1)?.getAll('tags')).toEqual([BUG, UI]))
+      expect(router.state.location.search).toBe(`?tag=${BUG}&tag=${UI}`)
+      expect(tagMenuButton()).toHaveTextContent('2 tags')
+    })
+
+    it('opens a copied address with its tags picked, and Any tag drops them', async () => {
+      const calls = asked()
+      const { router } = renderApp([`${url}?tag=${BUG}&tag=not-an-id`])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+      expect(calls[0].getAll('tags')).toEqual([BUG])
+      await waitFor(() => expect(tagMenuButton()).toHaveTextContent('Bug'))
+
+      await u.click(tagMenuButton())
+      expect(await screen.findByRole('menuitemcheckbox', { name: /Bug/ })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await u.click(screen.getByRole('menuitem', { name: 'Any tag' }))
+
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+      expect(calls.at(-1)?.getAll('tags')).toEqual([])
+    })
+
+    it('is cleared with the other filters', async () => {
+      asked()
+      const { router } = renderApp([`${url}?tag=${UI}&status=todo`])
+      const u = userEvent.setup()
+      await screen.findByText('Task 2')
+
+      await u.click(screen.getByRole('button', { name: /clear filters/i }))
+
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+      expect(tagMenuButton()).toHaveTextContent('All tags')
+    })
+  })
+
   describe('deleted tasks', () => {
     const gone = task(2, { title: 'Gone', deleted_at: '2026-12-01T10:00:00Z' })
     const asked = (role = 'owner') => {

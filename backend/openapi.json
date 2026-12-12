@@ -5170,6 +5170,20 @@
           },
           {
             "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Tags",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "deleted",
             "required": false,
             "schema": {

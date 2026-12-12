@@ -403,3 +403,43 @@ async def test_listing_tagged_tasks_takes_the_same_queries_for_one_task_or_many(
     many = await _tagged_project(db_session, 10)
 
     assert await statements_for(one) == await statements_for(many) == 2
+
+
+async def test_the_tags_filter_keeps_tasks_with_any_of_the_tags_once_each(
+    db_session: AsyncSession,
+) -> None:
+    org = await insert_organization(db_session)
+    reporter = await insert_user(db_session)
+    project_id = (await insert_project(db_session, org.id)).id
+    project = Project(db_session, project_id, reporter.id)
+    bug = await insert_tag(db_session, org.id, "Bug")
+    ui = await insert_tag(db_session, org.id, "UI")
+    docs = await insert_tag(db_session, org.id, "Docs")
+    only_bug, only_ui, both, only_docs, untagged = [await project.add(n) for n in range(1, 6)]
+    await tag_task(db_session, only_bug.id, bug.id)
+    await tag_task(db_session, only_ui.id, ui.id)
+    await tag_task(db_session, both.id, bug.id, ui.id)
+    await tag_task(db_session, only_docs.id, docs.id)
+
+    either = TaskFilter(tags=frozenset({bug.id, ui.id}))
+    assert await project.list(filters=either) == ([3, 2, 1], False)
+    assert await project.list(filters=TaskFilter(tags=frozenset({docs.id}))) == ([4], False)
+    assert await project.list(filters=TaskFilter(tags=frozenset({uuid.uuid4()}))) == ([], False)
+    assert await project.list() == ([5, 4, 3, 2, 1], False)
+    assert untagged.number == 5
+
+
+async def test_the_tags_filter_combines_with_the_other_filters(db_session: AsyncSession) -> None:
+    org = await insert_organization(db_session)
+    reporter = await insert_user(db_session)
+    project_id = (await insert_project(db_session, org.id)).id
+    project = Project(db_session, project_id, reporter.id)
+    bug = await insert_tag(db_session, org.id, "Bug")
+    urgent_bug = await project.add(1, priority=Priority.URGENT)
+    low_bug = await project.add(2, priority=Priority.LOW)
+    await project.add(3, priority=Priority.URGENT)
+    await tag_task(db_session, urgent_bug.id, bug.id)
+    await tag_task(db_session, low_bug.id, bug.id)
+
+    urgent_bugs = TaskFilter(priority=Priority.URGENT, tags=frozenset({bug.id}))
+    assert await project.list(filters=urgent_bugs) == ([1], False)

@@ -327,3 +327,63 @@ async def test_a_deleted_task_cannot_be_deleted_again(db_client: AsyncClient) ->
     r = await db_client.post("/api/tasks.delete", json={"task_id": task_id}, headers=owner.headers)
 
     assert r.status_code == 404
+
+
+async def _tag(c: AsyncClient, user: AuthedUser, org_id: str, name: str) -> str:
+    r = await c.post(
+        "/api/tags.create",
+        json={"org_id": org_id, "name": name, "color": "red"},
+        headers=user.headers,
+    )
+    return str(r.json()["tag"]["id"])
+
+
+async def test_filtering_by_two_tags_shows_tasks_with_either(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    org_id = await _create_org(db_client, owner)
+    project_id = await _create_project(db_client, owner, org_id)
+    bug, ui, docs = [await _tag(db_client, owner, org_id, n) for n in ("Bug", "UI", "Docs")]
+    tagged = {
+        "Crash": [bug],
+        "Layout": [ui],
+        "Both": [bug, ui],
+        "Readme": [docs],
+        "Plain": [],
+    }
+    for title, tag_ids in tagged.items():
+        task_id = await _create_task(db_client, owner, project_id, title)
+        r = await db_client.post(
+            "/api/tasks.setTags",
+            json={"task_id": task_id, "tag_ids": tag_ids},
+            headers=owner.headers,
+        )
+        assert r.status_code == 200
+
+    r = await db_client.get(
+        "/api/tasks.list",
+        params=[
+            ("project_id", project_id),
+            ("tags", bug),
+            ("tags", ui),
+            ("sort", "title"),
+            ("dir", "asc"),
+        ],
+        headers=owner.headers,
+    )
+
+    assert r.status_code == 200
+    assert [t["title"] for t in r.json()["tasks"]] == ["Both", "Crash", "Layout"]
+
+
+@pytest.mark.parametrize("tags", [["not-a-uuid"], [str(uuid.uuid4()) for _ in range(51)]])
+async def test_a_bad_tags_filter_is_422(db_client: AsyncClient, tags: list[str]) -> None:
+    owner = await register_and_login(db_client)
+    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+
+    r = await db_client.get(
+        "/api/tasks.list",
+        params=[("project_id", project_id), *(("tags", t) for t in tags)],
+        headers=owner.headers,
+    )
+
+    assert r.status_code == 422

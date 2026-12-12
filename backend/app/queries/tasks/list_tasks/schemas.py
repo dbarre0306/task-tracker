@@ -10,6 +10,8 @@ from app.queries.tasks.list_tasks.model import SortDirection, TaskFilter, TaskSo
 from app.shared.http.rpc import OkResponse, RpcRequest
 
 SEARCH_MAX = 200
+# A GET argument is a list of at most 50 items (see CLAUDE.md), and a task has at most 20 tags.
+TAGS_MAX = 50
 
 SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=SEARCH_MAX)]
 
@@ -19,6 +21,7 @@ class TasksListRequest(RpcRequest):
 
     Each filter left out lets every task through. `assignee` is a user id or `unassigned`;
     `search` is matched, ignoring case, against the key and title (not the description).
+    `tags` (repeat the argument for each, up to 50) keeps the tasks that have any of them.
     `deleted` (owners only) lists only the deleted tasks.
     """
 
@@ -27,13 +30,21 @@ class TasksListRequest(RpcRequest):
     priority: Priority | None = None
     assignee: uuid.UUID | Literal["unassigned"] | None = None
     search: SearchText = ""
+    tags: list[uuid.UUID] = Field(default_factory=list, max_length=TAGS_MAX)
     deleted: bool = False
     sort: TaskSort = TaskSort.KEY
     dir: SortDirection = SortDirection.DESC
     limit: int = Field(default=25, ge=1, le=100)
 
     def filters(self) -> TaskFilter:
-        return TaskFilter(self.status, self.priority, self.assignee, self.search, self.deleted)
+        return TaskFilter(
+            self.status,
+            self.priority,
+            self.assignee,
+            self.search,
+            self.deleted,
+            frozenset(self.tags),
+        )
 
 
 class AssigneeOut(BaseModel):

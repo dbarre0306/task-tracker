@@ -20,6 +20,9 @@ export const UNASSIGNED = 'unassigned'
 /** The longest search the server accepts. */
 export const SEARCH_MAX = 200
 
+/** The most tags the server filters by at once. */
+export const TAGS_MAX = 50
+
 /** Which tasks the table shows; an unset filter lets every task through. */
 export interface TaskFilters {
   search: string
@@ -27,14 +30,16 @@ export interface TaskFilters {
   priority?: Priority
   /** A user id, or `UNASSIGNED`. */
   assignee?: string
+  /** Tag ids: tasks with any of them. Unset (rather than empty) when none are picked. */
+  tags?: string[]
   /** List only the deleted tasks instead of the live ones (owners only). */
   deleted?: boolean
 }
 
 /**
  * What the address says about the table:
- * `?search=login&status=todo&priority=high&assignee=<id>&deleted=true&sort=title&dir=asc
- * &rows=50`.
+ * `?search=login&status=todo&priority=high&assignee=<id>&tag=<id>&tag=<id>&deleted=true
+ * &sort=title&dir=asc&rows=50`.
  */
 export interface TableView {
   filters: TaskFilters
@@ -64,11 +69,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const isAssignee = (value: string | null): value is string =>
   value === UNASSIGNED || (value !== null && UUID_PATTERN.test(value))
 
+/** The `tag` ids in the address that look like ids, once each, at most `TAGS_MAX`. */
+function parseTags(params: URLSearchParams): string[] {
+  const ids = params.getAll('tag').filter((id) => UUID_PATTERN.test(id))
+  return [...new Set(ids)].slice(0, TAGS_MAX)
+}
+
 export const hasFilters = (filters: TaskFilters) =>
   filters.search !== '' ||
   !!filters.status ||
   !!filters.priority ||
   !!filters.assignee ||
+  !!filters.tags?.length ||
   !!filters.deleted
 
 /**
@@ -79,11 +91,13 @@ function parseFilters(params: URLSearchParams, canSeeDeleted: boolean): TaskFilt
   const status = params.get('status')
   const priority = params.get('priority')
   const assignee = params.get('assignee')
+  const tags = parseTags(params)
   return {
     search: (params.get('search') ?? '').trim().slice(0, SEARCH_MAX),
     ...(isStatus(status) && { status }),
     ...(isPriority(priority) && { priority }),
     ...(isAssignee(assignee) && { assignee }),
+    ...(tags.length > 0 && { tags }),
     ...(canSeeDeleted && params.get('deleted') === 'true' && { deleted: true }),
   }
 }
@@ -106,11 +120,12 @@ export function parseTableView(params: URLSearchParams, canSeeDeleted: boolean):
 /** Unset filters and the default order stay out of the address; a bare one is the default. */
 export function toSearchParams(view: TableView): URLSearchParams {
   const params = new URLSearchParams()
-  const { search, status, priority, assignee, deleted } = view.filters
+  const { search, status, priority, assignee, tags, deleted } = view.filters
   if (search) params.set('search', search)
   if (status) params.set('status', status)
   if (priority) params.set('priority', priority)
   if (assignee) params.set('assignee', assignee)
+  for (const tag of tags ?? []) params.append('tag', tag)
   if (deleted) params.set('deleted', 'true')
   if (!isDefaultOrder(view)) {
     params.set('sort', view.sort)

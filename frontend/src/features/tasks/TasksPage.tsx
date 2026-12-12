@@ -48,7 +48,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
   const view = parseTableView(searchParams, isOwner)
-  const { search: text, status, priority, assignee, deleted } = view.filters
+  const { search: text, status, priority, assignee, tags, deleted } = view.filters
   const { data, isLoading, isError } = useTasksListQuery({
     projectId: project.id,
     // Unset filters are left out of the request rather than sent empty.
@@ -56,6 +56,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
     status,
     priority,
     assignee,
+    tags,
     deleted,
     sort: view.sort,
     dir: view.dir,

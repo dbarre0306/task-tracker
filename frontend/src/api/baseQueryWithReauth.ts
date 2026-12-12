@@ -7,6 +7,7 @@ import type {
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { Mutex } from 'async-mutex'
 import { type AuthState, clearSession, selectAccessToken, setAccessToken } from '@/auth/authSlice'
+import { toQueryString } from './queryString'
 
 const REFRESH_URL = '/api/auth.refresh'
 const NO_REAUTH_URLS = new Set([
@@ -22,6 +23,7 @@ const stateAuth = (getState: () => unknown) => getState() as { auth: AuthState }
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: `${window.location.origin}/`,
   credentials: 'same-origin',
+  paramsSerializer: toQueryString,
   prepareHeaders: (headers, { getState }) => {
     const token = selectAccessToken(stateAuth(getState))
     if (token) headers.set('Authorization', `Bearer ${token}`)

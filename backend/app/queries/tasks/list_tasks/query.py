@@ -66,6 +66,8 @@ def filter_conditions(filters: TaskFilter) -> list[ColumnElement[bool]]:
         conditions.append(tasks.c.assignee_id == filters.assignee)
     if filters.text:
         conditions.append(matches_text(filters.text))
+    if filters.tags:
+        conditions.append(has_any_tag(filters.tags))
     return conditions
 
 
@@ -73,6 +75,15 @@ def matches_text(text: str) -> ColumnElement[bool]:
     """The key or title holds `text`, ignoring case; `%` and `_` match literally."""
     return or_(
         *(column.icontains(text, autoescape=True) for column in (tasks.c.key, tasks.c.title))
+    )
+
+
+def has_any_tag(tag_ids: frozenset[uuid.UUID]) -> ColumnElement[bool]:
+    """The task has at least one of the tags (an EXISTS, so a task with two matches shows once)."""
+    return (
+        select(task_tags.c.task_id)
+        .where(task_tags.c.task_id == tasks.c.id, task_tags.c.tag_id.in_(tag_ids))
+        .exists()
     )
 
 

@@ -3,6 +3,7 @@ import type { Priority, TaskStatus } from '@/api/generated'
 import { SearchBox } from '@/components/SearchBox'
 import { Button } from '@/components/ui/button'
 import { PRIORITIES, STATUSES } from './schemas'
+import { TagFilter } from './TagFilter'
 import { NO_FILTERS, SEARCH_MAX, UNASSIGNED, hasFilters, type TaskFilters } from './tableView'
 
 const selectClass =
@@ -18,7 +19,7 @@ interface Props {
   onChange: (filters: TaskFilters, typing?: boolean) => void
 }
 
-/** The search box and the status, priority and assignee filters above the task table. */
+/** The search box and the status, priority, assignee and tag filters above the task table. */
 export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props) {
   const { data } = useOrgsListMembersQuery({ orgId })
   const members = [...(data?.members ?? [])].sort((a, b) => a.full_name.localeCompare(b.full_name))
@@ -73,6 +74,12 @@ export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props
           </option>
         ))}
       </select>
+      <TagFilter
+        orgId={orgId}
+        className={selectClass}
+        value={filters.tags ?? []}
+        onChange={(tags) => set({ tags: tags.length > 0 ? tags : undefined })}
+      />
       {canSeeDeleted && (
         <label className="ml-1 inline-flex items-center gap-2 text-sm text-muted-foreground">
           <input
