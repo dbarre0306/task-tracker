@@ -119,7 +119,9 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   `X-Delivery-Id`). Retries wait `WEBHOOK_RETRY_DELAYS` (default `30,120` s: 3 attempts); a
   delivery that fails them all counts toward the webhook's `consecutive_failures`, and the 3rd in
   a row disables it (`disabled_reason`) and cancels its pending rows; a success resets the count;
-  only an owner re-enables it. SSRF: `domain/url_policy.py::check_url` (https on 443, no
+  only an owner re-enables it (`webhooks.enable`, audited). `webhooks.deliveries` (read side)
+  pages a webhook's log newest first, a deleted webhook's included.
+  SSRF: `domain/url_policy.py::check_url` (https on 443, no
   userinfo, no localhost or private/reserved IP literal) runs at registration and again before
   each send, where the host is also resolved, every address must be public, and the request is
   pinned to the checked IP (`Host` header plus `sni_hostname`); redirects are never followed.
@@ -130,7 +132,7 @@ sits above `audit` because its management slices are audited); `.importlinter` (
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
 `tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list`,
-`projects.get`, `tags.list`, `comments.list` and `webhooks.list`.
+`projects.get`, `tags.list`, `comments.list`, `webhooks.list` and `webhooks.deliveries`.
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types

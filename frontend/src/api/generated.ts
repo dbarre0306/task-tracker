@@ -316,6 +316,29 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.webhooksDeleteRequest,
       }),
     }),
+    webhooksDeliveries: build.query<
+      WebhooksDeliveriesApiResponse,
+      WebhooksDeliveriesApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/webhooks.deliveries`,
+        params: {
+          cursor: queryArg.cursor,
+          limit: queryArg.limit,
+          webhook_id: queryArg.webhookId,
+        },
+      }),
+    }),
+    webhooksEnable: build.mutation<
+      WebhooksEnableApiResponse,
+      WebhooksEnableApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/webhooks.enable`,
+        method: "POST",
+        body: queryArg.webhooksEnableRequest,
+      }),
+    }),
     webhooksList: build.query<WebhooksListApiResponse, WebhooksListApiArg>({
       query: (queryArg) => ({
         url: `/api/webhooks.list`,
@@ -552,6 +575,18 @@ export type WebhooksDeleteApiResponse =
   /** status 200 Successful Response */ WebhooksDeleteResponse;
 export type WebhooksDeleteApiArg = {
   webhooksDeleteRequest: WebhooksDeleteRequest;
+};
+export type WebhooksDeliveriesApiResponse =
+  /** status 200 Successful Response */ WebhooksDeliveriesResponse;
+export type WebhooksDeliveriesApiArg = {
+  cursor?: string;
+  limit?: number;
+  webhookId: string;
+};
+export type WebhooksEnableApiResponse =
+  /** status 200 Successful Response */ WebhooksEnableResponse;
+export type WebhooksEnableApiArg = {
+  webhooksEnableRequest: WebhooksEnableRequest;
 };
 export type WebhooksListApiResponse =
   /** status 200 Successful Response */ WebhooksListResponse;
@@ -1044,6 +1079,28 @@ export type WebhooksDeleteResponse = {
 export type WebhooksDeleteRequest = {
   webhook_id: string;
 };
+export type DeliveryStatus = "pending" | "in_flight" | "succeeded" | "failed";
+export type DeliveryOut = {
+  attempts: number;
+  created_at: string;
+  event: string;
+  id: string;
+  last_error: string | null;
+  next_attempt_at: string;
+  status: DeliveryStatus;
+  updated_at: string;
+};
+export type WebhooksDeliveriesResponse = {
+  deliveries: DeliveryOut[];
+  ok?: true;
+  response_metadata: ResponseMetadata;
+};
+export type WebhooksEnableResponse = {
+  ok?: true;
+};
+export type WebhooksEnableRequest = {
+  webhook_id: string;
+};
 export type WebhookEvent =
   | "task.created"
   | "task.updated"
@@ -1128,6 +1185,8 @@ export const {
   useTasksUpdateMutation,
   useUsersMeQuery,
   useWebhooksDeleteMutation,
+  useWebhooksDeliveriesQuery,
+  useWebhooksEnableMutation,
   useWebhooksListQuery,
   useWebhooksRegisterMutation,
   useHealthzQuery,
