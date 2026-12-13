@@ -137,7 +137,9 @@ sits above `audit` because its management slices are audited); `.importlinter` (
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
 `tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list`,
-`projects.get`, `tags.list`, `comments.list`, `webhooks.list` and `webhooks.deliveries`.
+`projects.get`, `tags.list`, `comments.list`, `webhooks.list`, `webhooks.deliveries` and
+`audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
+to its actor's name).
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
@@ -174,6 +176,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   more; a trash icon on your own comments, on all of them for owners, opens a confirmation);
   `webhooks`: the owners-only Webhooks page (list with Active/Disabled, register dialog with
   event checkboxes, the signing secret shown once in `SecretDialog` with a copy button, delete);
+  `audit`: the owners-only Audit log page (kind and person filters in the address, "Load more"
+  pages merged into one RTK Query cache entry in `enhanced.ts`, a row expands to its
+  before/after table; `entries.ts` turns entries into words);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

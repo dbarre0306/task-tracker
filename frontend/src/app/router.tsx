@@ -7,6 +7,7 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
+import { AuditLogPage } from '@/features/audit/AuditLogPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { TagsPage } from '@/features/tags/TagsPage'
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
       { path: 'orgs/:orgSlug/tags', element: <TagsPage /> },
+      { path: 'orgs/:orgSlug/audit-log', element: <AuditLogPage /> },
       {
         path: 'orgs/:orgSlug/webhooks',
         element: <WebhooksPage />,

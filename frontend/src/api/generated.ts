@@ -8,6 +8,18 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.apiTestRequest,
       }),
     }),
+    auditList: build.query<AuditListApiResponse, AuditListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/audit.list`,
+        params: {
+          cursor: queryArg.cursor,
+          limit: queryArg.limit,
+          org_id: queryArg.orgId,
+          entity_type: queryArg.entityType,
+          actor_id: queryArg.actorId,
+        },
+      }),
+    }),
     authLogin: build.mutation<AuthLoginApiResponse, AuthLoginApiArg>({
       query: (queryArg) => ({
         url: `/api/auth.login`,
@@ -373,6 +385,15 @@ export type ApiTestApiResponse =
 export type ApiTestApiArg = {
   apiTestRequest: ApiTestRequest;
 };
+export type AuditListApiResponse =
+  /** status 200 Successful Response */ AuditListResponse;
+export type AuditListApiArg = {
+  cursor?: string;
+  limit?: number;
+  orgId: string;
+  entityType?: EntityType | null;
+  actorId?: string | null;
+};
 export type AuthLoginApiResponse =
   /** status 200 Successful Response */ AuthLoginResponse;
 export type AuthLoginApiArg = {
@@ -622,6 +643,37 @@ export type ErrorResponse = {
 export type ApiTestRequest = {
   [key: string]: any;
 };
+export type AuditActorOut = {
+  full_name: string;
+  id: string;
+};
+export type AuditEntryOut = {
+  action: string;
+  actor: AuditActorOut;
+  changes: {
+    [key: string]: any;
+  };
+  created_at: string;
+  entity_id: string;
+  entity_type: string;
+  id: string;
+};
+export type ResponseMetadata = {
+  next_cursor?: string;
+};
+export type AuditListResponse = {
+  entries: AuditEntryOut[];
+  ok?: true;
+  response_metadata: ResponseMetadata;
+};
+export type EntityType =
+  | "organization"
+  | "membership"
+  | "project"
+  | "task"
+  | "tag"
+  | "comment"
+  | "webhook";
 export type UserOut = {
   email: string;
   full_name: string;
@@ -739,9 +791,6 @@ export type OrgInfo = {
 export type OrgsInfoResponse = {
   ok?: true;
   org: OrgInfo;
-};
-export type ResponseMetadata = {
-  next_cursor?: string;
 };
 export type OrgsListResponse = {
   ok?: true;
@@ -1150,6 +1199,7 @@ export type ReadinessResponse = {
 };
 export const {
   useApiTestQuery,
+  useAuditListQuery,
   useAuthLoginMutation,
   useAuthLogoutMutation,
   useAuthRefreshMutation,

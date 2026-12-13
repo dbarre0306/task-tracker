@@ -1,4 +1,12 @@
-import { FolderKanban, LayoutDashboard, type LucideIcon, Tags, Users, Webhook } from 'lucide-react'
+import {
+  FolderKanban,
+  LayoutDashboard,
+  type LucideIcon,
+  ScrollText,
+  Tags,
+  Users,
+  Webhook,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { tintFor } from '@/components/keyTint'
@@ -36,6 +44,9 @@ export function Sidebar() {
                 </RailLink>
                 <RailLink to={`${orgPath}/webhooks`} icon={Webhook}>
                   Webhooks
+                </RailLink>
+                <RailLink to={`${orgPath}/audit-log`} icon={ScrollText}>
+                  Audit log
                 </RailLink>
               </>
             )}

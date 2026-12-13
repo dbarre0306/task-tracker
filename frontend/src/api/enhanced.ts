@@ -32,6 +32,22 @@ export const api = generatedApi.enhanceEndpoints({
     webhooksDelete: { invalidatesTags: ['Webhooks'] },
     webhooksDeliveries: { providesTags: ['WebhookDeliveries'] },
     webhooksEnable: { invalidatesTags: ['Webhooks', 'WebhookDeliveries'] },
+    // "Load more" pages accumulate in one cache entry per filter: the cursor is left out of the
+    // key, a first page (no cursor) replaces what is there, and each later page is appended.
+    auditList: {
+      serializeQueryArgs: ({ queryArgs: { orgId, entityType, actorId, limit } }) => ({
+        orgId,
+        entityType,
+        actorId,
+        limit,
+      }),
+      merge: (cached, page, { arg }) => {
+        if (!arg.cursor) return page
+        cached.entries.push(...page.entries)
+        cached.response_metadata = page.response_metadata
+      },
+      forceRefetch: ({ currentArg, previousArg }) => currentArg?.cursor !== previousArg?.cursor,
+    },
     tasksList: { providesTags: ['Tasks'] },
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
@@ -64,6 +80,7 @@ export const api = generatedApi.enhanceEndpoints({
 
 export const {
   useApiTestQuery,
+  useAuditListQuery,
   useAuthRegisterMutation,
   useAuthLoginMutation,
   useAuthLogoutMutation,

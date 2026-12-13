@@ -18,6 +18,7 @@ function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>):
   if (rest[0] === 'tags') crumbs.push({ label: 'Tags', to: `${orgPath}/tags` })
   if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${orgPath}/members` })
   if (rest[0] === 'webhooks') crumbs.push({ label: 'Webhooks', to: `${orgPath}/webhooks` })
+  if (rest[0] === 'audit-log') crumbs.push({ label: 'Audit log', to: `${orgPath}/audit-log` })
   if (rest[0] === 'projects') {
     crumbs.push({ label: 'Projects', to: `${orgPath}/projects` })
     // A project is its task list, so its crumb is the last one (an open task is a sheet).
