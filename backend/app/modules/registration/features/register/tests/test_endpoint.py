@@ -90,9 +90,14 @@ async def test_workspaces_cannot_reach_each_other(db_client: AsyncClient) -> Non
         if o["slug"] == "aurora-orbital"
     ]
 
+    async with get_sessionmaker()() as session:
+        stranger_id = await session.scalar(
+            text("SELECT id FROM users WHERE email = 'sstone@redkite.test'")
+        )
+
     r = await db_client.post(
         "/api/orgs.addMember",
-        json={"org_id": aurora["id"], "email": "sstone@redkite.test", "role": "viewer"},
+        json={"org_id": aurora["id"], "user_id": str(stranger_id), "role": "viewer"},
         headers=headers,
     )
 

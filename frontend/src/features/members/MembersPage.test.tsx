@@ -97,12 +97,29 @@ describe('MembersPage', () => {
     },
   )
 
-  it('adds a member by email with the chosen role and shows them in the table', async () => {
+  const candidates = (list: { user_id: string; full_name: string; email: string }[]) =>
+    http.get('/api/orgs.listCandidates', ({ request }) => {
+      const search = new URL(request.url).searchParams.get('search') ?? ''
+      const found = list.filter((c) => c.full_name.toLowerCase().includes(search.toLowerCase()))
+      return HttpResponse.json({ ok: true, candidates: found, has_more: false })
+    })
+  const linus = {
+    user_id: '00000000-0000-4000-8000-000000000003',
+    full_name: 'Linus T',
+    email: 'l@k.org',
+  }
+
+  it('adds someone picked from the workspace with the chosen role', async () => {
     const members = [ada]
     let body: unknown
+    let asked: string | null = null
     server.use(
       orgs([acme]),
       http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members })),
+      http.get('/api/orgs.listCandidates', ({ request }) => {
+        asked = new URL(request.url).searchParams.get('org_id')
+        return HttpResponse.json({ ok: true, candidates: [grace, linus], has_more: false })
+      }),
       http.post('/api/orgs.addMember', async ({ request }) => {
         body = await request.json()
         members.push(grace)
@@ -113,13 +130,45 @@ describe('MembersPage', () => {
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /add member/i }))
-    await u.type(await screen.findByLabelText('Email'), 'grace@navy.mil')
+    await u.click(await screen.findByRole('radio', { name: /Grace Hopper/ }))
     await u.selectOptions(screen.getByLabelText('Role'), 'viewer')
     await u.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(await screen.findByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
-    expect(body).toEqual({ org_id: acme.id, email: 'grace@navy.mil', role: 'viewer' })
-    await waitFor(() => expect(screen.queryByLabelText('Email')).not.toBeInTheDocument())
+    expect(asked).toBe(acme.id)
+    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'viewer' })
+    await waitFor(() => expect(screen.queryByRole('radio')).not.toBeInTheDocument())
+  })
+
+  it('narrows the people to pick from by search', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      candidates([grace, linus]),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
+    expect(await screen.findAllByRole('radio')).toHaveLength(2)
+
+    await u.type(screen.getByRole('searchbox', { name: 'Search people' }), 'lin')
+
+    await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(1))
+    expect(screen.getByRole('radio', { name: /Linus T/ })).toBeInTheDocument()
+    await u.type(screen.getByRole('searchbox', { name: 'Search people' }), 'zzz')
+    expect(await screen.findByText(/no one outside this organization matches/i)).toBeVisible()
+  })
+
+  it('says when everyone in the workspace is already a member', async () => {
+    server.use(
+      orgs([acme]),
+      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      candidates([]),
+    )
+    renderApp(['/orgs/acme/members'])
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: /add member/i }))
+    expect(await screen.findByText(/everyone in your workspace is already a member/i)).toBeVisible()
   })
 
   it('closes the add-member dialog on cancel without calling the API', async () => {
@@ -127,6 +176,7 @@ describe('MembersPage', () => {
     server.use(
       orgs([acme]),
       http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      candidates([grace]),
       http.post('/api/orgs.addMember', () => {
         called = true
         return HttpResponse.json({ ok: true, member: grace })
@@ -135,16 +185,18 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
-    await u.click(await screen.findByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByLabelText('Email')).not.toBeInTheDocument())
+    await u.click(await screen.findByRole('radio', { name: /Grace Hopper/ }))
+    await u.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('radio')).not.toBeInTheDocument())
     expect(called).toBe(false)
   })
 
-  it('does not call the API when the email is empty', async () => {
+  it('does not call the API when nobody is picked', async () => {
     let called = false
     server.use(
       orgs([acme]),
       http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      candidates([grace]),
       http.post('/api/orgs.addMember', () => {
         called = true
         return HttpResponse.json({ ok: true, member: grace })
@@ -153,18 +205,20 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
-    await u.click(await screen.findByRole('button', { name: 'Add' }))
-    expect(await screen.findByText(/email is required/i)).toBeInTheDocument()
+    await screen.findByRole('radio', { name: /Grace Hopper/ })
+    await u.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/pick someone to add/i)).toBeInTheDocument()
     expect(called).toBe(false)
   })
 
   it.each([
-    ['user_not_found', /no account.*email/i],
+    ['user_not_found', /can no longer be added/i],
     ['already_member', /already a member/i],
-  ])('shows %s next to the email field and keeps the input', async (code, message) => {
+  ])('shows %s in the dialog and keeps the pick', async (code, message) => {
     server.use(
       orgs([acme]),
       http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      candidates([grace]),
       http.post('/api/orgs.addMember', () =>
         HttpResponse.json({ ok: false, error: code, message: 'x', details: null }, { status: 409 }),
       ),
@@ -172,13 +226,12 @@ describe('MembersPage', () => {
     renderApp(['/orgs/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
-    const email = await screen.findByLabelText('Email')
-    await u.type(email, 'grace@navy.mil')
+    const pick = await screen.findByRole('radio', { name: /Grace Hopper/ })
+    await u.click(pick)
     await u.click(screen.getByRole('button', { name: 'Add' }))
 
-    const error = await screen.findByText(message)
-    expect(email).toHaveAccessibleDescription(error.textContent ?? '')
-    expect(email).toHaveValue('grace@navy.mil')
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(pick).toBeChecked()
     expect(screen.getAllByRole('row', { hidden: true })).toHaveLength(2)
   })
 

@@ -3,10 +3,14 @@ import { z } from 'zod'
 export const ROLES = ['owner', 'contributor', 'viewer'] as const
 
 export const addMemberSchema = z.object({
-  email: z.string().trim().min(1, 'Email is required').email('Enter a valid email address'),
+  /** The picked person. */
+  user_id: z.string().min(1, 'Pick someone to add'),
   role: z.enum(ROLES),
 })
 export type AddMemberValues = z.infer<typeof addMemberSchema>
+
+// Mirrors the backend's orgs.listCandidates search bound.
+export const CANDIDATE_SEARCH_MAX = 200
 
 // Mirrors the backend's orgs.setMemberWipLimit bounds (the server has the final say).
 export const WIP_LIMIT_MIN = 1

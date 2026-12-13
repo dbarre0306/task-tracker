@@ -88,14 +88,12 @@ async def ensure_org(owner: UserDTO, name: str = ORG_NAME, slug: str = ORG_SLUG)
         return created.org.id
 
 
-async def ensure_member(owner: UserDTO, org_id: uuid.UUID, email: str, role: Role) -> None:
+async def ensure_member(owner: UserDTO, org_id: uuid.UUID, user: UserDTO, role: Role) -> None:
     async with get_sessionmaker()() as session:
         uow = AddMemberUnitOfWork(session)
-        user = await uow.get_user_by_email(email)
-        assert user is not None
         if await uow.memberships.get(user.id, org_id) is not None:
             return
-        await add_member.handle(add_member.AddMember(org_id, email, role), Actor(owner.id), uow)
+        await add_member.handle(add_member.AddMember(org_id, user.id, role), Actor(owner.id), uow)
         await session.commit()
 
 
@@ -106,7 +104,7 @@ async def seed() -> None:
 
     for email, role in ACCOUNTS:
         if role is not None and role is not Role.OWNER:
-            await ensure_member(owner, org_id, email, role)
+            await ensure_member(owner, org_id, users[email], role)
     print(f"Seeded {len(ACCOUNTS)} accounts and org '{ORG_NAME}'.")
 
 

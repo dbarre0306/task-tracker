@@ -19,17 +19,12 @@ async def _create(c: AsyncClient, user: AuthedUser, name: str, slug: str) -> str
     return str(r.json()["org"]["id"])
 
 
-async def _email_of(c: AsyncClient, user: AuthedUser) -> str:
-    r = await c.get("/api/users.me", headers=user.headers)
-    return str(r.json()["user"]["email"])
-
-
 async def _add(
-    c: AsyncClient, actor: AuthedUser, org_id: str, email: str, role: str = "contributor"
+    c: AsyncClient, actor: AuthedUser, org_id: str, user_id: object, role: str = "contributor"
 ) -> Response:
     return await c.post(
         "/api/orgs.addMember",
-        json={"org_id": org_id, "email": email, "role": role},
+        json={"org_id": org_id, "user_id": str(user_id), "role": role},
         headers=actor.headers,
     )
 
@@ -62,17 +57,17 @@ async def test_owner_adds_an_existing_user_with_the_chosen_role(
     owner = await register_and_login(db_client)
     newcomer = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
-    email = await _email_of(db_client, newcomer)
 
-    r = await _add(db_client, owner, org_id, email, role)
+    r = await _add(db_client, owner, org_id, newcomer.id, role)
 
     assert r.status_code == 200
     member = r.json()["member"]
-    assert (member["user_id"], member["email"], member["role"]) == (
+    assert (member["user_id"], member["full_name"], member["role"]) == (
         str(newcomer.id),
-        email,
+        "Al",
         role,
     )
+    assert "@example.com" in member["email"]
     listed = await db_client.get(
         "/api/orgs.listMembers", params={"org_id": org_id}, headers=owner.headers
     )
@@ -90,7 +85,7 @@ async def test_only_owners_may_add(db_client: AsyncClient, role: Role) -> None:
     org_id = await _create(db_client, owner, "Acme", "acme")
     await _join(org_id, other, role)
 
-    r = await _add(db_client, other, org_id, await _email_of(db_client, newcomer))
+    r = await _add(db_client, other, org_id, newcomer.id)
 
     assert r.status_code == 403
     assert r.json()["error"] == "permission_denied"
@@ -106,26 +101,25 @@ async def test_non_member_and_unknown_org_are_identical_404s(db_client: AsyncCli
     outsider = await register_and_login(db_client)
     newcomer = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
-    email = await _email_of(db_client, newcomer)
 
-    foreign = await _add(db_client, outsider, org_id, email)
-    unknown = await _add(db_client, outsider, str(uuid.uuid4()), email)
+    foreign = await _add(db_client, outsider, org_id, newcomer.id)
+    unknown = await _add(db_client, outsider, str(uuid.uuid4()), newcomer.id)
 
     assert foreign.status_code == unknown.status_code == 404
     assert foreign.json() == unknown.json()
     assert foreign.json()["error"] == "not_found"
 
 
-async def test_unknown_email_is_a_clear_error_and_adds_nobody(db_client: AsyncClient) -> None:
+async def test_unknown_user_is_a_clear_error_and_adds_nobody(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
 
-    r = await _add(db_client, owner, org_id, "nobody@example.com")
+    r = await _add(db_client, owner, org_id, uuid.uuid4())
 
     assert r.status_code == 409
     body = r.json()
     assert body["error"] == "user_not_found"
-    assert body["message"] == "No user has that email address."
+    assert body["message"] == "No such user in this workspace."
     listed = await db_client.get(
         "/api/orgs.listMembers", params={"org_id": org_id}, headers=owner.headers
     )
@@ -141,8 +135,8 @@ async def test_adding_an_existing_member_is_a_clear_error_and_changes_nothing(
     org_id = await _create(db_client, owner, "Acme", "acme")
     await _join(org_id, other, Role.VIEWER)
 
-    r = await _add(db_client, owner, org_id, await _email_of(db_client, other), role)
-    owner_again = await _add(db_client, owner, org_id, await _email_of(db_client, owner), role)
+    r = await _add(db_client, owner, org_id, other.id, role)
+    owner_again = await _add(db_client, owner, org_id, owner.id, role)
 
     assert r.status_code == owner_again.status_code == 409
     assert r.json()["error"] == owner_again.json()["error"] == "already_member"
@@ -159,7 +153,7 @@ async def test_adding_an_existing_member_is_a_clear_error_and_changes_nothing(
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
         "/api/orgs.addMember",
-        json={"org_id": str(uuid.uuid4()), "email": "a@example.com", "role": "contributor"},
+        json={"org_id": str(uuid.uuid4()), "user_id": str(uuid.uuid4()), "role": "contributor"},
     )
     assert r.status_code == 401
 
@@ -167,7 +161,7 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
 async def test_unknown_role_is_422(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
-    r = await _add(db_client, owner, org_id, "a@example.com", "boss")
+    r = await _add(db_client, owner, org_id, owner.id, "boss")
     assert r.status_code == 422
 
 
@@ -175,10 +169,9 @@ async def test_adding_is_audited_and_a_rejected_add_is_not(db_client: AsyncClien
     owner = await register_and_login(db_client)
     newcomer = await register_and_login(db_client)
     org_id = await _create(db_client, owner, "Acme", "acme")
-    email = await _email_of(db_client, newcomer)
 
-    await _add(db_client, owner, org_id, email, "viewer")
-    duplicate = await _add(db_client, owner, org_id, email, "owner")
+    await _add(db_client, owner, org_id, newcomer.id, "viewer")
+    duplicate = await _add(db_client, owner, org_id, newcomer.id, "owner")
 
     assert duplicate.status_code == 409
     assert await _member_audit(org_id) == [

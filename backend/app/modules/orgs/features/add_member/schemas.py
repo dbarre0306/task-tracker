@@ -1,15 +1,14 @@
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.shared.domain.permissions import Role
 from app.shared.http.rpc import OkResponse, RpcRequest
-from app.shared.http.schemas import ValidEmail
 
 
 class OrgsAddMemberRequest(RpcRequest):
     org_id: uuid.UUID
-    email: ValidEmail = Field(max_length=254)
+    user_id: uuid.UUID
     role: Role
 
 

@@ -45,9 +45,9 @@ class RegisterUnitOfWork(UnitOfWork):
         return await create_org(self, owner_id, name, slug)
 
     async def add_member(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, email: str, role: Role
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, user_id: uuid.UUID, role: Role
     ) -> None:
-        await add_member(self, actor_id, org_id, email, role)
+        await add_member(self, actor_id, org_id, user_id, role)
 
     async def create_project(
         self, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str

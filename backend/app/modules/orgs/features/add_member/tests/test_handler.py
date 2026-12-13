@@ -9,7 +9,7 @@ from app.modules.orgs.domain.organization import Organization
 from app.modules.orgs.features.add_member import handler
 from app.modules.orgs.features.add_member.handler import AddMember
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork
-from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
+from app.modules.users.features.get_user.local_endpoint import UserDTO
 from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, PermissionDenied
 from app.shared.domain.permissions import Action, Role
@@ -54,11 +54,11 @@ class OrgsIn:
         return Organization("Org", "org", self._workspace_id, id=org_id)
 
 
-def _fake_get_user_by_email(*dtos: UserDTO):  # type: ignore[no-untyped-def]
-    async def get_user_by_email(email: str) -> UserDTO | None:
-        return next((d for d in dtos if d.email == email), None)
+def _fake_get_user(*dtos: UserDTO):  # type: ignore[no-untyped-def]
+    async def get_user(user_id: uuid.UUID) -> UserDTO | None:
+        return next((d for d in dtos if d.id == user_id), None)
 
-    return get_user_by_email
+    return get_user
 
 
 def _ann() -> UserDTO:
@@ -79,28 +79,28 @@ async def test_adds_the_user_with_the_chosen_role() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=Recorder(),
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(ann),
+        get_user=_fake_get_user(ann),
     )
 
-    member = await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
+    member = await handler.handle(AddMember(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
     assert member == OrgMember(ann.id, "ann@x.com", "Ann", Role.VIEWER, 3)
     [added] = memberships.added
     assert (added.user_id, added.org_id, added.role) == (ann.id, org_id, Role.VIEWER)
 
 
-async def test_unknown_email_adds_nobody() -> None:
+async def test_unknown_user_adds_nobody() -> None:
     memberships = FakeMemberships()
     uow = fake_uow(
         AddMemberUnitOfWork,
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=Recorder(),
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(),
+        get_user=_fake_get_user(),
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.CONTRIBUTOR), ACTOR, uow)
+        await handler.handle(AddMember(uuid.uuid4(), uuid.uuid4(), Role.CONTRIBUTOR), ACTOR, uow)
 
     assert exc.value.code == "user_not_found"
     assert memberships.added == []
@@ -120,11 +120,11 @@ async def test_user_of_another_workspace_is_not_found() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=Recorder(),
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(stranger),
+        get_user=_fake_get_user(stranger),
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), ACTOR, uow)
+        await handler.handle(AddMember(uuid.uuid4(), stranger.id, Role.VIEWER), ACTOR, uow)
 
     assert exc.value.code == "user_not_found"
     assert memberships.added == []
@@ -138,12 +138,12 @@ async def test_existing_member_is_rejected_and_keeps_their_role() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=Recorder(),
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(ann),
+        get_user=_fake_get_user(ann),
     )
-    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
+    await handler.handle(AddMember(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(AddMember(org_id, "ann@x.com", Role.OWNER), ACTOR, uow)
+        await handler.handle(AddMember(org_id, ann.id, Role.OWNER), ACTOR, uow)
 
     assert exc.value.code == "already_member"
     [only] = memberships.added
@@ -158,11 +158,11 @@ async def test_member_of_another_org_can_be_added() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=Recorder(),
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(ann),
+        get_user=_fake_get_user(ann),
     )
-    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), ACTOR, uow)
+    await handler.handle(AddMember(uuid.uuid4(), ann.id, Role.VIEWER), ACTOR, uow)
 
-    await handler.handle(AddMember(uuid.uuid4(), "ann@x.com", Role.VIEWER), ACTOR, uow)
+    await handler.handle(AddMember(uuid.uuid4(), ann.id, Role.VIEWER), ACTOR, uow)
 
     assert len(memberships.added) == 2
 
@@ -175,10 +175,10 @@ async def test_records_who_added_whom_with_which_role() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=recorder,
         memberships=memberships,
-        get_user_by_email=_fake_get_user_by_email(ann),
+        get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(AddMember(org_id, "ann@x.com", Role.VIEWER), ACTOR, uow)
+    await handler.handle(AddMember(org_id, ann.id, Role.VIEWER), ACTOR, uow)
 
     [added] = memberships.added
     assert recorder.calls == [
@@ -200,11 +200,11 @@ async def test_rejected_add_records_nothing() -> None:
         organizations=OrgsIn(WORKSPACE_ID),
         record_entry=recorder,
         memberships=FakeMemberships(),
-        get_user_by_email=_fake_get_user_by_email(),
+        get_user=_fake_get_user(),
     )
 
     with pytest.raises(DomainValidationError):
-        await handler.handle(AddMember(uuid.uuid4(), "nobody@x.com", Role.CONTRIBUTOR), ACTOR, uow)
+        await handler.handle(AddMember(uuid.uuid4(), uuid.uuid4(), Role.CONTRIBUTOR), ACTOR, uow)
 
     assert recorder.calls == []
 
@@ -222,6 +222,6 @@ async def test_denied_actor_is_rejected_before_anything_else(
     uow = fake_uow(AddMemberUnitOfWork)  # no fakes: any repository access would fail
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(AddMember(org_id, "a@x.com", Role.VIEWER), actor, uow)
+        await handler.handle(AddMember(org_id, uuid.uuid4(), Role.VIEWER), actor, uow)
 
     assert spy.calls == [(actor, Action.ORG_MANAGE, org_id)]

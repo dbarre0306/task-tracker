@@ -1,11 +1,12 @@
 import { UserPlus } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import { toast } from 'sonner'
-import { useOrgsAddMemberMutation } from '@/api/enhanced'
+import { useOrgsAddMemberMutation, useOrgsListCandidatesQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
-import { FormField } from '@/components/forms/FormField'
+import type { CandidateOut } from '@/api/generated'
+import { SearchBox } from '@/components/SearchBox'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,14 +17,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { addMemberSchema, ROLES, type AddMemberValues } from './schemas'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+import { addMemberSchema, CANDIDATE_SEARCH_MAX, ROLES, type AddMemberValues } from './schemas'
 
 interface DialogProps {
   orgId: string
   orgName: string
 }
 
-/** Owner-only dialog: add an existing user to the org by email, with the role they get. */
+/** Owner-only dialog: pick someone of the workspace who is not in the org, and their role. */
 export function AddMemberDialog({ orgId, orgName }: DialogProps) {
   const [open, setOpen] = useState(false)
   return (
@@ -36,7 +39,7 @@ export function AddMemberDialog({ orgId, orgName }: DialogProps) {
         <DialogHeader>
           <DialogTitle>Add member</DialogTitle>
           <DialogDescription>
-            Add an existing user to {orgName} by the email address of their account.
+            Pick someone from your workspace to add to {orgName}.
           </DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
@@ -52,16 +55,16 @@ interface FormProps {
 }
 
 function AddMemberForm({ orgId, onDone }: FormProps) {
+  const [search, setSearch] = useState('')
   const [addMember, { isLoading }] = useOrgsAddMemberMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
-    setError,
     formState: { errors },
   } = useForm<AddMemberValues>({
     resolver: zodResolver(addMemberSchema),
-    defaultValues: { email: '', role: 'contributor' },
+    defaultValues: { user_id: '', role: 'contributor' },
   })
 
   const onSubmit = async (values: AddMemberValues) => {
@@ -73,31 +76,33 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
       onDone()
       toast.success(`Added ${member.full_name}`)
     } catch (err) {
-      const { status, code } = apiError(err)
-      if (code === 'user_not_found') {
-        setError('email', { message: 'No account exists for that email address' })
-      } else if (code === 'already_member') {
-        setError('email', { message: 'That person is already a member' })
-      } else if (status === 429 || code === 'ratelimited') {
-        setFormError('Too many attempts. Try again in a minute.')
-      } else {
-        setFormError('Something went wrong. Please try again.')
-      }
+      setFormError(addMemberMessage(apiError(err)))
     }
   }
 
+  const pickError = errors.user_id?.message
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-      <div>
-        <FormField
-          id="member-email"
-          label="Email"
-          type="email"
-          autoComplete="off"
-          error={errors.email?.message}
-          {...register('email')}
+      <fieldset
+        className="flex min-w-0 flex-col gap-2"
+        aria-describedby={pickError ? 'member-pick-error' : undefined}
+      >
+        <legend className="mb-2 text-sm font-medium">Person</legend>
+        <SearchBox
+          search={search}
+          onSearch={setSearch}
+          label="Search people"
+          placeholder="Search by name or email"
+          maxLength={CANDIDATE_SEARCH_MAX}
+          className="w-full"
         />
-      </div>
+        <CandidateList orgId={orgId} search={search} radio={register('user_id')} />
+        {pickError && (
+          <p id="member-pick-error" role="alert" className="text-sm text-destructive">
+            {pickError}
+          </p>
+        )}
+      </fieldset>
       <div className="flex flex-col gap-2">
         <Label htmlFor="member-role">Role</Label>
         <select
@@ -127,4 +132,78 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
       </DialogFooter>
     </form>
   )
+}
+
+interface ListProps {
+  orgId: string
+  search: string
+  /** react-hook-form's `register('user_id')`, spread onto each radio. */
+  radio: UseFormRegisterReturn<'user_id'>
+}
+
+/** The workspace's people who are not in the org yet, matching the search, as radios. */
+function CandidateList({ orgId, search, radio }: ListProps) {
+  const { data, isLoading, isError } = useOrgsListCandidatesQuery({ orgId, search })
+
+  if (isLoading) return <Skeleton className="h-24 w-full" />
+  if (isError || !data) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        Could not load people.
+      </p>
+    )
+  }
+  if (data.candidates.length === 0) {
+    return (
+      <p className="py-3 text-sm text-muted-foreground">
+        {search
+          ? `No one outside this organization matches “${search}”.`
+          : 'Everyone in your workspace is already a member.'}
+      </p>
+    )
+  }
+  return (
+    <>
+      <div className="max-h-64 overflow-y-auto rounded-lg border p-1">
+        {data.candidates.map((candidate) => (
+          <CandidateOption key={candidate.user_id} candidate={candidate} radio={radio} />
+        ))}
+      </div>
+      {data.has_more && (
+        <p className="text-sm text-muted-foreground">
+          Showing the first {data.candidates.length}. Search to find someone else.
+        </p>
+      )}
+    </>
+  )
+}
+
+function CandidateOption({
+  candidate,
+  radio,
+}: {
+  candidate: CandidateOut
+  radio: UseFormRegisterReturn<'user_id'>
+}) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm',
+        'hover:bg-muted has-checked:bg-muted',
+      )}
+    >
+      <input type="radio" value={candidate.user_id} className="accent-primary" {...radio} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{candidate.full_name}</span>
+        <span className="truncate text-muted-foreground">{candidate.email}</span>
+      </span>
+    </label>
+  )
+}
+
+function addMemberMessage({ status, code }: { status?: number; code?: string }): string {
+  if (code === 'already_member') return 'That person is already a member.'
+  if (code === 'user_not_found') return 'That person can no longer be added.'
+  if (status === 429 || code === 'ratelimited') return 'Too many attempts. Try again in a minute.'
+  return 'Something went wrong. Please try again.'
 }

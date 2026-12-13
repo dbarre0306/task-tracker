@@ -118,6 +118,19 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    orgsListCandidates: build.query<
+      OrgsListCandidatesApiResponse,
+      OrgsListCandidatesApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/orgs.listCandidates`,
+        params: {
+          org_id: queryArg.orgId,
+          search: queryArg.search,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     orgsListMembers: build.query<
       OrgsListMembersApiResponse,
       OrgsListMembersApiArg
@@ -456,6 +469,13 @@ export type OrgsListApiArg = {
   cursor?: string;
   limit?: number;
 };
+export type OrgsListCandidatesApiResponse =
+  /** status 200 Successful Response */ OrgsListCandidatesResponse;
+export type OrgsListCandidatesApiArg = {
+  orgId: string;
+  search?: string;
+  limit?: number;
+};
 export type OrgsListMembersApiResponse =
   /** status 200 Successful Response */ OrgsListMembersResponse;
 export type OrgsListMembersApiArg = {
@@ -756,9 +776,9 @@ export type OrgsAddMemberResponse = {
   ok?: true;
 };
 export type OrgsAddMemberRequest = {
-  email: string;
   org_id: string;
   role: Role;
+  user_id: string;
 };
 export type OrgsChangeMemberRoleResponse = {
   member: MemberOut;
@@ -796,6 +816,16 @@ export type OrgsListResponse = {
   ok?: true;
   orgs: OrgOut[];
   response_metadata: ResponseMetadata;
+};
+export type CandidateOut = {
+  email: string;
+  full_name: string;
+  user_id: string;
+};
+export type OrgsListCandidatesResponse = {
+  candidates: CandidateOut[];
+  has_more: boolean;
+  ok?: true;
 };
 export type OrgsListMembersResponse = {
   members: MemberOut[];
@@ -1212,6 +1242,7 @@ export const {
   useOrgsCreateMutation,
   useOrgsInfoQuery,
   useOrgsListQuery,
+  useOrgsListCandidatesQuery,
   useOrgsListMembersQuery,
   useOrgsRemoveMemberMutation,
   useOrgsSetMemberWipLimitMutation,

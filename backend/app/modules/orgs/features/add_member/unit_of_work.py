@@ -7,7 +7,7 @@ from app.modules.orgs.persistence.repositories import (
     SqlMembershipRepository,
     SqlOrganizationRepository,
 )
-from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO, get_user_by_email
+from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user
 from app.persistence.authorization import AuthUnitOfWork
 from app.persistence.unit_of_work import uow_dependency
 
@@ -21,8 +21,8 @@ class AddMemberUnitOfWork(AuthUnitOfWork):
     def memberships(self) -> MembershipRepository:
         return self.repo(SqlMembershipRepository)
 
-    async def get_user_by_email(self, email: str) -> UserDTO | None:
-        return await get_user_by_email(self, email)
+    async def get_user(self, user_id: uuid.UUID) -> UserDTO | None:
+        return await get_user(self, user_id)
 
     async def record_entry(
         self,

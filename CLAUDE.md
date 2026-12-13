@@ -149,7 +149,8 @@ sits above `audit` because its management slices are audited); `.importlinter` (
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
-`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.list`, `orgs.info`, `projects.list`,
+`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.listCandidates` (the workspace's
+people not in the org, for the Add member picker), `orgs.list`, `orgs.info`, `projects.list`,
 `projects.get`, `tags.list`, `comments.list`, `webhooks.list`, `webhooks.deliveries` and
 `audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
 to its actor's name).
@@ -175,7 +176,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
-  `members` (with each member's WIP-limit field), `projects`: the project list with search, sort, create, rename and delete (a
+  `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog, and its tag picker (`TaskTags`: ticks are kept until Save sends
   them in one `tasks.setTags`, so an inactive tag unticked by mistake can be ticked again; Edit

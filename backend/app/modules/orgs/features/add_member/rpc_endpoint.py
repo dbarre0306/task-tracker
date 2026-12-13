@@ -20,7 +20,9 @@ async def orgs_add_member(
     uow: AddMemberUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> OrgsAddMemberResponse:
-    member = await handler.handle(handler.AddMember(body.org_id, body.email, body.role), actor, uow)
+    member = await handler.handle(
+        handler.AddMember(body.org_id, body.user_id, body.role), actor, uow
+    )
     return OrgsAddMemberResponse(
         member=MemberOut(
             user_id=member.user_id,

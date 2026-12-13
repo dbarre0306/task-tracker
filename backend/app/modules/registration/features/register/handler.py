@@ -58,7 +58,7 @@ async def set_up_sample_org(
     """Create the org owned by the visitor, add its people and fill its projects with tasks."""
     org_id = await uow.create_org(owner.id, spec.name, spec.slug)
     for member in members:
-        await uow.add_member(owner.id, org_id, member.email, member.role)
+        await uow.add_member(owner.id, org_id, users[member.email].id, member.role)
     workers = [owner.id] + [users[m.email].id for m in members if m.role is not Role.VIEWER]
     for project in spec.projects:
         project_id = await uow.create_project(owner.id, org_id, project.name, project.key)

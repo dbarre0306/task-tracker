@@ -64,8 +64,10 @@ class FakeLocalEndpoints:
         return org_id
 
     async def add_member(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, email: str, role: Role
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, user_id: uuid.UUID, role: Role
     ) -> None:
+        # Kept by email, which is what the tests know the teammates by.
+        [email] = [e for e, u in self.users.items() if u.id == user_id]
         self.members.append((actor_id, org_id, email, role))
 
     async def create_project(

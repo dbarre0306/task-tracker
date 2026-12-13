@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 /** How long typing pauses before the search is applied. */
 export const SEARCH_DELAY_MS = 300
@@ -13,10 +14,11 @@ interface Props {
   placeholder: string
   /** The longest search the server accepts. */
   maxLength: number
+  className?: string
 }
 
 /** A search box that applies what is typed, trimmed, once typing pauses. */
-export function SearchBox({ search, onSearch, label, placeholder, maxLength }: Props) {
+export function SearchBox({ search, onSearch, label, placeholder, maxLength, className }: Props) {
   const [draft, setDraft] = useState(search)
   const [applied, setApplied] = useState(search)
   // The address changed by itself (Clear filters, back button): show its search. A change that
@@ -45,7 +47,7 @@ export function SearchBox({ search, onSearch, label, placeholder, maxLength }: P
       type="search"
       aria-label={label}
       placeholder={placeholder}
-      className="w-72 max-w-full"
+      className={cn('w-72 max-w-full', className)}
       maxLength={maxLength}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}

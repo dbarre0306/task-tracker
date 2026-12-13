@@ -9,6 +9,8 @@ export const api = generatedApi.enhanceEndpoints({
     orgsInfo: { providesTags: ['Orgs'] },
     orgsCreate: { invalidatesTags: ['Orgs'] },
     orgsListMembers: { providesTags: ['Members'] },
+    // Adding or removing a member changes who can still be added.
+    orgsListCandidates: { providesTags: ['Members'] },
     orgsAddMember: { invalidatesTags: ['Members'] },
     orgsChangeMemberRole: { invalidatesTags: ['Members'] },
     orgsRemoveMember: { invalidatesTags: ['Members'] },
@@ -89,6 +91,7 @@ export const {
   useOrgsInfoQuery,
   useOrgsCreateMutation,
   useOrgsListMembersQuery,
+  useOrgsListCandidatesQuery,
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,
   useOrgsRemoveMemberMutation,

@@ -40,7 +40,7 @@ and a password:
   visitor's own is swapped for a spare.
 - **The wall.** Every user and org belongs to one workspace. Org slugs are unique per workspace,
   and `orgs.addMember` only finds people of the org's workspace (anyone else is the same
-  `user_not_found` as an unknown address).
+  `user_not_found` as an unknown user id).
 - **Seeds.** `make seed` puts the test accounts (`owner@test.com` and friends, password
   `xxxxxxxx`) in the "Test" workspace and signs up a demo visitor: `amorgan@demo.test`.
 
@@ -72,11 +72,12 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
 Users belong to organizations (`orgs.create`, `orgs.list`, `orgs.info`) with one role per
 membership: `owner`, `contributor` or `viewer`. Owners manage the team:
 
-- **Methods.** `orgs.listMembers` (a `GET`), `orgs.addMember` (by email, for someone who already has
-  an account, with the role to give), `orgs.changeMemberRole`, `orgs.setMemberWipLimit` and
-  `orgs.removeMember`.
-- **Owners only.** Contributors and viewers get `permission_denied` from all five.
-- **Clear errors.** Adding an unknown email fails with `user_not_found`, and adding someone who is
+- **Methods.** `orgs.listMembers` and `orgs.listCandidates` (`GET`s; the second lists the
+  workspace's people not in the org yet, searchable by name or email, for the Add member picker),
+  `orgs.addMember` (by `user_id`, for someone of the workspace, with the role to give),
+  `orgs.changeMemberRole`, `orgs.setMemberWipLimit` and `orgs.removeMember`.
+- **Owners only.** Contributors and viewers get `permission_denied` from all six.
+- **Clear errors.** Adding an unknown user fails with `user_not_found`, and adding someone who is
   already a member with `already_member`. Demoting or removing the only owner fails with
   `last_owner`, so an organization always keeps at least one owner.
 - **Audit trail.** Each change records who did what to whom (`org.member_added`,
