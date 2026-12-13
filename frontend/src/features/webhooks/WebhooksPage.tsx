@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { History, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 import { useOrgsListQuery, useWebhooksListQuery } from '@/api/enhanced'
@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
+import type { WebhooksOutletContext } from './DeliveryLogSheet'
 import { DeleteWebhookDialog } from './DeleteWebhookDialog'
+import { EnableWebhookButton } from './EnableWebhookButton'
 import { EVENT_LABELS } from './events'
 import { RegisterWebhookDialog } from './RegisterWebhookDialog'
 import { SecretDialog } from './SecretDialog'
@@ -104,7 +106,7 @@ function Webhooks({ orgId, orgName }: { orgId: string; orgName: string }) {
       />
       <SecretDialog secret={secret} onClose={() => setSecret(null)} />
       <DeleteWebhookDialog webhook={deleting} onClose={() => setDeleting(null)} />
-      <Outlet />
+      <Outlet context={{ orgId } satisfies WebhooksOutletContext} />
     </section>
   )
 }
@@ -131,6 +133,15 @@ function WebhookRow({ webhook: w, onDelete }: RowProps) {
         <WebhookStatus webhook={w} />
       </td>
       <td className={cn(TD, 'py-1 text-right align-middle whitespace-nowrap')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Deliveries for ${w.url}`}
+          render={<Link to={w.id} />}
+        >
+          <History aria-hidden />
+          Deliveries
+        </Button>
         <RowActionButton
           icon={Trash2}
           tooltip="Delete"
@@ -142,15 +153,19 @@ function WebhookRow({ webhook: w, onDelete }: RowProps) {
   )
 }
 
-/** Active, or Disabled with the worker's reason (a webhook it turned off after failures). */
+/**
+ * Active, or Disabled with the worker's reason (a webhook it turned off after failures) and a
+ * button to turn it back on.
+ */
 function WebhookStatus({ webhook: w }: { webhook: WebhookListItemOut }) {
   if (w.is_active) return <span className="text-sm">Active</span>
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col items-start gap-1">
       <span className="text-sm font-medium text-destructive">Disabled</span>
       {w.disabled_reason && (
         <span className="text-xs text-muted-foreground">{w.disabled_reason}</span>
       )}
+      <EnableWebhookButton webhookId={w.id} label={`Enable ${w.url}`} />
     </div>
   )
 }

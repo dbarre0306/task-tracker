@@ -30,6 +30,8 @@ export const api = generatedApi.enhanceEndpoints({
     webhooksList: { providesTags: ['Webhooks'] },
     webhooksRegister: { invalidatesTags: ['Webhooks'] },
     webhooksDelete: { invalidatesTags: ['Webhooks'] },
+    webhooksDeliveries: { providesTags: ['WebhookDeliveries'] },
+    webhooksEnable: { invalidatesTags: ['Webhooks', 'WebhookDeliveries'] },
     tasksList: { providesTags: ['Tasks'] },
     tasksGetByKey: { providesTags: ['Tasks'] },
     tasksCreate: { invalidatesTags: ['Tasks'] },
@@ -97,4 +99,6 @@ export const {
   useWebhooksListQuery,
   useWebhooksRegisterMutation,
   useWebhooksDeleteMutation,
+  useWebhooksDeliveriesQuery,
+  useWebhooksEnableMutation,
 } = api
