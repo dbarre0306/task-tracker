@@ -16,8 +16,26 @@ class WebhookRepository(Protocol):
         """The webhook, unless it doesn't exist or is deleted."""
         ...
 
+    async def reset_failures(self, webhook_id: uuid.UUID) -> None:
+        """A delivery got through: the run of failed deliveries starts over."""
+        ...
+
+    async def count_failure(self, webhook_id: uuid.UUID) -> int:
+        """One more delivery failed for good; returns the run of failures so far. Atomic, so
+        deliveries failing at once in several workers are each counted."""
+        ...
+
+    async def disable(self, webhook_id: uuid.UUID, now: datetime, reason: str) -> bool:
+        """Turn off a live, active webhook; False when it already was off or is deleted, so
+        only one caller goes on to cancel its pending deliveries."""
+        ...
+
 
 class DeliveryRepository(Protocol):
+    async def lock(self, delivery_id: uuid.UUID) -> WebhookDelivery | None:
+        """The delivery, locked until the transaction ends, to record an attempt on it."""
+        ...
+
     async def add(self, delivery: WebhookDelivery) -> None:
         """Persist the delivery so rows that refer to it can follow."""
         ...

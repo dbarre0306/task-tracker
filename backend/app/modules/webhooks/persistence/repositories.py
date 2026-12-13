@@ -34,6 +34,39 @@ class SqlWebhookRepository:
         stmt = select(Webhook).where(webhooks.c.id == webhook_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def reset_failures(self, webhook_id: uuid.UUID) -> None:
+        stmt = (
+            update(webhooks)
+            .where(webhooks.c.id == webhook_id, webhooks.c.consecutive_failures != 0)
+            .values(consecutive_failures=0)
+        )
+        await self._session.execute(stmt)
+
+    async def count_failure(self, webhook_id: uuid.UUID) -> int:
+        # One statement, not read-then-write: concurrent failures queue on the row lock and
+        # each sees the count the one before it left.
+        stmt = (
+            update(webhooks)
+            .where(webhooks.c.id == webhook_id)
+            .values(consecutive_failures=webhooks.c.consecutive_failures + 1)
+            .returning(webhooks.c.consecutive_failures)
+        )
+        failures: int = (await self._session.execute(stmt)).scalar_one()
+        return failures
+
+    async def disable(self, webhook_id: uuid.UUID, now: datetime, reason: str) -> bool:
+        stmt = (
+            update(webhooks)
+            .where(
+                webhooks.c.id == webhook_id,
+                webhooks.c.is_active.is_(True),
+                webhooks.c.deleted_at.is_(None),
+            )
+            .values(is_active=False, disabled_at=now, disabled_reason=reason)
+        )
+        result = await self._session.execute(stmt)
+        return result.rowcount == 1  # type: ignore[attr-defined, no-any-return]
+
 
 class SqlDeliveryRepository:
     def __init__(self, session: AsyncSession) -> None:
@@ -42,6 +75,15 @@ class SqlDeliveryRepository:
     async def add(self, delivery: WebhookDelivery) -> None:
         self._session.add(delivery)
         await self._session.flush()
+
+    async def lock(self, delivery_id: uuid.UUID) -> WebhookDelivery | None:
+        stmt = (
+            select(WebhookDelivery)
+            .where(webhook_deliveries.c.id == delivery_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def cancel_pending(self, webhook_id: uuid.UUID, reason: str) -> int:
         stmt = (

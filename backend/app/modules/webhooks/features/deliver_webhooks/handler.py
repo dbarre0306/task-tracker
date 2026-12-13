@@ -1,10 +1,17 @@
-"""The worker's steps, free of HTTP and SQL: claim deliveries to send (here), then record each
+"""The worker's steps, free of HTTP and SQL: claim deliveries to send, then record each
 result. `worker.py` runs them in their own transactions with the sends in between."""
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from app.modules.webhooks.domain.claim import Claimed, DueDelivery
-from app.modules.webhooks.domain.webhook_delivery import CANCELLED_DELETED, CANCELLED_DISABLED
+from app.modules.webhooks.domain.claim import Claimed, DueDelivery, SendResult
+from app.modules.webhooks.domain.webhook import AUTO_DISABLED_REASON, should_auto_disable
+from app.modules.webhooks.domain.webhook_delivery import (
+    CANCELLED_DELETED,
+    CANCELLED_DISABLED,
+    DeliveryStatus,
+    WebhookDelivery,
+)
 from app.modules.webhooks.features.deliver_webhooks.unit_of_work import (
     DeliverWebhooksUnitOfWork,
 )
@@ -61,3 +68,44 @@ async def claim(
         )
         for d in sendable
     ]
+
+
+def is_still_our_claim(delivery: WebhookDelivery, result: SendResult) -> bool:
+    """Whether the row is still in flight under the lease this attempt was sent with. If not,
+    another worker reclaimed it after the lease ran out, or it was cancelled meanwhile, and
+    this late result must not overwrite what happened since."""
+    return (
+        delivery.status == DeliveryStatus.IN_FLIGHT
+        and delivery.next_attempt_at == result.lease_until
+    )
+
+
+async def record(
+    result: SendResult,
+    uow: DeliverWebhooksUnitOfWork,
+    now: datetime,
+    delays: Sequence[timedelta],
+) -> None:
+    """Save one attempt's outcome; the caller commits, one result per transaction.
+
+    A success ends the webhook's run of failures. A failure schedules the next retry from
+    `delays`; once none is left the delivery is `failed` and counts toward the webhook's run.
+    The delivery that makes the run reach the limit disables the webhook (only an owner turns
+    it back on) and cancels its other pending deliveries.
+    """
+    delivery = await uow.deliveries.lock(result.delivery_id)
+    if delivery is None or not is_still_our_claim(delivery, result):
+        return
+    if result.ok:
+        delivery.record_success()
+        await uow.webhooks.reset_failures(delivery.webhook_id)
+        return
+    exhausted = delivery.record_failure(now, result.error or "unknown error", delays)
+    if not exhausted:
+        return
+    failures = await uow.webhooks.count_failure(delivery.webhook_id)
+    if not should_auto_disable(failures):
+        return
+    disabled = await uow.webhooks.disable(delivery.webhook_id, now, AUTO_DISABLED_REASON)
+    if disabled:
+        await uow.deliveries.cancel_pending(delivery.webhook_id, CANCELLED_DISABLED)

@@ -17,15 +17,12 @@ import hashlib
 import hmac
 import json
 import socket
-import uuid
 from collections.abc import Awaitable, Callable, Collection
-from dataclasses import dataclass
-from datetime import datetime
 from ipaddress import ip_address
 
 import httpx
 
-from app.modules.webhooks.domain.claim import Claimed
+from app.modules.webhooks.domain.claim import Claimed, SendResult
 from app.modules.webhooks.domain.url_policy import (
     IPAddress,
     check_url,
@@ -45,16 +42,6 @@ async def system_resolve(host: str, port: int) -> list[IPAddress]:
     """The host's addresses from the system resolver, without repeats, in its order."""
     infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     return list(dict.fromkeys(ip_address(info[4][0]) for info in infos))
-
-
-@dataclass(frozen=True)
-class SendResult:
-    """What happened to one attempt; `lease_until` lets the recorder drop a stale result."""
-
-    delivery_id: uuid.UUID
-    lease_until: datetime
-    ok: bool
-    error: str | None
 
 
 def build_body(claimed: Claimed) -> bytes:

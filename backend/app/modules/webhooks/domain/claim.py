@@ -35,3 +35,13 @@ class Claimed:
     secret: str
     lease_until: datetime
     """The claim's deadline; a result recorded after another worker reclaimed it is dropped."""
+
+
+@dataclass(frozen=True)
+class SendResult:
+    """What happened to one attempt; `lease_until` lets the recorder drop a stale result."""
+
+    delivery_id: uuid.UUID
+    lease_until: datetime
+    ok: bool
+    error: str | None
