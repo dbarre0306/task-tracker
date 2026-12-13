@@ -23,6 +23,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me}
       # api is reached via the trusted vite/nginx proxies; do not enable if :8000 is exposed untrusted.
       TRUST_FORWARDED_FOR: "true"
+      # Registration accepts these `host:port`s too; keep in step with the worker's.
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
     depends_on:
       db:
         condition: service_healthy
@@ -30,15 +32,19 @@ services:
     ports:
       - "8000:8000"
 
-  # Placeholder until S12 (deliver_webhooks). Enabled with `--profile worker`.
+  # Sends queued webhook deliveries (S12). Needs the api's migrations, so it starts after it.
   worker:
     build: ./backend
-    profiles: ["worker"]
     environment:
       DATABASE_URL: postgresql+asyncpg://tracker:tracker@db:5432/tracker
+      # Demo only: `host:port`s let through the private-address rules (see .env.example).
+      WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+      WEBHOOK_RETRY_DELAYS: ${WEBHOOK_RETRY_DELAYS:-30,120}
     depends_on:
       db:
         condition: service_healthy
+      api:
+        condition: service_started
     command: python -m app.modules.webhooks.features.deliver_webhooks
 
   frontend:

@@ -106,6 +106,24 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   task's latest `limit` comments (default 20, max 500) oldest first, with `has_more`.
   `comments.delete` hides a comment (`deleted_at`): anyone may delete their own (`COMMENT_WRITE`),
   only owners someone else's (`COMMENT_DELETE_ANY`, `action_to_delete`); audited, no webhook.
+- **Webhooks** (`webhooks` module; owners register, list and delete them, `ORG_MANAGE`): a
+  writing slice queues a `webhook_deliveries` row per active webhook in its own transaction (the
+  outbox), and the `worker` service (`python -m app.modules.webhooks.features.deliver_webhooks`,
+  `worker.py`) sends them. The worker is **the one exception to "never commit"**: it has no
+  request, so it opens its own sessions and commits each step: `claim` locks due rows
+  (`FOR UPDATE OF webhook_deliveries SKIP LOCKED`, so workers never share one), marks them
+  `in_flight` with a 2-minute lease in `next_attempt_at` and commits before any HTTP; the sends
+  run with no transaction open; `record` saves each result in its own transaction and drops one
+  whose lease another worker has since taken over. A worker that dies mid-send leaves its rows to
+  be reclaimed when the lease runs out, so delivery is at-least-once (receivers dedupe on
+  `X-Delivery-Id`). Retries wait `WEBHOOK_RETRY_DELAYS` (default `30,120` s: 3 attempts); a
+  delivery that fails them all counts toward the webhook's `consecutive_failures`, and the 3rd in
+  a row disables it (`disabled_reason`) and cancels its pending rows; a success resets the count;
+  only an owner re-enables it. SSRF: `domain/url_policy.py::check_url` (https on 443, no
+  userinfo, no localhost or private/reserved IP literal) runs at registration and again before
+  each send, where the host is also resolved, every address must be public, and the request is
+  pinned to the checked IP (`Host` header plus `sni_hostname`); redirects are never followed.
+  `WEBHOOK_ALLOWED_HOSTS` (exact `host:port`, demo only) skips the address rules for a host.
 - Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
