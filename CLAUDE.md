@@ -20,6 +20,11 @@ Postgres must be running for DB tests and the app: `docker compose up -d db` (cr
 
 Top level: `make up|down|migrate|lint|backend-test|frontend-test|api-types`.
 
+Webhook demo: `cp .env.example .env` (repo root; allows `webhook-receiver:8080`, retries every
+5 s), `docker compose --profile demo up -d --build`, then follow the README's "Webhook demo".
+The receiver (`tools/webhook-receiver/receiver.py`, stdlib only) is tested with
+`uv run --directory backend python -m pytest ../tools/webhook-receiver -q`.
+
 Backend (run from `backend/`, always via uv — never pip):
 
 - `uv run uvicorn app.main:app --reload`

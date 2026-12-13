@@ -47,6 +47,19 @@ services:
         condition: service_started
     command: python -m app.modules.webhooks.features.deliver_webhooks
 
+  # Demo only: logs the webhooks it receives and checks their signature. Start it with
+  # `docker compose --profile demo up -d`; see .env.example and the README's webhook demo.
+  webhook-receiver:
+    profiles: ["demo"]
+    image: python:3.12-slim
+    volumes:
+      - ./tools/webhook-receiver:/app:ro
+    environment:
+      PYTHONUNBUFFERED: "1"
+      WEBHOOK_RECEIVER_SECRET: ${WEBHOOK_RECEIVER_SECRET:-}
+      WEBHOOK_RECEIVER_STATUS: ${WEBHOOK_RECEIVER_STATUS:-200}
+    command: python /app/receiver.py
+
   frontend:
     image: node:22-alpine
     working_dir: /app

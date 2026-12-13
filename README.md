@@ -137,9 +137,52 @@ Each project holds tasks, each with a sequential key built from the project's ke
   `/orgs/<slug>/projects/<KEY>/tasks/<KEY>-<n>`, which opens a read-only detail sheet over the
   list, or says "Task not found" for a deleted or unknown task.
 
+## Webhooks
+
+Organization owners register HTTPS endpoints on the org's **Webhooks** page and pick the events
+they want (task created, updated or deleted, tag deleted, comment added). The signing secret is
+shown once, at registration.
+
+- **Delivery.** A change queues one delivery per matching webhook in the same transaction as the
+  change itself, and the `worker` service sends it: a JSON `POST` with `X-Event`,
+  `X-Delivery-Id` and `X-Signature: sha256=<hex HMAC-SHA256 of the raw body with the secret>`,
+  10 second timeout, redirects not followed. Delivery is at least once: dedupe on
+  `X-Delivery-Id`.
+- **Retries and auto-disable.** A failed attempt (non-2xx, timeout, connection error) is retried
+  after 30 s and then 2 min (`WEBHOOK_RETRY_DELAYS`). When 3 deliveries in a row fail every
+  attempt, the webhook is disabled and its waiting deliveries cancelled; an owner turns it back
+  on with **Enable**. Each webhook's **Deliveries** log shows every attempt's outcome, refreshed
+  live.
+- **No internal targets.** A webhook URL must be `https` on port 443, with no username or
+  password, and must not be localhost or a private, loopback, link-local (cloud metadata) or
+  reserved address. The host is resolved again before every send, every address must be public,
+  and the request goes to the address that was checked.
+
+### Webhook demo
+
+`tools/webhook-receiver` is a tiny receiver that logs each delivery and checks its signature.
+
+```sh
+cp .env.example .env                       # allows the receiver's address, retries every 5 s
+docker compose --profile demo up -d --build
+```
+
+1. Open `http://localhost:5173`, go to an org's Webhooks page and register
+   `http://webhook-receiver:8080/hook` for "Task created". Paste the secret it shows into `.env`
+   as `WEBHOOK_RECEIVER_SECRET`, then `docker compose --profile demo up -d webhook-receiver`.
+2. Create a task. `docker compose logs -f webhook-receiver` shows
+   `task.created delivery … signature OK`, and the webhook's Deliveries log shows Delivered.
+3. Set `WEBHOOK_RECEIVER_STATUS=500` in `.env`, run the `up` command from step 1 again, and
+   create three tasks. Each delivery is tried 3 times (`HTTP 500`) and fails; after the third
+   the webhook shows Disabled. **Enable** turns it back on.
+
+`WEBHOOK_ALLOWED_HOSTS` lets an exact `host:port` through the address rules (and allows plain
+`http` for it). It is for the demo only: leave it unset in real use.
+
 ## Layout
 
 - `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `projects`, `tasks`, `audit`, `webhooks`,
   `health`),
   each with `domain/`, `features/` (one folder per use case) and `persistence/`; shared persistence plumbing in `app/persistence/`.
 - `frontend/` — Vite app; API client generated from the backend OpenAPI schema (`make api-types`).
+- `tools/webhook-receiver/` — the demo webhook receiver (standard library only).
