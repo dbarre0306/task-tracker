@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime
 from typing import Protocol
 
+from app.modules.webhooks.domain.claim import DueDelivery
 from app.modules.webhooks.domain.webhook import Webhook
 from app.modules.webhooks.domain.webhook_delivery import WebhookDelivery
 
@@ -23,4 +25,19 @@ class DeliveryRepository(Protocol):
     async def cancel_pending(self, webhook_id: uuid.UUID, reason: str) -> int:
         """Fail the webhook's deliveries that are still waiting to be sent, with `reason` as
         their error; those being sent, or done, are left alone. Returns how many."""
+        ...
+
+    async def lock_due(self, now: datetime, limit: int) -> list[DueDelivery]:
+        """Lock up to `limit` deliveries to send, soonest due first: pending ones due by `now`,
+        and in-flight ones whose lease ended by `now` (their worker died). Rows another
+        transaction has locked are skipped, never waited for, so two workers never get the
+        same row."""
+        ...
+
+    async def start_attempts(self, ids: list[uuid.UUID], lease_until: datetime) -> None:
+        """Mark the deliveries in flight, owned by this worker until `lease_until`."""
+        ...
+
+    async def fail_unsent(self, ids: list[uuid.UUID], reason: str) -> None:
+        """Give up on the deliveries without sending them, with `reason` as their error."""
         ...
