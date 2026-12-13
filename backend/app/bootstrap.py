@@ -10,10 +10,12 @@ from app.modules.tags.persistence.mappers import start_mappers as start_tags_map
 from app.modules.tasks.persistence.mappers import start_mappers as start_tasks_mappers
 from app.modules.users.persistence.mappers import start_mappers as start_users_mappers
 from app.modules.webhooks.persistence.mappers import start_mappers as start_webhooks_mappers
+from app.modules.workspaces.persistence.mappers import start_mappers as start_workspaces_mappers
 
 
 def start_mappers() -> None:
     """Idempotently map every module's entities."""
+    start_workspaces_mappers()
     start_users_mappers()
     start_auth_mappers()
     start_orgs_mappers()

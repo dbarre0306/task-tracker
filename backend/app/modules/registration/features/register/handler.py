@@ -1,22 +1,66 @@
 from dataclasses import dataclass
+from datetime import datetime
 
+from app.modules.registration.domain.login_email import login_email
+from app.modules.registration.domain.sample_workspace import (
+    SAMPLE_ORGS,
+    OrgSpec,
+    Teammate,
+    planned_tasks,
+    teammates,
+)
 from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO
 from app.shared.domain.errors import DomainValidationError
-from app.shared.domain.values import Email
+from app.shared.domain.permissions import Role
 
 
 @dataclass(frozen=True)
 class Register:
-    email: str
+    full_name: str  # already trimmed
+    workspace_name: str  # already trimmed
     password: str
-    full_name: str
 
 
-async def handle(cmd: Register, uow: RegisterUnitOfWork) -> UserDTO:
-    email = Email.parse(cmd.email)
-    if await uow.get_user_by_email(email.value) is not None:
-        raise DomainValidationError("email_taken", "That email address is already registered.")
-    user = await uow.create_user(email.value, cmd.full_name)
-    await uow.create_password_credential(user.id, email.value, cmd.password)
-    return user
+async def handle(cmd: Register, uow: RegisterUnitOfWork, now: datetime) -> UserDTO:
+    """Open a workspace for a new visitor and return their account.
+
+    The visitor signs in as their first initial and last name at the workspace
+    (`dbarre@blueharbor.test`). The workspace starts with its own copies of the sample orgs,
+    owned by the visitor, with fictional colleagues who sign in with the same password (so the
+    visitor can see the app as a contributor or a viewer) and a few weeks' worth of tasks.
+    Nothing is shared with any other workspace. All in the request's one transaction.
+    """
+    workspace = await uow.create_workspace(cmd.workspace_name)
+    email = login_email(cmd.full_name, workspace.slug)
+    if await uow.get_user_by_email(email) is not None:
+        # Only an account from before workspaces can hold an address on a new workspace's domain.
+        raise DomainValidationError("workspace_taken", "That workspace name is already taken.")
+    owner = await uow.create_user(email, cmd.full_name, workspace.id)
+    team = teammates(email, workspace.slug)
+    users = {t.email: await uow.create_user(t.email, t.full_name, workspace.id) for t in team}
+    logins = [(u.id, u.email) for u in (owner, *users.values())]
+    await uow.create_password_credentials(logins, cmd.password)
+    for org in SAMPLE_ORGS:
+        members = [t for t in team if t.org_slug == org.slug]
+        await set_up_sample_org(uow, org, owner, members, users, now)
+    return owner
+
+
+async def set_up_sample_org(
+    uow: RegisterUnitOfWork,
+    spec: OrgSpec,
+    owner: UserDTO,
+    members: list[Teammate],
+    users: dict[str, UserDTO],
+    now: datetime,
+) -> None:
+    """Create the org owned by the visitor, add its people and fill its projects with tasks."""
+    org_id = await uow.create_org(owner.id, spec.name, spec.slug)
+    for member in members:
+        await uow.add_member(owner.id, org_id, member.email, member.role)
+    workers = [owner.id] + [users[m.email].id for m in members if m.role is not Role.VIEWER]
+    for project in spec.projects:
+        project_id = await uow.create_project(owner.id, org_id, project.name, project.key)
+        tasks = planned_tasks(project, workers, now.date(), now)
+        await uow.create_sample_tasks(owner.id, project_id, tasks)

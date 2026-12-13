@@ -13,6 +13,8 @@ from app.shared.domain.errors import AuthError
 from app.shared.security import DUMMY_HASH, decode_access_token, hash_password, hash_refresh_token
 from tests.helpers.uow import fake_uow
 
+WORKSPACE_ID = uuid.uuid4()
+
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 USER_ID = uuid.uuid4()
 SECRET = "test-secret-that-is-at-least-32-bytes-long"
@@ -36,7 +38,13 @@ class FakeTokens:
 
 
 def _user(active: bool = True) -> UserDTO:
-    return UserDTO(id=USER_ID, email="alice@x.com", full_name="Alice", is_active=active)
+    return UserDTO(
+        id=USER_ID,
+        email="alice@x.com",
+        full_name="Alice",
+        workspace_id=WORKSPACE_ID,
+        is_active=active,
+    )
 
 
 def _setup(*users: UserDTO) -> tuple[LoginUnitOfWork, FakeTokens]:

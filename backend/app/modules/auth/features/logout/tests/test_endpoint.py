@@ -1,17 +1,13 @@
-import uuid
-
 import pytest
 from httpx import AsyncClient
+
+from tests.helpers.http import create_account
 
 pytestmark = pytest.mark.db
 
 
 async def _login(c: AsyncClient) -> str:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await c.post(
-        "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
-    )
-    assert r.status_code == 200
+    _, email = await create_account()
     r = await c.post("/api/auth.login", json={"email": email, "password": "s3cretpass"})
     assert r.status_code == 200
     token = r.cookies["refresh_token"]

@@ -17,8 +17,12 @@ from app.shared.domain.permissions import Action, Role
 from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
+WORKSPACE_ID = uuid.uuid4()
+
 ACTOR = Actor(uuid.uuid4())
-ANN = UserDTO(id=uuid.uuid4(), email="ann@x.com", full_name="Ann", is_active=True)
+ANN = UserDTO(
+    id=uuid.uuid4(), email="ann@x.com", full_name="Ann", workspace_id=WORKSPACE_ID, is_active=True
+)
 
 
 class Recorder:

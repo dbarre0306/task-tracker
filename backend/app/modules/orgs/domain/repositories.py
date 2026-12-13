@@ -10,6 +10,8 @@ class OrganizationRepository(Protocol):
         """Persist the org so rows that refer to it can follow."""
         ...
 
+    async def get(self, org_id: uuid.UUID) -> Organization | None: ...
+
     async def lock(self, org_id: uuid.UUID) -> bool:
         """Row-lock the org until this transaction ends; False if there is no such org.
 

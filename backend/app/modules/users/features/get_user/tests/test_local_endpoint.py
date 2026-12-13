@@ -16,7 +16,7 @@ async def test_returns_a_dto_not_the_entity(db_session: AsyncSession) -> None:
 
     found = await get_user(UnitOfWork(db_session), user.id)
 
-    assert found == UserDTO(id=user.id, email=user.email, full_name=user.full_name, is_active=True)
+    assert found == UserDTO.model_validate(user)
     assert not isinstance(found, User)
 
 
@@ -25,6 +25,8 @@ async def test_missing_returns_none(db_session: AsyncSession) -> None:
 
 
 def test_dto_is_frozen() -> None:
-    dto = UserDTO(id=uuid.uuid4(), email="a@x.com", full_name="A", is_active=True)
+    dto = UserDTO(
+        id=uuid.uuid4(), email="a@x.com", full_name="A", workspace_id=uuid.uuid4(), is_active=True
+    )
     with pytest.raises(ValueError, match="frozen"):
         dto.email = "b@x.com"  # type: ignore[misc]

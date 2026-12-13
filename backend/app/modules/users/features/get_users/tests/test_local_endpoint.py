@@ -20,7 +20,7 @@ async def test_returns_dtos_for_the_requested_ids(db_session: AsyncSession) -> N
     assert {u.id for u in found} == {a.id, b.id}
     assert all(isinstance(u, UserDTO) for u in found)
     by_id = {u.id: u for u in found}
-    assert by_id[a.id] == UserDTO(id=a.id, email=a.email, full_name=a.full_name, is_active=True)
+    assert by_id[a.id] == UserDTO.model_validate(a)
 
 
 async def test_unknown_ids_are_skipped(db_session: AsyncSession) -> None:

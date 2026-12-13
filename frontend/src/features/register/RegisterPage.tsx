@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useAuthRegisterMutation } from '@/api/enhanced'
 import { useAppSelector } from '@/app/store'
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus } from '@/auth/authSlice'
 import { apiError } from '@/api/errors'
-import { registerSchema, type RegisterValues } from './schemas'
+import { previewEmail, registerSchema, type RegisterValues } from './schemas'
 
 export function RegisterPage() {
   const status = useAppSelector(selectAuthStatus)
@@ -20,20 +20,26 @@ export function RegisterPage() {
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors },
   } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) })
+  const [fullName, workspaceName] = useWatch({ control, name: ['full_name', 'workspace_name'] })
+  const email = previewEmail(fullName ?? '', workspaceName ?? '')
 
   if (status === 'authenticated') return <Navigate to="/" replace />
 
   const onSubmit = async (values: RegisterValues) => {
     setFormError(null)
     try {
-      await registerUser({ authRegisterRequest: values }).unwrap()
-      void navigate('/login')
+      const { user } = await registerUser({ authRegisterRequest: values }).unwrap()
+      // The login page shows the address the server made and fills it in.
+      void navigate('/login', { state: { registeredEmail: user.email } })
     } catch (err) {
       const { status: httpStatus, code } = apiError(err)
-      if (code === 'email_taken') {
-        setError('email', { message: 'Email already registered' })
+      if (code === 'workspace_taken') {
+        setError('workspace_name', { message: 'That workspace name is taken' })
+      } else if (code === 'workspace_name_invalid') {
+        setError('workspace_name', { message: 'Use at least three letters or digits' })
       } else if (httpStatus === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {
@@ -43,7 +49,12 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Create an account" description="Start tracking your tasks.">
+    <AuthLayout
+      title="Create your workspace"
+      description={
+        'Your own copy of two sample organizations, with colleagues and tasks to try things on.'
+      }
+    >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {formError && (
           <p role="alert" className="text-sm text-destructive">
@@ -58,12 +69,17 @@ export function RegisterPage() {
           {...register('full_name')}
         />
         <FormField
-          id="email"
-          label="Email"
-          type="email"
-          autoComplete="email"
-          error={errors.email?.message}
-          {...register('email')}
+          id="workspace_name"
+          label="Workspace"
+          autoComplete="off"
+          placeholder="Blue Harbor"
+          error={errors.workspace_name?.message}
+          hint={
+            email
+              ? `You'll sign in as ${email}`
+              : 'Your sign-in email is made from your name and the workspace.'
+          }
+          {...register('workspace_name')}
         />
         <FormField
           id="password"
@@ -74,7 +90,7 @@ export function RegisterPage() {
           {...register('password')}
         />
         <Button type="submit" size="lg" className="mt-1" disabled={isLoading}>
-          {isLoading ? 'Creating account…' : 'Register'}
+          {isLoading ? 'Creating your workspace…' : 'Create workspace'}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           Already registered?{' '}

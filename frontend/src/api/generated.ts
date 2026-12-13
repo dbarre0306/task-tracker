@@ -702,9 +702,9 @@ export type AuthRegisterResponse = {
   user: UserOut;
 };
 export type AuthRegisterRequest = {
-  email: string;
   full_name: string;
   password: string;
+  workspace_name: string;
 };
 export type CommentOut = {
   author_id: string;

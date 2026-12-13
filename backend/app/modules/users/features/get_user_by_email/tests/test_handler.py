@@ -1,3 +1,5 @@
+import uuid
+
 from app.modules.users.domain.user import User
 from app.modules.users.features.get_user_by_email.handler import (
     GetUserByEmail,
@@ -20,7 +22,7 @@ def _uow(*users: User) -> GetUserByEmailUnitOfWork:
 
 
 async def test_returns_the_user() -> None:
-    user = User("a@x.com", "A")
+    user = User("a@x.com", "A", uuid.UUID(int=1))
 
     assert await handle(GetUserByEmail("a@x.com"), _uow(user)) is user
 

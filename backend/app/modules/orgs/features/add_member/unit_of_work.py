@@ -2,14 +2,21 @@ import uuid
 from typing import Any
 
 from app.modules.audit.features.record_entry.local_endpoint import record_entry
-from app.modules.orgs.domain.repositories import MembershipRepository
-from app.modules.orgs.persistence.repositories import SqlMembershipRepository
+from app.modules.orgs.domain.repositories import MembershipRepository, OrganizationRepository
+from app.modules.orgs.persistence.repositories import (
+    SqlMembershipRepository,
+    SqlOrganizationRepository,
+)
 from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO, get_user_by_email
 from app.persistence.authorization import AuthUnitOfWork
 from app.persistence.unit_of_work import uow_dependency
 
 
 class AddMemberUnitOfWork(AuthUnitOfWork):
+    @property
+    def organizations(self) -> OrganizationRepository:
+        return self.repo(SqlOrganizationRepository)
+
     @property
     def memberships(self) -> MembershipRepository:
         return self.repo(SqlMembershipRepository)

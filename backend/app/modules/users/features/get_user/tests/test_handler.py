@@ -19,7 +19,7 @@ def _uow(*users: User) -> GetUserUnitOfWork:
 
 
 async def test_returns_the_user() -> None:
-    user = User("a@x.com", "A")
+    user = User("a@x.com", "A", uuid.UUID(int=1))
 
     assert await handle(GetUser(user.id), _uow(user)) is user
 

@@ -8,6 +8,7 @@ type = forbidden
 source_modules =
     app.shared.domain
     app.modules.users.domain
+    app.modules.workspaces.domain
     app.modules.auth.domain
     app.modules.orgs.domain
     app.modules.audit.domain
@@ -16,6 +17,7 @@ source_modules =
     app.modules.tags.domain
     app.modules.tasks.domain
     app.modules.comments.domain
+    app.modules.registration.domain
     app.modules.health.domain
 forbidden_modules =
     fastapi
@@ -26,6 +28,7 @@ forbidden_modules =
     argon2
     app.persistence
     app.modules.users.persistence
+    app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
@@ -36,6 +39,7 @@ forbidden_modules =
     app.modules.tasks.persistence
     app.modules.comments.persistence
     app.modules.users.features
+    app.modules.workspaces.features
     app.modules.auth.features
     app.modules.registration.features
     app.modules.health.features
@@ -65,6 +69,7 @@ name = Module persistence does not depend on features or shared HTTP
 type = forbidden
 source_modules =
     app.modules.users.persistence
+    app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
@@ -76,6 +81,7 @@ source_modules =
     app.modules.comments.persistence
 forbidden_modules =
     app.modules.users.features
+    app.modules.workspaces.features
     app.modules.auth.features
     app.modules.registration.features
     app.modules.health.features
@@ -114,6 +120,7 @@ forbidden_modules =
     pydantic
     app.persistence
     app.modules.users.persistence
+    app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
     app.modules.orgs.persistence
@@ -152,16 +159,17 @@ forbidden_modules =
     app.shared.http
 
 [importlinter:contract:module-layers]
-name = Modules depend only downward: comments -> registration | tasks -> projects | tags -> orgs -> webhooks -> auth | audit -> users
+name = Modules depend only downward: registration | comments -> tasks -> projects | tags -> orgs -> webhooks -> auth | audit -> users -> workspaces
 type = layers
 layers =
-    app.modules.comments
-    app.modules.registration | app.modules.tasks
+    app.modules.registration | app.modules.comments
+    app.modules.tasks
     app.modules.projects | app.modules.tags
     app.modules.orgs
     app.modules.webhooks
     app.modules.auth | app.modules.audit
     app.modules.users
+    app.modules.workspaces
 
 [importlinter:contract:health-independent-of-others]
 name = Health imports no other module
@@ -170,6 +178,7 @@ source_modules =
     app.modules.health
 forbidden_modules =
     app.modules.users
+    app.modules.workspaces
     app.modules.auth
     app.modules.registration
     app.modules.orgs
@@ -185,6 +194,7 @@ name = No module imports health
 type = forbidden
 source_modules =
     app.modules.users
+    app.modules.workspaces
     app.modules.auth
     app.modules.registration
     app.modules.orgs
@@ -212,11 +222,37 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.users.domain
     app.modules.users.features
     app.modules.users.persistence
     app.modules.users.shared
+ignore_imports =
+    # A module's only public surface is the local_endpoint.py of its features.
+    app.modules.** -> app.modules.*.features.*.local_endpoint
+
+[importlinter:contract:workspaces-internals-private]
+name = Other modules may import only workspaces's local endpoints
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.modules.users
+    app.modules.auth
+    app.modules.registration
+    app.modules.health
+    app.modules.orgs
+    app.modules.audit
+    app.modules.webhooks
+    app.modules.projects
+    app.modules.tags
+    app.modules.tasks
+    app.modules.comments
+forbidden_modules =
+    app.modules.workspaces.domain
+    app.modules.workspaces.features
+    app.modules.workspaces.persistence
+    app.modules.workspaces.shared
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint
@@ -236,6 +272,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.auth.domain
     app.modules.auth.features
@@ -259,7 +296,9 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
+    app.modules.registration.domain
     app.modules.registration.features
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
@@ -280,6 +319,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.health.domain
     app.modules.health.features
@@ -303,6 +343,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.orgs.domain
     app.modules.orgs.features
@@ -327,6 +368,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.audit.domain
     app.modules.audit.features
@@ -350,6 +392,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.webhooks.domain
     app.modules.webhooks.features
@@ -382,6 +425,7 @@ source_modules =
     app.modules.tags
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.projects.domain
     app.modules.projects.features
@@ -406,6 +450,7 @@ source_modules =
     app.modules.projects
     app.modules.tags
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.tasks.domain
     app.modules.tasks.features
@@ -469,6 +514,7 @@ source_modules =
     app.modules.projects
     app.modules.tasks
     app.modules.comments
+    app.modules.workspaces
 forbidden_modules =
     app.modules.tags.domain
     app.modules.tags.features
@@ -493,6 +539,7 @@ source_modules =
     app.modules.projects
     app.modules.tags
     app.modules.tasks
+    app.modules.workspaces
 forbidden_modules =
     app.modules.comments.domain
     app.modules.comments.features

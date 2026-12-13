@@ -18,11 +18,16 @@ export function LoginPage() {
   const location = useLocation()
   const [login, { isLoading }] = useAuthLoginMutation()
   const [formError, setFormError] = useState<string | null>(null)
+  // Set by the register page: the address the server made from the visitor's name and workspace.
+  const registeredEmail = (location.state as { registeredEmail?: string } | null)?.registeredEmail
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) })
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: registeredEmail ?? '' },
+  })
 
   // Same target for the post-login navigate and the already-authenticated redirect, so the
   // redirect triggered by setSession can't win the race and drop `from`.
@@ -61,6 +66,18 @@ export function LoginPage() {
   return (
     <AuthLayout title="Log in" description="Welcome back to Task Tracker.">
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+        {registeredEmail && (
+          <div role="status" className="rounded-md border bg-muted/50 p-3 text-sm">
+            <p>
+              Your workspace is ready. Sign in as{' '}
+              <span className="font-medium break-all">{registeredEmail}</span>.
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Your colleagues sign in with the same password, so you can try the app as a
+              contributor or a viewer. Their emails are on each organization&apos;s Members page.
+            </p>
+          </div>
+        )}
         {formError && (
           <p role="alert" className="text-sm text-destructive">
             {formError}

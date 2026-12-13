@@ -17,6 +17,9 @@ class SqlOrganizationRepository:
         self._session.add(org)
         await self._session.flush()
 
+    async def get(self, org_id: uuid.UUID) -> Organization | None:
+        return await self._session.get(Organization, org_id)
+
     async def lock(self, org_id: uuid.UUID) -> bool:
         stmt = select(organizations.c.id).where(organizations.c.id == org_id).with_for_update()
         return (await self._session.execute(stmt)).scalar_one_or_none() is not None

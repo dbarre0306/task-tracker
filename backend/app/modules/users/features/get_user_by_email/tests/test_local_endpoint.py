@@ -15,7 +15,7 @@ async def test_returns_a_dto(db_session: AsyncSession) -> None:
 
     found = await get_user_by_email(UnitOfWork(db_session), user.email)
 
-    assert found == UserDTO(id=user.id, email=user.email, full_name=user.full_name, is_active=True)
+    assert found == UserDTO.model_validate(user)
 
 
 async def test_missing_returns_none(db_session: AsyncSession) -> None:

@@ -6,10 +6,11 @@ from app.shared.domain.permissions import Role
 
 
 def test_organization_gets_an_id_and_keeps_its_fields() -> None:
-    org = Organization(name="Acme Inc", slug="acme-inc")
+    workspace_id = uuid.uuid4()
+    org = Organization(name="Acme Inc", slug="acme-inc", workspace_id=workspace_id)
 
     assert isinstance(org.id, uuid.UUID)
-    assert (org.name, org.slug) == ("Acme Inc", "acme-inc")
+    assert (org.name, org.slug, org.workspace_id) == ("Acme Inc", "acme-inc", workspace_id)
 
 
 def test_membership_defaults_wip_limit_to_3() -> None:
@@ -26,4 +27,5 @@ def test_membership_allows_no_wip_limit() -> None:
 
 
 def test_entities_get_distinct_ids() -> None:
-    assert Organization("A", "aaa").id != Organization("A", "aaa").id
+    workspace_id = uuid.uuid4()
+    assert Organization("A", "aaa", workspace_id).id != Organization("A", "aaa", workspace_id).id

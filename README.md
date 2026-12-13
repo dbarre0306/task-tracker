@@ -22,6 +22,28 @@ cd frontend && pnpm install && pnpm dev   # http://localhost:5173
 
 `up`, `down`, `backend-test`, `frontend-test`, `lint`, `migrate`, `api-types`, `seed`.
 
+## Workspaces
+
+This is a demo that strangers sign up to, so each sign-up gets a **workspace** of its own and
+nobody sees anyone else's. `auth.register` takes a full name, a workspace name (spaces allowed)
+and a password:
+
+- **Sign-in email.** The visitor's address is made from their name and the workspace: first
+  initial and last name at `<workspace>.test` ("Dana Barre" in "Blue Harbor" signs in as
+  `dbarre@blueharbor.test`). `.test` is reserved, so no address can be a real company's.
+- **Unique names.** Workspace names are compared with spaces, case and accents ignored, so
+  "Blue Harbor" and "blueharbor" clash (`workspace_taken`); at least three letters or digits.
+- **Sample orgs.** The workspace starts with its own Aurora Orbital and Fernwood Coffee Roasters,
+  owned by the visitor, each with three contributors and a viewer and three projects of 25 tasks.
+  The colleagues are fictional, sign in with the visitor's password (so the visitor can try the
+  contributor and viewer views) and have the same kind of address; one whose address would be the
+  visitor's own is swapped for a spare.
+- **The wall.** Every user and org belongs to one workspace. Org slugs are unique per workspace,
+  and `orgs.addMember` only finds people of the org's workspace (anyone else is the same
+  `user_not_found` as an unknown address).
+- **Seeds.** `make seed` puts the test accounts (`owner@test.com` and friends, password
+  `xxxxxxxx`) in the "Test" workspace and signs up a demo visitor: `amorgan@demo.test`.
+
 ## Auth
 
 Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.logout`) and `users.me`.
@@ -36,7 +58,7 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
 - **Logout** revokes the whole token family and clears the cookie.
 - **No reuse detection (by decision).** Replaying an already-used refresh token is simply rejected;
   it does not revoke the family.
-- **Login rate limit** (5 login requests per minute per client IP) is in-memory and per process, so it is not
+- **Login rate limit** (5 login requests per minute per client IP; sign-ups 10) is in-memory and per process, so it is not
   shared across workers or restarts. Use a shared store if you scale out.
 - **Settings.** `TRUST_FORWARDED_FOR=true` makes the limiter use `X-Forwarded-For` for the client IP
   (only behind a trusted proxy; otherwise clients can spoof it). The dev (Vite) and prod (nginx)

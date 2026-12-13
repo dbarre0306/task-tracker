@@ -15,6 +15,8 @@ from app.shared.domain.permissions import Action, Role
 from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
+WORKSPACE_ID = uuid.uuid4()
+
 ACTOR = Actor(uuid.uuid4())
 
 pytestmark = pytest.mark.usefixtures("authorized")
@@ -42,7 +44,13 @@ class FakeMemberships:
 
 
 def _ann() -> UserDTO:
-    return UserDTO(id=uuid.uuid4(), email="ann@x.com", full_name="Ann", is_active=True)
+    return UserDTO(
+        id=uuid.uuid4(),
+        email="ann@x.com",
+        full_name="Ann",
+        workspace_id=WORKSPACE_ID,
+        is_active=True,
+    )
 
 
 def _fake_get_user(*dtos: UserDTO):  # type: ignore[no-untyped-def]

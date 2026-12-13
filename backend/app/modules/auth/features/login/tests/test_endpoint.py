@@ -1,17 +1,13 @@
-import uuid
-
 import pytest
 from httpx import AsyncClient
+
+from tests.helpers.http import create_account
 
 pytestmark = pytest.mark.db
 
 
 async def _register(c: AsyncClient) -> str:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await c.post(
-        "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
-    )
-    assert r.status_code == 200
+    _, email = await create_account()
     return email
 
 
@@ -53,12 +49,7 @@ async def test_sixth_attempt_is_rate_limited(db_client: AsyncClient) -> None:
 
 
 async def test_password_is_not_stripped(db_client: AsyncClient) -> None:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await db_client.post(
-        "/api/auth.register",
-        json={"email": email, "password": "  pass word  ", "full_name": "Al"},
-    )
-    assert r.status_code == 200
+    _, email = await create_account(password="  pass word  ")
     ok = await db_client.post("/api/auth.login", json={"email": email, "password": "  pass word  "})
     assert ok.status_code == 200
     bad = await db_client.post("/api/auth.login", json={"email": email, "password": "pass word"})

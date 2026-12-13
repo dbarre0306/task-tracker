@@ -1,37 +1,84 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 
+from app.modules.registration.domain.sample_workspace import (
+    SAMPLE_ORGS,
+    TASKS_PER_PROJECT,
+    PlannedTask,
+)
 from app.modules.registration.features.register import handler
 from app.modules.registration.features.register.handler import Register
 from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
+from app.modules.workspaces.features.create_workspace.local_endpoint import WorkspaceDTO
 from app.shared.domain.errors import DomainValidationError
+from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
+
+NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
 
 
 class FakeLocalEndpoints:
-    """Stands in for the users and auth local endpoints the handler calls."""
+    """Stands in for the other modules' local endpoints the handler calls."""
 
     def __init__(self) -> None:
+        self.workspaces: dict[str, WorkspaceDTO] = {}
         self.users: dict[str, UserDTO] = {}
-        self.calls: list[str] = []
-        self.credentials: list[tuple[uuid.UUID, str, str]] = []
+        self.credentials: list[tuple[list[tuple[uuid.UUID, str]], str]] = []
+        self.orgs: dict[uuid.UUID, tuple[uuid.UUID, str, str]] = {}
+        self.members: list[tuple[uuid.UUID, uuid.UUID, str, Role]] = []
+        self.projects: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
+        self.tasks: dict[uuid.UUID, list[PlannedTask]] = {}
+
+    async def create_workspace(self, name: str) -> WorkspaceDTO:
+        slug = name.replace(" ", "").lower()
+        if slug in self.workspaces:
+            raise DomainValidationError("workspace_taken", "taken")
+        self.workspaces[slug] = WorkspaceDTO(id=uuid.uuid4(), name=name, slug=slug)
+        return self.workspaces[slug]
 
     async def get_user_by_email(self, email: str) -> UserDTO | None:
         return self.users.get(email)
 
-    async def create_user(self, email: str, full_name: str) -> UserDTO:
-        self.calls.append("create_user")
-        user = UserDTO(id=uuid.uuid4(), email=email, full_name=full_name, is_active=True)
+    async def create_user(self, email: str, full_name: str, workspace_id: uuid.UUID) -> UserDTO:
+        user = UserDTO(
+            id=uuid.uuid4(),
+            email=email,
+            full_name=full_name,
+            workspace_id=workspace_id,
+            is_active=True,
+        )
         self.users[email] = user
         return user
 
-    async def create_password_credential(
-        self, user_id: uuid.UUID, email: str, password: str
+    async def create_password_credentials(
+        self, logins: list[tuple[uuid.UUID, str]], password: str
     ) -> None:
-        self.calls.append("create_credential")
-        self.credentials.append((user_id, email, password))
+        self.credentials.append((logins, password))
+
+    async def create_org(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
+        org_id = uuid.uuid4()
+        self.orgs[org_id] = (owner_id, name, slug)
+        return org_id
+
+    async def add_member(
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, email: str, role: Role
+    ) -> None:
+        self.members.append((actor_id, org_id, email, role))
+
+    async def create_project(
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str
+    ) -> uuid.UUID:
+        project_id = uuid.uuid4()
+        self.projects[project_id] = (org_id, key)
+        return project_id
+
+    async def create_sample_tasks(
+        self, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[PlannedTask]
+    ) -> None:
+        self.tasks[project_id] = tasks
 
 
 @pytest.fixture
@@ -41,28 +88,87 @@ def endpoints() -> FakeLocalEndpoints:
 
 @pytest.fixture
 def uow(endpoints: FakeLocalEndpoints) -> RegisterUnitOfWork:
-    return fake_uow(
-        RegisterUnitOfWork,
-        get_user_by_email=endpoints.get_user_by_email,
-        create_user=endpoints.create_user,
-        create_password_credential=endpoints.create_password_credential,
+    names = [n for n in vars(FakeLocalEndpoints) if not n.startswith("_")]
+    return fake_uow(RegisterUnitOfWork, **{n: getattr(endpoints, n) for n in names})
+
+
+async def test_the_visitor_signs_in_as_initial_and_last_name_at_the_workspace(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    user = await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    assert (user.email, user.full_name) == ("dbarre@blueharbor.test", "Dana Barre")
+    assert user.workspace_id == endpoints.workspaces["blueharbor"].id
+
+
+async def test_everyone_in_the_workspace_shares_the_visitors_password(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    [(logins, password)] = endpoints.credentials
+    assert password == "s3cretpass"
+    assert sorted(email for _, email in logins) == sorted(endpoints.users)
+    assert len(logins) == 1 + sum(len(org.people) for org in SAMPLE_ORGS)
+    assert {u.workspace_id for u in endpoints.users.values()} == {
+        endpoints.workspaces["blueharbor"].id
+    }
+
+
+async def test_the_visitor_owns_the_sample_orgs_with_their_people_and_projects(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    user = await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    assert sorted(name for _, name, _ in endpoints.orgs.values()) == sorted(
+        org.name for org in SAMPLE_ORGS
     )
+    assert {owner for owner, _, _ in endpoints.orgs.values()} == {user.id}
+    assert ("praman@blueharbor.test", Role.CONTRIBUTOR) in [(m[2], m[3]) for m in endpoints.members]
+    assert ("oadeyemi@blueharbor.test", Role.VIEWER) in [(m[2], m[3]) for m in endpoints.members]
+    assert len(endpoints.projects) == sum(len(org.projects) for org in SAMPLE_ORGS)
+    assert all(len(tasks) == TASKS_PER_PROJECT for tasks in endpoints.tasks.values())
 
 
-async def test_creates_user_then_credential_with_normalized_email_and_plain_password(
+async def test_viewers_are_never_given_tasks(
     endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
 ) -> None:
-    user = await handler.handle(Register("Alice@X.com", "s3cretpass", "Alice"), uow)
-    assert user.email == "alice@x.com"
-    assert endpoints.calls == ["create_user", "create_credential"]
-    assert endpoints.credentials == [(user.id, "alice@x.com", "s3cretpass")]
+    await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    viewers = {endpoints.users[m[2]].id for m in endpoints.members if m[3] is Role.VIEWER}
+    for tasks in endpoints.tasks.values():
+        assert not any(t.assignee_id in viewers or t.reporter_id in viewers for t in tasks)
 
 
-async def test_duplicate_email_raises_email_taken(
+async def test_a_visitor_named_like_a_colleague_keeps_their_name(
     endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
 ) -> None:
-    await handler.handle(Register("alice@x.com", "s3cretpass", "Alice"), uow)
+    user = await handler.handle(Register("Priya Raman", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    assert user.full_name == "Priya Raman"
+    assert [u.full_name for u in endpoints.users.values()].count("Priya Raman") == 1
+
+
+async def test_taken_workspace_creates_nobody(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+    count = len(endpoints.users)
+
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(Register("ALICE@x.com", "otherpass1", "Other"), uow)
-    assert exc.value.code == "email_taken"
-    assert len(endpoints.credentials) == 1
+        await handler.handle(Register("Ann Other", "blue harbor", "otherpass1"), uow, NOW)
+
+    assert exc.value.code == "workspace_taken"
+    assert len(endpoints.users) == count
+
+
+async def test_an_address_held_from_before_workspaces_counts_as_taken(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    await endpoints.create_user("priya@aurora.test", "Priya", uuid.uuid4())
+
+    with pytest.raises(DomainValidationError) as exc:
+        await handler.handle(Register("Priya", "Aurora", "s3cretpass"), uow, NOW)
+
+    assert exc.value.code == "workspace_taken"
+    assert endpoints.credentials == []

@@ -6,6 +6,7 @@ from app.modules.orgs.domain.organization import Organization
 from app.modules.orgs.features.create_org import handler
 from app.modules.orgs.features.create_org.handler import CreateOrg
 from app.modules.orgs.features.create_org.unit_of_work import CreateOrgUnitOfWork
+from app.modules.users.features.get_user.local_endpoint import UserDTO
 from app.shared.actor import Actor
 from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
@@ -43,6 +44,16 @@ class Recorder:
         self.calls.append({"added": added, **kwargs})
 
 
+WORKSPACE_ID = uuid.uuid4()
+
+
+async def _get_user(user_id: uuid.UUID) -> UserDTO | None:
+    """Every actor exists, in WORKSPACE_ID."""
+    return UserDTO(
+        id=user_id, email="a@x.com", full_name="A", workspace_id=WORKSPACE_ID, is_active=True
+    )
+
+
 def _setup() -> tuple[Any, FakeOrganizations, FakeMemberships, Any]:
     organizations, memberships = FakeOrganizations(), FakeMemberships()
     recorder = Recorder(organizations, memberships)
@@ -51,6 +62,7 @@ def _setup() -> tuple[Any, FakeOrganizations, FakeMemberships, Any]:
         organizations=organizations,
         memberships=memberships,
         record_entry=recorder,
+        get_user=_get_user,
     )
     return uow, organizations, memberships, recorder
 
@@ -63,7 +75,7 @@ async def test_creates_org_and_owner_membership() -> None:
 
     (org,) = organizations.added
     (membership,) = memberships.added
-    assert (org.name, org.slug) == ("Acme", "acme")
+    assert (org.name, org.slug, org.workspace_id) == ("Acme", "acme", WORKSPACE_ID)
     assert (membership.user_id, membership.org_id) == (actor.user_id, org.id)
     assert (membership.role, membership.wip_limit) == (Role.OWNER, 3)
     assert result.org is org

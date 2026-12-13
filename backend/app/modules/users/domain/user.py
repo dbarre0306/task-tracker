@@ -7,6 +7,7 @@ class User:
         self,
         email: str,
         full_name: str,
+        workspace_id: uuid.UUID,
         is_active: bool = True,
         id: uuid.UUID | None = None,
         created_at: datetime | None = None,
@@ -15,6 +16,7 @@ class User:
         self.id = id if id is not None else uuid.uuid4()
         self.email = email
         self.full_name = full_name
+        self.workspace_id = workspace_id
         self.is_active = is_active
         self.created_at = created_at
         self.updated_at = updated_at

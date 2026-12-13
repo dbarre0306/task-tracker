@@ -1,4 +1,5 @@
-"""Shared seeding logic: test accounts and the "Test" org in the DATABASE_URL database.
+"""Shared seeding logic: test accounts and the "Test" org, in the "Test" workspace of the
+DATABASE_URL database.
 
 Calls the real slice handlers, so passwords are hashed and audit entries are written exactly
 as in the app. Safe to re-run: existing users, the org and its memberships are left alone.
@@ -14,19 +15,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import select  # noqa: E402
 
 from app.bootstrap import start_mappers  # noqa: E402
+from app.modules.auth.features.create_password_credential.local_endpoint import (  # noqa: E402
+    create_password_credentials,
+)
 from app.modules.orgs.features.add_member import handler as add_member  # noqa: E402
 from app.modules.orgs.features.add_member.unit_of_work import AddMemberUnitOfWork  # noqa: E402
 from app.modules.orgs.features.create_org import handler as create_org  # noqa: E402
 from app.modules.orgs.features.create_org.unit_of_work import CreateOrgUnitOfWork  # noqa: E402
 from app.modules.orgs.persistence.tables import organizations  # noqa: E402
-from app.modules.registration.features.register import handler as register  # noqa: E402
-from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork  # noqa: E402
-from app.modules.users.features.get_user_by_email.local_endpoint import UserDTO  # noqa: E402
+from app.modules.users.features.create_user.local_endpoint import create_user  # noqa: E402
+from app.modules.users.features.get_user_by_email.local_endpoint import (  # noqa: E402
+    UserDTO,
+    get_user_by_email,
+)
+from app.modules.workspaces.persistence.tables import workspaces  # noqa: E402
 from app.persistence.session import dispose_engine, get_sessionmaker  # noqa: E402
+from app.persistence.unit_of_work import UnitOfWork  # noqa: E402
 from app.shared.actor import Actor  # noqa: E402
 from app.shared.domain.permissions import Role  # noqa: E402
 
 PASSWORD = "xxxxxxxx"
+# The test accounts live in the "Test" workspace the 0010 migration creates.
+WORKSPACE_SLUG = "test"
 ORG_NAME = "Test"
 ORG_SLUG = "test"
 OWNER_EMAIL = "owner@test.com"
@@ -46,15 +56,18 @@ def full_name_for(email: str) -> str:
 
 
 async def ensure_user(email: str, full_name: str | None = None) -> UserDTO:
-    """Register the account, or return the existing one."""
+    """Create the account in the Test workspace, or return the existing one."""
     async with get_sessionmaker()() as session:
-        uow = RegisterUnitOfWork(session)
-        existing = await uow.get_user_by_email(email)
+        uow = UnitOfWork(session)
+        existing = await get_user_by_email(uow, email)
         if existing is not None:
             return existing
-        user = await register.handle(
-            register.Register(email, PASSWORD, full_name or full_name_for(email)), uow
+        workspace_id = await session.scalar(
+            select(workspaces.c.id).where(workspaces.c.slug == WORKSPACE_SLUG)
         )
+        assert workspace_id is not None, "run the migrations first"
+        user = await create_user(uow, email, full_name or full_name_for(email), workspace_id)
+        await create_password_credentials(uow, [(user.id, email)], PASSWORD)
         await session.commit()
         return user
 
@@ -63,7 +76,9 @@ async def ensure_org(owner: UserDTO, name: str = ORG_NAME, slug: str = ORG_SLUG)
     """Create the org owned by `owner`, unless one with this slug exists; return its id."""
     async with get_sessionmaker()() as session:
         existing = await session.scalar(
-            select(organizations.c.id).where(organizations.c.slug == slug)
+            select(organizations.c.id).where(
+                organizations.c.slug == slug, organizations.c.workspace_id == owner.workspace_id
+            )
         )
         if existing is not None:
             return existing

@@ -1,29 +1,64 @@
 import uuid
 
 from app.modules.auth.features.create_password_credential.local_endpoint import (
-    create_password_credential,
+    create_password_credentials,
+)
+from app.modules.orgs.features.add_member.local_endpoint import add_member
+from app.modules.orgs.features.create_org.local_endpoint import create_org
+from app.modules.projects.features.create_project.local_endpoint import create_project
+from app.modules.registration.domain.sample_workspace import PlannedTask
+from app.modules.tasks.features.create_sample_tasks.local_endpoint import (
+    SampleTaskDTO,
+    create_sample_tasks,
 )
 from app.modules.users.features.create_user.local_endpoint import create_user
 from app.modules.users.features.get_user_by_email.local_endpoint import (
     UserDTO,
     get_user_by_email,
 )
+from app.modules.workspaces.features.create_workspace.local_endpoint import (
+    WorkspaceDTO,
+    create_workspace,
+)
 from app.persistence.unit_of_work import UnitOfWork, uow_dependency
+from app.shared.domain.permissions import Role
 
 
 class RegisterUnitOfWork(UnitOfWork):
     """Registration owns no repositories: it only calls other modules' local endpoints."""
 
+    async def create_workspace(self, name: str) -> WorkspaceDTO:
+        return await create_workspace(self, name)
+
     async def get_user_by_email(self, email: str) -> UserDTO | None:
         return await get_user_by_email(self, email)
 
-    async def create_user(self, email: str, full_name: str) -> UserDTO:
-        return await create_user(self, email, full_name)
+    async def create_user(self, email: str, full_name: str, workspace_id: uuid.UUID) -> UserDTO:
+        return await create_user(self, email, full_name, workspace_id)
 
-    async def create_password_credential(
-        self, user_id: uuid.UUID, email: str, password: str
+    async def create_password_credentials(
+        self, logins: list[tuple[uuid.UUID, str]], password: str
     ) -> None:
-        await create_password_credential(self, user_id, email, password)
+        await create_password_credentials(self, logins, password)
+
+    async def create_org(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
+        return await create_org(self, owner_id, name, slug)
+
+    async def add_member(
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, email: str, role: Role
+    ) -> None:
+        await add_member(self, actor_id, org_id, email, role)
+
+    async def create_project(
+        self, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str
+    ) -> uuid.UUID:
+        return await create_project(self, actor_id, org_id, name, key)
+
+    async def create_sample_tasks(
+        self, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[PlannedTask]
+    ) -> None:
+        dtos = [SampleTaskDTO.model_validate(task, from_attributes=True) for task in tasks]
+        await create_sample_tasks(self, actor_id, project_id, dtos)
 
 
 get_uow = uow_dependency(RegisterUnitOfWork)

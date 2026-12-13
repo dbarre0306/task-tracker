@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.features.create_password_credential.local_endpoint import (
-    create_password_credential,
+    create_password_credentials,
 )
 from app.modules.auth.persistence.repositories.password_credentials import (
     SqlPasswordCredentialRepository,
@@ -20,7 +20,7 @@ async def test_stores_argon2_hash_and_flushes_without_committing(
     user = await insert_user(db_session)
     await commit_session(db_session)
 
-    await create_password_credential(UnitOfWork(db_session), user.id, user.email, "s3cretpass")
+    await create_password_credentials(UnitOfWork(db_session), [(user.id, user.email)], "s3cretpass")
 
     stored = await SqlPasswordCredentialRepository(db_session).get_by_email(user.email)
     assert stored is not None  # flushed: visible in this session

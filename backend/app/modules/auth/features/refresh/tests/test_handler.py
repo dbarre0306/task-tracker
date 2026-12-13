@@ -13,6 +13,8 @@ from app.modules.users.features.get_user.local_endpoint import UserDTO
 from app.shared.domain.errors import AuthError
 from app.shared.security import decode_access_token, hash_refresh_token
 
+WORKSPACE_ID = uuid.uuid4()
+
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 USER_ID = uuid.uuid4()
 SECRET = "test-secret-that-is-at-least-32-bytes-long"
@@ -62,7 +64,9 @@ def _token(**kw: object) -> RefreshToken:
 
 
 def _user(active: bool = True) -> UserDTO:
-    return UserDTO(id=USER_ID, email="a@x.com", full_name="Alice", is_active=active)
+    return UserDTO(
+        id=USER_ID, email="a@x.com", full_name="Alice", workspace_id=WORKSPACE_ID, is_active=active
+    )
 
 
 async def test_success_rotates_and_keeps_absolute_expiry() -> None:

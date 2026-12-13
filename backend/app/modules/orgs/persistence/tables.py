@@ -22,8 +22,11 @@ organizations = Table(
     metadata,
     Column("id", Uuid, primary_key=True),
     Column("name", String(80), nullable=False),
-    Column("slug", String(40), nullable=False, unique=True),
+    Column("slug", String(40), nullable=False),
+    Column("workspace_id", Uuid, ForeignKey("workspaces.id"), nullable=False, index=True),
     *timestamps(),
+    # Slugs only need to be unique within a workspace: each has its own "Aurora Orbital".
+    UniqueConstraint("workspace_id", "slug"),
 )
 
 memberships = Table(

@@ -6,16 +6,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.orgs.domain.membership import Membership
 from app.modules.orgs.persistence.tables import memberships
 from app.shared.domain.permissions import Role
-from tests.helpers.db import insert_membership, insert_organization, insert_user
+from tests.helpers.db import (
+    insert_membership,
+    insert_organization,
+    insert_user,
+    insert_workspace,
+)
 
 pytestmark = pytest.mark.db
 
 
-async def test_duplicate_slug_violates_uq_organizations_slug(db_session: AsyncSession) -> None:
+async def test_duplicate_slug_in_a_workspace_violates_uq_organizations_workspace_id_slug(
+    db_session: AsyncSession,
+) -> None:
     await insert_organization(db_session, slug="taken-slug")
 
-    with pytest.raises(IntegrityError, match="uq_organizations_slug"):
+    with pytest.raises(IntegrityError, match="uq_organizations_workspace_id_slug"):
         await insert_organization(db_session, slug="taken-slug")
+
+
+async def test_another_workspace_may_reuse_a_slug(db_session: AsyncSession) -> None:
+    other = await insert_workspace(db_session)
+    await insert_organization(db_session, slug="taken-slug")
+
+    org = await insert_organization(db_session, slug="taken-slug", workspace_id=other.id)
+
+    assert org.workspace_id == other.id
 
 
 async def test_duplicate_membership_violates_uq_memberships_user_id_org_id(

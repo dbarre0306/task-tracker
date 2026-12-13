@@ -13,4 +13,5 @@ class UserDTO(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
+    workspace_id: uuid.UUID
     is_active: bool

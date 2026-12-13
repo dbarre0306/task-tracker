@@ -15,8 +15,18 @@ from app.modules.tasks.domain.task import Task
 from app.modules.tasks.persistence.tables import task_tags
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
+from app.modules.workspaces.domain.workspace import Workspace
 from app.shared.domain.permissions import Role
 from tests.helpers.factories import make_membership, make_organization, make_user
+
+
+async def insert_workspace(session: AsyncSession, name: str | None = None) -> Workspace:
+    """Add a workspace other than the migration's "Test" one and flush it."""
+    slug = uuid.uuid4().hex[:12]
+    workspace = Workspace(name=name or slug, slug=slug)
+    session.add(workspace)
+    await session.flush()
+    return workspace
 
 
 async def insert_user(session: AsyncSession, email: str | None = None, **overrides: object) -> User:

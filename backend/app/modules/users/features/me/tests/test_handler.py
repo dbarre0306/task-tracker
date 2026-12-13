@@ -25,7 +25,13 @@ def FakeUoW(*users: User) -> MeUnitOfWork:  # noqa: N802
 
 
 def _user(is_active: bool = True) -> User:
-    return User(email="a@example.com", full_name="A", is_active=is_active, id=USER_ID)
+    return User(
+        email="a@example.com",
+        full_name="A",
+        workspace_id=uuid.uuid4(),
+        is_active=is_active,
+        id=USER_ID,
+    )
 
 
 async def test_returns_user() -> None:

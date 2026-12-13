@@ -10,6 +10,7 @@ from app.persistence.session import commit_session, get_sessionmaker
 from app.persistence.unit_of_work import UnitOfWork
 from app.shared.security import create_access_token
 from tests.helpers.factories import make_user
+from tests.helpers.http import create_account
 
 pytestmark = pytest.mark.db
 
@@ -22,12 +23,9 @@ def _bearer(user_id: uuid.UUID) -> dict[str, str]:
 
 
 async def test_me_returns_only_the_user(db_client: AsyncClient) -> None:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await db_client.post(
-        "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
-    )
-    uid = r.json()["user"]["id"]
-    r = await db_client.get("/api/users.me", headers=_bearer(uid))
+    user_id, email = await create_account()
+    uid = str(user_id)
+    r = await db_client.get("/api/users.me", headers=_bearer(user_id))
     assert r.status_code == 200
     body = r.json()
     assert body["ok"] is True

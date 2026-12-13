@@ -1,3 +1,5 @@
+import uuid
+
 from app.modules.users.domain.user import User
 from app.modules.users.features.create_user.handler import CreateUser, handle
 from app.modules.users.features.create_user.unit_of_work import CreateUserUnitOfWork
@@ -15,7 +17,11 @@ class FakeUsers:
 async def test_adds_an_active_user_and_returns_it() -> None:
     users = FakeUsers()
 
-    user = await handle(CreateUser("a@x.com", "Ada"), fake_uow(CreateUserUnitOfWork, users=users))
+    workspace_id = uuid.uuid4()
+    uow = fake_uow(CreateUserUnitOfWork, users=users)
+
+    user = await handle(CreateUser("a@x.com", "Ada", workspace_id), uow)
 
     assert users.added == [user]
     assert (user.email, user.full_name, user.is_active) == ("a@x.com", "Ada", True)
+    assert user.workspace_id == workspace_id

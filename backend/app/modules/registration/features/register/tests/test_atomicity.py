@@ -1,43 +1,30 @@
-import uuid
-
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
 
-from app.modules.users.features.get_user_by_email.local_endpoint import get_user_by_email
-from app.persistence.session import commit_session, get_sessionmaker
-from app.persistence.unit_of_work import UnitOfWork
-from tests.helpers.db import insert_user
-from tests.helpers.factories import make_password_credential
+from app.modules.registration.features.register import unit_of_work
+from app.persistence.session import get_sessionmaker
+from app.shared.domain.errors import DomainValidationError
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_workspaces")]
 
 
-async def test_register_conflict_on_credential_email_rolls_back_user(
-    db_client: AsyncClient,
+async def test_a_failure_while_filling_the_workspace_leaves_nothing_behind(
+    db_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    taken = f"{uuid.uuid4().hex}@example.test"
-    async with get_sessionmaker()() as session:
-        holder = await insert_user(session)  # a different user's email, same credential email
-        session.add(make_password_credential(holder, email=taken))
-        await commit_session(session)
+    async def failing_create_sample_tasks(*args: object, **kwargs: object) -> int:
+        raise DomainValidationError("boom", "x")
 
-    r = await db_client.post(
-        "/api/auth.register",
-        json={"email": taken, "password": "s3cretpass", "full_name": "Newcomer"},
-    )
+    monkeypatch.setattr(unit_of_work, "create_sample_tasks", failing_create_sample_tasks)
+    body = {"full_name": "Dana Barre", "workspace_name": "Blue Harbor", "password": "s3cretpass"}
+
+    r = await db_client.post("/api/auth.register", json=body)
 
     assert r.status_code == 409
-    assert r.json()["error"] == "email_taken"
     async with get_sessionmaker()() as session:
-        assert await get_user_by_email(UnitOfWork(session), taken) is None
-
-
-async def test_register_then_login_round_trip(db_client: AsyncClient) -> None:
-    email = f"{uuid.uuid4().hex}@example.test"
-    body = {"email": email, "password": "s3cretpass", "full_name": "Alice"}
-
-    assert (await db_client.post("/api/auth.register", json=body)).status_code == 200
-    login = await db_client.post("/api/auth.login", json={"email": email, "password": "s3cretpass"})
-
-    assert login.status_code == 200
-    assert login.json()["user"]["email"] == email
+        for sql in (
+            "SELECT count(*) FROM workspaces WHERE slug = 'blueharbor'",
+            "SELECT count(*) FROM users WHERE email LIKE '%@blueharbor.test'",
+            "SELECT count(*) FROM password_credentials WHERE email LIKE '%@blueharbor.test'",
+        ):
+            assert (await session.execute(text(sql))).scalar_one() == 0

@@ -22,6 +22,9 @@ from app.modules.users.persistence import tables as _users_tables  # noqa: F401 
 from app.modules.webhooks.persistence import (  # noqa: F401  (registers tables)
     tables as _webhooks_tables,
 )
+from app.modules.workspaces.persistence import (  # noqa: F401  (registers tables)
+    tables as _workspaces_tables,
+)
 from app.persistence.metadata import metadata
 
 config = context.config

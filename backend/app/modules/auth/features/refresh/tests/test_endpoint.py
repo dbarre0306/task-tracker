@@ -1,4 +1,3 @@
-import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,16 +8,13 @@ from app.persistence.session import commit_session, get_sessionmaker
 from app.persistence.unit_of_work import UnitOfWork
 from app.shared.security import hash_refresh_token, new_refresh_token
 from tests.helpers.factories import make_refresh_token, make_user
+from tests.helpers.http import create_account
 
 pytestmark = pytest.mark.db
 
 
 async def _login(c: AsyncClient) -> str:
-    email = f"{uuid.uuid4().hex}@example.com"
-    r = await c.post(
-        "/api/auth.register", json={"email": email, "password": "s3cretpass", "full_name": "Al"}
-    )
-    assert r.status_code == 200
+    _, email = await create_account()
     r = await c.post("/api/auth.login", json={"email": email, "password": "s3cretpass"})
     assert r.status_code == 200
     token = r.cookies["refresh_token"]

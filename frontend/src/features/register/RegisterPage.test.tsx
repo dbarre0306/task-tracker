@@ -5,29 +5,44 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-async function fill(password: string) {
+async function fill(password: string, workspace = 'Blue Harbor') {
   const u = userEvent.setup()
   await u.type(await screen.findByLabelText(/full name/i), 'Ada Lovelace')
-  await u.type(screen.getByLabelText(/email/i), 'ada@example.com')
+  await u.type(screen.getByLabelText(/workspace/i), workspace)
   await u.type(screen.getByLabelText(/password/i), password)
-  await u.click(screen.getByRole('button', { name: /register/i }))
+  await u.click(screen.getByRole('button', { name: /create workspace/i }))
+}
+
+function failWith(error: string) {
+  server.use(
+    http.post('/api/auth.register', () =>
+      HttpResponse.json({ ok: false, error, message: 'x', details: null }, { status: 409 }),
+    ),
+  )
 }
 
 describe('RegisterPage', () => {
-  it('maps email_taken onto the email field', async () => {
-    server.use(
-      http.post('/api/auth.register', () =>
-        HttpResponse.json(
-          { ok: false, error: 'email_taken', message: 'x', details: null },
-          { status: 409 },
-        ),
-      ),
-    )
+  it('previews the sign-in email made from the name and workspace', async () => {
+    const u = userEvent.setup()
+    renderApp(['/register'], 'anonymous')
+    await u.type(await screen.findByLabelText(/full name/i), 'Inès Moreau')
+    await u.type(screen.getByLabelText(/workspace/i), 'Blue Harbor')
+    expect(screen.getByText("You'll sign in as imoreau@blueharbor.test")).toBeInTheDocument()
+  })
+
+  it('maps workspace_taken onto the workspace field', async () => {
+    failWith('workspace_taken')
     renderApp(['/register'], 'anonymous')
     await fill('longenough1')
-    const alert = await screen.findByText(/email already registered/i)
-    expect(alert).toBeInTheDocument()
-    expect(screen.getByLabelText(/email/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(await screen.findByText(/that workspace name is taken/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/workspace/i)).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('maps workspace_name_invalid onto the workspace field', async () => {
+    failWith('workspace_name_invalid')
+    renderApp(['/register'], 'anonymous')
+    await fill('longenough1', 'a-b')
+    expect(await screen.findByText(/at least three letters or digits/i)).toBeInTheDocument()
   })
 
   it('blocks short passwords client-side without a request', async () => {
@@ -44,22 +59,33 @@ describe('RegisterPage', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('navigates to /login on success', async () => {
+  it('sends the workspace name and shows the made-up email on the login page', async () => {
+    let sent: unknown
     server.use(
-      http.post('/api/auth.register', () =>
-        HttpResponse.json({
+      http.post('/api/auth.register', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
           ok: true,
           user: {
             id: '00000000-0000-4000-8000-000000000002',
-            email: 'ada@example.com',
+            email: 'alovelace@blueharbor.test',
             full_name: 'Ada Lovelace',
           },
-        }),
-      ),
+        })
+      }),
     )
     const { router } = renderApp(['/register'], 'anonymous')
     await fill('longenough1')
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(sent).toEqual({
+      full_name: 'Ada Lovelace',
+      workspace_name: 'Blue Harbor',
+      password: 'longenough1',
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Sign in as alovelace@blueharbor.test',
+    )
+    expect(screen.getByLabelText(/email/i)).toHaveValue('alovelace@blueharbor.test')
   })
 
   it('redirects to / when already authenticated', async () => {

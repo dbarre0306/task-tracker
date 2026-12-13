@@ -19,7 +19,7 @@ def _uow(*users: User) -> GetUsersUnitOfWork:
 
 
 async def test_returns_the_requested_users() -> None:
-    a, b = User("a@x.com", "A"), User("b@x.com", "B")
+    a, b = User("a@x.com", "A", uuid.UUID(int=1)), User("b@x.com", "B", uuid.UUID(int=1))
 
     found = await handle(GetUsers([a.id, b.id]), _uow(a, b))
 
@@ -27,7 +27,7 @@ async def test_returns_the_requested_users() -> None:
 
 
 async def test_skips_unknown_ids() -> None:
-    a = User("a@x.com", "A")
+    a = User("a@x.com", "A", uuid.UUID(int=1))
 
     found = await handle(GetUsers([a.id, uuid.uuid4()]), _uow(a))
 
