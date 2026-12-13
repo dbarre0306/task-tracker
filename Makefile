@@ -1,4 +1,4 @@
-.PHONY: up down backend-test frontend-test lint migrate api-types seed db-reset dev-up dev-db-reset dev-migrate dev-seed
+.PHONY: up down backend-test frontend-test lint migrate api-types db-reset dev-up dev-db-reset dev-migrate
 
 up:
 	docker compose up --build -d
@@ -23,16 +23,13 @@ api-types:
 	cd backend && uv run python scripts/export_openapi.py
 	cd frontend && pnpm api:generate
 
-seed:
-	cd backend && uv run python scripts/seed.py
-
 # Recreates `tracker` (compose/app default) and `tracker_test`; pytest re-migrates the latter itself.
 db-reset: dev-up
 	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker WITH (FORCE)'
 	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker_test WITH (FORCE)'
 	$(PSQL) -c 'CREATE DATABASE tracker OWNER tracker'
 	$(PSQL) -c 'CREATE DATABASE tracker_test OWNER tracker'
-	$(MAKE) migrate seed
+	$(MAKE) migrate
 
 # Local dev database used by the IDE debugger (separate from `tracker` and `tracker_test`, same server).
 DEV_DB_URL = postgresql+asyncpg://tracker:tracker@localhost:5432/tracker_dev
@@ -44,10 +41,7 @@ dev-up:
 dev-migrate: dev-up
 	cd backend && DATABASE_URL=$(DEV_DB_URL) uv run alembic upgrade head
 
-dev-seed: dev-up
-	cd backend && DATABASE_URL=$(DEV_DB_URL) uv run python scripts/seed_dev.py
-
 dev-db-reset: dev-up
 	$(PSQL) -c 'DROP DATABASE IF EXISTS tracker_dev WITH (FORCE)'
 	$(PSQL) -c 'CREATE DATABASE tracker_dev OWNER tracker'
-	$(MAKE) dev-migrate dev-seed
+	$(MAKE) dev-migrate

@@ -20,7 +20,7 @@ cd frontend && pnpm install && pnpm dev   # http://localhost:5173
 
 ## Make targets
 
-`up`, `down`, `backend-test`, `frontend-test`, `lint`, `migrate`, `api-types`, `seed`.
+`up`, `down`, `backend-test`, `frontend-test`, `lint`, `migrate`, `api-types`.
 
 ## Workspaces
 
@@ -41,8 +41,6 @@ and a password:
 - **The wall.** Every user and org belongs to one workspace. Org slugs are unique per workspace,
   and `orgs.addMember` only finds people of the org's workspace (anyone else is the same
   `user_not_found` as an unknown user id).
-- **Seeds.** `make seed` puts the test accounts (`owner@test.com` and friends, password
-  `xxxxxxxx`) in the "Test" workspace and signs up a demo visitor: `amorgan@demo.test`.
 
 ## Auth
 
