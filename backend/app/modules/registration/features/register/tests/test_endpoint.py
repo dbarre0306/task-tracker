@@ -4,6 +4,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
+from app.modules.registration.domain.sample_workspace import WIP_LIMIT
 from app.persistence.session import get_sessionmaker
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_workspaces")]
@@ -125,6 +126,29 @@ async def test_sample_tasks_fill_the_projects(db_client: AsyncClient) -> None:
         ("ROAST", 25),
         ("SHOP", 25),
     ]
+
+
+async def test_no_sample_member_is_past_their_wip_limit(db_client: AsyncClient) -> None:
+    await db_client.post("/api/auth.register", json=_body())
+
+    async with get_sessionmaker()() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT m.wip_limit, count(t.id) AS in_progress FROM memberships m"
+                    " JOIN teams o ON o.id = m.team_id"
+                    " JOIN workspaces w ON w.id = o.workspace_id"
+                    " LEFT JOIN projects p ON p.team_id = m.team_id"
+                    " LEFT JOIN tasks t ON t.project_id = p.id AND t.assignee_id = m.user_id"
+                    "  AND t.status = 'in_progress'"
+                    " WHERE w.slug = 'blueharbor' GROUP BY m.id, m.wip_limit"
+                )
+            )
+        ).all()
+
+    assert len(rows) == 10  # each team: the visitor and four colleagues
+    assert all(limit == WIP_LIMIT for limit, _ in rows)
+    assert all(in_progress <= limit for limit, in_progress in rows)
 
 
 @pytest.mark.parametrize(

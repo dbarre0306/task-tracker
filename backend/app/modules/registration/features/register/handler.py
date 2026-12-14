@@ -6,7 +6,7 @@ from app.modules.registration.domain.sample_workspace import (
     SAMPLE_TEAMS,
     Teammate,
     TeamSpec,
-    planned_tasks,
+    planned_team_tasks,
     teammates,
 )
 from app.modules.registration.features.register.unit_of_work import RegisterUnitOfWork
@@ -60,7 +60,7 @@ async def set_up_sample_team(
     for member in members:
         await uow.add_member(owner.id, team_id, users[member.email].id, member.role)
     workers = [owner.id] + [users[m.email].id for m in members if m.role is not Role.VIEWER]
+    plans = planned_team_tasks(spec, workers, now.date(), now)
     for project in spec.projects:
         project_id = await uow.create_project(owner.id, team_id, project.name, project.key)
-        tasks = planned_tasks(project, workers, now.date(), now)
-        await uow.create_sample_tasks(owner.id, project_id, tasks)
+        await uow.create_sample_tasks(owner.id, project_id, plans[project.key])

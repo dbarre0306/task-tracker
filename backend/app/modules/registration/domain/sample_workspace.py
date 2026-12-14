@@ -7,6 +7,7 @@ Pure data and pure functions: what gets created is decided here, deterministical
 
 import random
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -279,6 +280,10 @@ SPARE_PEOPLE = [
 TASKS_PER_PROJECT = 25
 MAX_HAND_WRITTEN = 10
 
+# Every sample member's WIP limit: the one a membership starts with (a register DB test checks
+# they agree). The plan puts no one past it, though some end up exactly at it.
+WIP_LIMIT = 3
+
 
 @dataclass(frozen=True)
 class Teammate:
@@ -319,29 +324,75 @@ class PlannedTask:
     finished_at: datetime | None
 
 
+def planned_team_tasks(
+    spec: TeamSpec, workers: list[uuid.UUID], today: date, now: datetime
+) -> dict[str, list[PlannedTask]]:
+    """The sample tasks of each of the team's projects, by project key. A WIP limit counts a
+    member's work across all the team's projects, so they are planned together."""
+    in_progress: Counter[uuid.UUID] = Counter()
+    return {p.key: planned_tasks(p, workers, today, now, in_progress) for p in spec.projects}
+
+
 def planned_tasks(
-    spec: ProjectSpec, workers: list[uuid.UUID], today: date, now: datetime
+    spec: ProjectSpec,
+    workers: list[uuid.UUID],
+    today: date,
+    now: datetime,
+    in_progress: Counter[uuid.UUID],
 ) -> list[PlannedTask]:
     """The project's sample tasks, oldest first. `workers` are the people who may report and be
-    assigned tasks (owners and contributors). The same project always gets the same tasks."""
+    assigned tasks (owners and contributors). The same project always gets the same tasks.
+
+    `in_progress` counts each worker's tasks in progress in the team so far and is updated: a
+    task that would put its assignee past WIP_LIMIT goes to a worker with room, or, when no one
+    has any, waits in to-do."""
     rng = random.Random(spec.key)
     titles = task_titles(spec, rng)
     tasks: list[PlannedTask] = []
     for index, (title, description) in enumerate(titles):
         status = status_for(index / len(titles), rng)
+        priority = priority_for(rng)
+        reporter_id = rng.choice(workers)
+        assignee_id = assignee_for(status, workers, rng)
+        if status == "in_progress" and assignee_id is not None:
+            taker = worker_with_room(assignee_id, workers, in_progress, rng)
+            if taker is None:
+                status = "todo"
+            else:
+                assignee_id = taker
+                in_progress[taker] += 1
         tasks.append(
             PlannedTask(
                 title=title,
                 description=description,
                 status=status,
-                priority=priority_for(rng),
-                reporter_id=rng.choice(workers),
-                assignee_id=assignee_for(status, workers, rng),
+                priority=priority,
+                reporter_id=reporter_id,
+                assignee_id=assignee_id,
                 due_date=due_date_for(status, today, rng),
                 finished_at=finished_at_for(status, now, rng),
             )
         )
     return tasks
+
+
+def has_room(worker: uuid.UUID, in_progress: Counter[uuid.UUID]) -> bool:
+    """Whether the worker may start one more task without passing WIP_LIMIT."""
+    return in_progress[worker] < WIP_LIMIT
+
+
+def worker_with_room(
+    preferred: uuid.UUID,
+    workers: list[uuid.UUID],
+    in_progress: Counter[uuid.UUID],
+    rng: random.Random,
+) -> uuid.UUID | None:
+    """`preferred` if they have room for another task in progress, else another worker who has,
+    else None."""
+    if has_room(preferred, in_progress):
+        return preferred
+    others = [w for w in workers if has_room(w, in_progress)]
+    return rng.choice(others) if others else None
 
 
 def task_titles(spec: ProjectSpec, rng: random.Random) -> list[tuple[str, str]]:
