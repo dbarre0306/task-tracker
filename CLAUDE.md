@@ -78,7 +78,12 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   `create_password_credentials`; tasks via `tasks`' `create_sample_tasks`, which sets status and
   history but writes no audit or webhook), all in the one request transaction. `orgs.create` puts
   the org in the actor's workspace (slugs unique per workspace); `orgs.addMember` finds only users
-  of the org's workspace. Pre-workspace rows and the test helpers' users and orgs are in the
+  of the org's workspace. `users.create` (`registration`'s `create_person`) adds a person to the
+  actor's workspace: only someone who owns an org may (`orgs`' `owns_an_org`); it locks the
+  workspace (`lock_workspace`, first in the lock order), caps it at 50 people
+  (`people_limit_reached`), numbers a taken address (`jsmith2@...`) and copies the creator's
+  password hash (`auth`' `copy_password_credential`); the person starts in no org; not audited
+  (the audit log is per org). Pre-workspace rows and the test helpers' users and orgs are in the
   migration's "Test" workspace (`TEST_WORKSPACE_ID`). DB tests create accounts with
   `tests/helpers/http.py::create_account`, never `auth.register`, which would add sample orgs.
 - **Board positions** (`tasks.position`, per project and status column): `tasks.move` locks the
@@ -144,14 +149,15 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   each send, where the host is also resolved, every address must be public, and the request is
   pinned to the checked IP (`Host` header plus `sni_hostname`); redirects are never followed.
   `WEBHOOK_ALLOWED_HOSTS` (exact `host:port`, demo only) skips the address rules for a host.
-- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
+- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: workspace → org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
 `tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.listCandidates` (the workspace's
 people not in the org, for the Add member picker), `orgs.list`, `orgs.info`, `projects.list`,
-`projects.get`, `tags.list`, `comments.list`, `webhooks.list`, `webhooks.deliveries` and
+`projects.get`, `tags.list`, `comments.list`, `users.list` (the people of the caller's
+workspace, each with their orgs and roles; anyone signed in), `webhooks.list`, `webhooks.deliveries` and
 `audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
 to its actor's name).
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
@@ -176,7 +182,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
-  `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`), `projects`: the project list with search, sort, create, rename and delete (a
+  `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`),
+  `people`: the workspace's People page at `/people` (linked above the org switcher; search in the
+  address; org owners get Create person), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog, and its tag picker (`TaskTags`: ticks are kept until Save sends
   them in one `tasks.setTags`, so an inactive tag unticked by mistake can be ticked again; Edit

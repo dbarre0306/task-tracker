@@ -9,6 +9,7 @@ import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { OrgPage } from '@/features/orgs/OrgPage'
 import { AuditLogPage } from '@/features/audit/AuditLogPage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { PeoplePage } from '@/features/people/PeoplePage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
 import { TagsPage } from '@/features/tags/TagsPage'
 import { TaskSheet } from '@/features/tasks/TaskSheet'
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorBoundary />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'people', element: <PeoplePage /> },
       { path: 'orgs/:orgSlug', element: <OrgPage /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },

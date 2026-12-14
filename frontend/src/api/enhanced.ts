@@ -7,13 +7,16 @@ export const api = generatedApi.enhanceEndpoints({
   endpoints: {
     orgsList: { providesTags: ['Orgs'] },
     orgsInfo: { providesTags: ['Orgs'] },
-    orgsCreate: { invalidatesTags: ['Orgs'] },
+    orgsCreate: { invalidatesTags: ['Orgs', 'People'] },
     orgsListMembers: { providesTags: ['Members'] },
-    // Adding or removing a member changes who can still be added.
-    orgsListCandidates: { providesTags: ['Members'] },
-    orgsAddMember: { invalidatesTags: ['Members'] },
-    orgsChangeMemberRole: { invalidatesTags: ['Members'] },
-    orgsRemoveMember: { invalidatesTags: ['Members'] },
+    // Adding or removing a member, or creating a person, changes who can still be added.
+    orgsListCandidates: { providesTags: ['Members', 'People'] },
+    // Membership changes show on the People page as each person's orgs and roles.
+    orgsAddMember: { invalidatesTags: ['Members', 'People'] },
+    orgsChangeMemberRole: { invalidatesTags: ['Members', 'People'] },
+    orgsRemoveMember: { invalidatesTags: ['Members', 'People'] },
+    usersList: { providesTags: ['People'] },
+    usersCreate: { invalidatesTags: ['People'] },
     orgsSetMemberWipLimit: { invalidatesTags: ['Members'] },
     projectsList: { providesTags: ['Projects'] },
     projectsGet: { providesTags: ['Projects'] },
@@ -87,6 +90,8 @@ export const {
   useAuthLoginMutation,
   useAuthLogoutMutation,
   useUsersMeQuery,
+  useUsersListQuery,
+  useUsersCreateMutation,
   useOrgsListQuery,
   useOrgsInfoQuery,
   useOrgsCreateMutation,

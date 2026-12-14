@@ -11,6 +11,7 @@ interface Crumb {
 /** The trail from the org down to the current page, built from the address. */
 function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>): Crumb[] {
   const { org, project } = place
+  if (pathname === '/people') return [{ label: 'People', to: '/people' }]
   if (!org) return []
   const orgPath = `/orgs/${org.slug}`
   const rest = pathname.slice(orgPath.length).split('/').filter(Boolean)

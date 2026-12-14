@@ -2,6 +2,8 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useParams } from 'react-router'
 import { useOrgsListQuery, useProjectsGetQuery } from '@/api/enhanced'
 import type { OrgOut, ProjectOut } from '@/api/generated'
+import { useAppSelector } from '@/app/store'
+import { selectCurrentOrgSlug } from '@/ui/uiSlice'
 
 export interface CurrentPlace {
   /** The org in the address, once it is known to be one of the user's. */
@@ -21,4 +23,15 @@ export function useCurrentPlace(): CurrentPlace {
     org && projectKey ? { orgId: org.id, key: projectKey } : skipToken,
   )
   return { org, project: org && projectKey ? data?.project : undefined, projectKey }
+}
+
+/**
+ * The org the sidebar works in: the one in the address, else the one last visited, so pages
+ * outside any org (People, home) keep the switcher and the org's links.
+ */
+export function useRailOrg(): OrgOut | undefined {
+  const { org } = useCurrentPlace()
+  const rememberedSlug = useAppSelector(selectCurrentOrgSlug)
+  const { data: orgs } = useOrgsListQuery({})
+  return org ?? orgs?.orgs.find((o) => o.slug === rememberedSlug)
 }

@@ -1,5 +1,7 @@
+import itertools
 import re
 import unicodedata
+from collections.abc import Iterator
 
 
 def plain_letters(text: str) -> str:
@@ -23,3 +25,12 @@ def login_email(full_name: str, workspace_slug: str) -> str:
     else:
         local = "user"
     return f"{local[:64]}@{workspace_slug}.test"
+
+
+def numbered_emails(email: str) -> Iterator[str]:
+    """`email`, then the same address numbered from 2 (`jsmith2@...`, `jsmith3@...`): the
+    addresses to try, in order, when two people of a workspace have the same login name."""
+    local, domain = email.split("@", 1)
+    yield email
+    for n in itertools.count(2):
+        yield f"{local}{n}@{domain}"

@@ -328,6 +328,22 @@ const injectedRtkApi = api.injectEndpoints({
         body: queryArg.tasksUpdateRequest,
       }),
     }),
+    usersCreate: build.mutation<UsersCreateApiResponse, UsersCreateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/users.create`,
+        method: "POST",
+        body: queryArg.usersCreateRequest,
+      }),
+    }),
+    usersList: build.query<UsersListApiResponse, UsersListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/users.list`,
+        params: {
+          search: queryArg.search,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     usersMe: build.query<UsersMeApiResponse, UsersMeApiArg>({
       query: () => ({ url: `/api/users.me` }),
     }),
@@ -608,6 +624,17 @@ export type TasksUpdateApiResponse =
   /** status 200 Successful Response */ TasksUpdateResponse;
 export type TasksUpdateApiArg = {
   tasksUpdateRequest: TasksUpdateRequest;
+};
+export type UsersCreateApiResponse =
+  /** status 200 Successful Response */ UsersCreateResponse;
+export type UsersCreateApiArg = {
+  usersCreateRequest: UsersCreateRequest;
+};
+export type UsersListApiResponse =
+  /** status 200 Successful Response */ UsersListResponse;
+export type UsersListApiArg = {
+  search?: string;
+  limit?: number;
 };
 export type UsersMeApiResponse =
   /** status 200 Successful Response */ UsersMeResponse;
@@ -1148,6 +1175,30 @@ export type TasksUpdateRequest = {
   /** The version of the task the edit is based on. */
   version: number;
 };
+export type UsersCreateResponse = {
+  ok?: true;
+  user: UserOut;
+};
+export type UsersCreateRequest = {
+  full_name: string;
+};
+export type PersonOrgOut = {
+  name: string;
+  org_id: string;
+  role: Role;
+  slug: string;
+};
+export type PersonOut = {
+  email: string;
+  full_name: string;
+  orgs: PersonOrgOut[];
+  user_id: string;
+};
+export type UsersListResponse = {
+  has_more: boolean;
+  ok?: true;
+  people: PersonOut[];
+};
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
@@ -1264,6 +1315,8 @@ export const {
   useTasksMoveMutation,
   useTasksSetTagsMutation,
   useTasksUpdateMutation,
+  useUsersCreateMutation,
+  useUsersListQuery,
   useUsersMeQuery,
   useWebhooksDeleteMutation,
   useWebhooksDeliveriesQuery,

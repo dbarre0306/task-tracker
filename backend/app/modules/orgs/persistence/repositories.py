@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.orgs.domain.membership import Membership
@@ -51,6 +51,12 @@ class SqlMembershipRepository:
             .execution_options(populate_existing=True)
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def owns_any_org(self, user_id: uuid.UUID) -> bool:
+        stmt = select(
+            exists().where(memberships.c.user_id == user_id, memberships.c.role == Role.OWNER)
+        )
+        return bool((await self._session.execute(stmt)).scalar_one())
 
     async def lock_owners(self, org_id: uuid.UUID) -> list[Membership]:
         stmt = (

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.users.domain.user import User
@@ -24,3 +24,7 @@ class SqlUserRepository:
 
     def add(self, user: User) -> None:
         self._session.add(user)
+
+    async def count_in_workspace(self, workspace_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(users).where(users.c.workspace_id == workspace_id)
+        return (await self._session.execute(stmt)).scalar_one()

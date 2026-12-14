@@ -38,6 +38,10 @@ class MembershipRepository(Protocol):
         """
         ...
 
+    async def owns_any_org(self, user_id: uuid.UUID) -> bool:
+        """The user is an owner of at least one org (always one of their own workspace)."""
+        ...
+
     async def remove(self, membership: Membership) -> None:
         """Delete the membership, ending the user's access to the org."""
         ...

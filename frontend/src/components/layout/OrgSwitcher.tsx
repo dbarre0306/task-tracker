@@ -2,7 +2,7 @@ import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useOrgsListQuery } from '@/api/enhanced'
-import { useAppDispatch, useAppSelector } from '@/app/store'
+import { useAppDispatch } from '@/app/store'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,20 +13,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { CreateOrgDialog } from '@/features/orgs/CreateOrgDialog'
-import { selectCurrentOrgSlug, setCurrentOrgSlug } from '@/ui/uiSlice'
-import { useCurrentPlace } from './useCurrentPlace'
+import { setCurrentOrgSlug } from '@/ui/uiSlice'
+import { useRailOrg } from './useCurrentPlace'
 
 /** Sidebar menu to switch between the user's organizations or create a new one. */
 export function OrgSwitcher() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const currentSlug = useAppSelector(selectCurrentOrgSlug)
   const { data } = useOrgsListQuery({})
   const [createOpen, setCreateOpen] = useState(false)
 
   const orgs = data?.orgs ?? []
-  // The org in the address wins; elsewhere (home, not found) show the remembered one.
-  const current = useCurrentPlace().org ?? orgs.find((o) => o.slug === currentSlug)
+  const current = useRailOrg()
 
   return (
     <>

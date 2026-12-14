@@ -10,6 +10,7 @@ export const baseApi = createApi({
   tagTypes: [
     'Orgs',
     'Members',
+    'People',
     'Projects',
     'Tasks',
     'Tags',

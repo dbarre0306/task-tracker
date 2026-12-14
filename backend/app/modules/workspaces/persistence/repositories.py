@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +13,15 @@ class SqlWorkspaceRepository:
 
     async def get_by_slug(self, slug: str) -> Workspace | None:
         stmt = select(Workspace).where(workspaces.c.slug == slug)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def lock(self, workspace_id: uuid.UUID) -> Workspace | None:
+        stmt = (
+            select(Workspace)
+            .where(workspaces.c.id == workspace_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def add(self, workspace: Workspace) -> None:

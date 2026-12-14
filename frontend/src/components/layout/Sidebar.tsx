@@ -4,6 +4,7 @@ import {
   type LucideIcon,
   ScrollText,
   Tags,
+  UserRound,
   Users,
   Webhook,
 } from 'lucide-react'
@@ -14,16 +15,25 @@ import { cn } from '@/lib/utils'
 import { OrgSwitcher } from './OrgSwitcher'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
-import { useCurrentPlace } from './useCurrentPlace'
+import { useCurrentPlace, useRailOrg } from './useCurrentPlace'
 
 /** The navigation rail: brand, org switcher, the org's pages, the open project, and the user. */
 export function Sidebar() {
-  const { org, project } = useCurrentPlace()
+  const { project } = useCurrentPlace()
+  const org = useRailOrg()
   const orgPath = org ? `/orgs/${org.slug}` : ''
 
   return (
     <div className="flex h-full flex-col gap-6 bg-sidebar px-3 py-4 text-sidebar-foreground">
       <Brand />
+      {/* Above the org switcher: the workspace holds every org. */}
+      <nav aria-label="Workspace" className="-mb-3">
+        <ul>
+          <RailLink to="/people" icon={UserRound}>
+            People
+          </RailLink>
+        </ul>
+      </nav>
       <OrgSwitcher />
       {org && (
         <nav aria-label="Organization" className="-mt-2">

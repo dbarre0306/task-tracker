@@ -15,6 +15,7 @@ from app.queries.tasks.get_board.rpc_endpoint import router as get_board
 from app.queries.tasks.get_task.rpc_endpoint import router as get_task
 from app.queries.tasks.get_task_by_key.rpc_endpoint import router as get_task_by_key
 from app.queries.tasks.list_tasks.rpc_endpoint import router as list_tasks
+from app.queries.users.list_people.rpc_endpoint import router as list_people
 from app.queries.webhooks.list_deliveries.rpc_endpoint import router as list_deliveries
 from app.queries.webhooks.list_webhooks.rpc_endpoint import router as list_webhooks
 
@@ -32,6 +33,7 @@ ROUTERS: list[APIRouter] = [
     get_task,
     get_task_by_key,
     list_tasks,
+    list_people,
     list_webhooks,
     list_deliveries,
 ]

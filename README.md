@@ -41,6 +41,11 @@ and a password:
 - **The wall.** Every user and org belongs to one workspace. Org slugs are unique per workspace,
   and `orgs.addMember` only finds people of the org's workspace (anyone else is the same
   `user_not_found` as an unknown user id).
+- **People.** The People page (`users.list`) shows everyone in the workspace with the orgs they
+  are in. Anyone who owns an org can create a person by name (`users.create`): their address is
+  made the same way (numbered when taken, `jsmith2@...`), they sign in with the creator's
+  password, and they start in no org until an owner adds them. A workspace holds at most 50
+  people (`people_limit_reached`).
 
 ## Auth
 
