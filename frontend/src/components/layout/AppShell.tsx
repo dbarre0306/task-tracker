@@ -5,6 +5,7 @@ import { useAppDispatch } from '@/app/store'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Toaster } from '@/components/ui/sonner'
 import { Breadcrumbs } from './Breadcrumbs'
+import { Copyright } from './Copyright'
 import { Sidebar } from './Sidebar'
 import { useCurrentPlace } from './useCurrentPlace'
 import { setCurrentTeamSlug } from '@/ui/uiSlice'
@@ -30,6 +31,9 @@ export function AppShell() {
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
           <Outlet />
         </main>
+        <footer className="mx-auto max-w-7xl px-4 pb-8 sm:px-8">
+          <Copyright />
+        </footer>
       </div>
       <Toaster />
     </div>

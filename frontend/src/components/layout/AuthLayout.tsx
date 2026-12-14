@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { KeyStamp } from '@/components/KeyStamp'
+import { Copyright } from './Copyright'
 import { Brand } from './Sidebar'
 
 interface Props {
@@ -52,6 +53,7 @@ export function AuthLayout({ title, description, children }: Props) {
           </h1>
           <p className="mt-1 mb-8 text-muted-foreground">{description}</p>
           {children}
+          <Copyright className="mt-12" />
         </div>
       </main>
     </div>
