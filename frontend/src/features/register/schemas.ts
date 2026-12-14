@@ -1,14 +1,22 @@
 import { z } from 'zod'
 
-export const registerSchema = z.object({
-  full_name: z.string().trim().min(1, 'Name is required'),
-  workspace_name: z
-    .string()
-    .trim()
-    .min(1, 'Workspace name is required')
-    .max(40, 'Use at most 40 characters'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-})
+export const registerSchema = z
+  .object({
+    full_name: z.string().trim().min(1, 'Name is required'),
+    workspace_name: z
+      .string()
+      .trim()
+      .min(1, 'Workspace name is required')
+      .max(40, 'Use at most 40 characters'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirm_password: z.string().min(1, 'Type the password again'),
+  })
+  .refine(passwordsMatch, { path: ['confirm_password'], message: "Passwords don't match" })
+/** The confirmation is only checked here; the server never sees it. */
+function passwordsMatch(values: { password: string; confirm_password: string }): boolean {
+  return values.confirm_password === '' || values.password === values.confirm_password
+}
+
 export type RegisterValues = z.infer<typeof registerSchema>
 
 /** Lowercase a-z and 0-9 only, accents dropped: how the server compares workspace names. */

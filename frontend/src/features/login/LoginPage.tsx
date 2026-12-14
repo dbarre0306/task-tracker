@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuthLoginMutation } from '@/api/enhanced'
 import { useAppDispatch, useAppSelector } from '@/app/store'
 import { FormField } from '@/components/forms/FormField'
+import { PasswordField } from '@/components/forms/PasswordField'
 import { Button } from '@/components/ui/button'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus, setSession } from '@/auth/authSlice'
@@ -91,10 +92,9 @@ export function LoginPage() {
           error={errors.email?.message}
           {...register('email')}
         />
-        <FormField
+        <PasswordField
           id="password"
           label="Password"
-          type="password"
           autoComplete="current-password"
           error={errors.password?.message}
           {...register('password')}

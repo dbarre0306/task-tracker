@@ -5,11 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-async function fill(password: string, workspace = 'Blue Harbor') {
+async function fill(password: string, workspace = 'Blue Harbor', confirmation = password) {
   const u = userEvent.setup()
   await u.type(await screen.findByLabelText(/full name/i), 'Ada Lovelace')
   await u.type(screen.getByLabelText(/workspace/i), workspace)
-  await u.type(screen.getByLabelText(/password/i), password)
+  await u.type(screen.getByLabelText('Password'), password)
+  await u.type(screen.getByLabelText('Confirm password'), confirmation)
   await u.click(screen.getByRole('button', { name: /create workspace/i }))
 }
 
@@ -57,6 +58,34 @@ describe('RegisterPage', () => {
     await fill('short')
     expect(await screen.findByText(/at least 8 characters/i)).toBeInTheDocument()
     expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('blocks a confirmation that differs without a request', async () => {
+    const spy = vi.fn()
+    server.use(
+      http.post('/api/auth.register', () => {
+        spy()
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    renderApp(['/register'], 'anonymous')
+    await fill('longenough1', 'Blue Harbor', 'longenough2')
+    expect(await screen.findByText(/passwords don't match/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('shows and hides the password with the eye button', async () => {
+    const u = userEvent.setup()
+    renderApp(['/register'], 'anonymous')
+    const password = await screen.findByLabelText('Password')
+    expect(password).toHaveAttribute('type', 'password')
+    const [toggle] = screen.getAllByRole('button', { name: 'Show password' })
+    await u.click(toggle)
+    expect(password).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('type', 'password')
+    await u.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
   })
 
   it('sends the workspace name and shows the made-up email on the login page', async () => {

@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { useAuthRegisterMutation } from '@/api/enhanced'
 import { useAppSelector } from '@/app/store'
 import { FormField } from '@/components/forms/FormField'
+import { PasswordField } from '@/components/forms/PasswordField'
 import { Button } from '@/components/ui/button'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus } from '@/auth/authSlice'
@@ -28,10 +29,12 @@ export function RegisterPage() {
 
   if (status === 'authenticated') return <Navigate to="/" replace />
 
-  const onSubmit = async (values: RegisterValues) => {
+  const onSubmit = async ({ full_name, workspace_name, password }: RegisterValues) => {
     setFormError(null)
     try {
-      const { user } = await registerUser({ authRegisterRequest: values }).unwrap()
+      // The confirmation stays in the browser; the request model forbids unknown fields.
+      const authRegisterRequest = { full_name, workspace_name, password }
+      const { user } = await registerUser({ authRegisterRequest }).unwrap()
       // The login page shows the address the server made and fills it in.
       void navigate('/login', { state: { registeredEmail: user.email } })
     } catch (err) {
@@ -79,13 +82,19 @@ export function RegisterPage() {
           }
           {...register('workspace_name')}
         />
-        <FormField
+        <PasswordField
           id="password"
           label="Password"
-          type="password"
           autoComplete="new-password"
           error={errors.password?.message}
           {...register('password')}
+        />
+        <PasswordField
+          id="confirm_password"
+          label="Confirm password"
+          autoComplete="new-password"
+          error={errors.confirm_password?.message}
+          {...register('confirm_password')}
         />
         <Button type="submit" size="lg" className="mt-1" disabled={isLoading}>
           {isLoading ? 'Creating your workspace…' : 'Create workspace'}
