@@ -15,7 +15,7 @@ async function submit() {
   const u = userEvent.setup()
   await u.type(await screen.findByLabelText(/email/i), 'ada@example.com')
   await u.type(screen.getByLabelText(/password/i), 'longenough1')
-  await u.click(screen.getByRole('button', { name: /log in/i }))
+  await u.click(screen.getByRole('button', { name: /sign in/i }))
 }
 
 const fail = (status: number, error: string) =>

@@ -64,7 +64,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Log in" description="Welcome back to Task Tracker.">
+    <AuthLayout title="Sign in" description="Welcome back to Task Tracker.">
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {registeredEmail && (
           <div role="status" className="rounded-md border bg-muted/50 p-3 text-sm">
@@ -100,7 +100,7 @@ export function LoginPage() {
           {...register('password')}
         />
         <Button type="submit" size="lg" className="mt-1" disabled={isLoading}>
-          {isLoading ? 'Logging in…' : 'Log in'}
+          {isLoading ? 'Signing in…' : 'Sign in'}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           No account?{' '}

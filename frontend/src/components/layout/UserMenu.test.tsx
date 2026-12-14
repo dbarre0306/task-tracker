@@ -8,7 +8,7 @@ import { server } from '@/test/server'
 async function logOut() {
   const u = userEvent.setup()
   await u.click(await screen.findByRole('button', { name: 'Ada Lovelace' }))
-  await u.click(await screen.findByRole('menuitem', { name: /log out/i }))
+  await u.click(await screen.findByRole('menuitem', { name: /sign out/i }))
 }
 
 describe('UserMenu', () => {

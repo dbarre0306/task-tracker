@@ -9,7 +9,7 @@ interface Props {
   children: ReactNode
 }
 
-/** Log in and register: the slate rail's colors on the left, the form on paper on the right. */
+/** Sign in and register: the slate rail's colors on the left, the form on paper on the right. */
 export function AuthLayout({ title, description, children }: Props) {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

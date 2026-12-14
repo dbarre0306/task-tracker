@@ -93,7 +93,7 @@ export function RegisterPage() {
         <p className="text-center text-sm text-muted-foreground">
           Already registered?{' '}
           <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
-            Log in
+            Sign in
           </Link>
         </p>
       </form>
