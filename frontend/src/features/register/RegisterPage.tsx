@@ -65,7 +65,7 @@ export function RegisterPage() {
         )}
         <FormField
           id="full_name"
-          label="Full name"
+          label="Name"
           autoComplete="name"
           error={errors.full_name?.message}
           {...register('full_name')}

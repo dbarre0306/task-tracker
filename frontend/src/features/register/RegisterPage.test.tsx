@@ -7,7 +7,7 @@ import { server } from '@/test/server'
 
 async function fill(password: string, workspace = 'Blue Harbor', confirmation = password) {
   const u = userEvent.setup()
-  await u.type(await screen.findByLabelText(/full name/i), 'Ada Lovelace')
+  await u.type(await screen.findByLabelText(/^name$/i), 'Ada Lovelace')
   await u.type(screen.getByLabelText(/workspace/i), workspace)
   await u.type(screen.getByLabelText('Password'), password)
   await u.type(screen.getByLabelText('Confirm password'), confirmation)
@@ -26,20 +26,20 @@ describe('RegisterPage', () => {
   it('says creating a workspace means agreeing to the Terms, read without leaving', async () => {
     const u = userEvent.setup()
     renderApp(['/register'], 'anonymous')
-    await u.type(await screen.findByLabelText(/full name/i), 'Ada Lovelace')
+    await u.type(await screen.findByLabelText(/^name$/i), 'Ada Lovelace')
     expect(screen.getByText(/by creating a workspace you agree/i)).toBeInTheDocument()
     // The line's link, not the footer's: both open the same dialog.
     await u.click(screen.getAllByRole('button', { name: 'Terms' })[0])
     expect(await screen.findByRole('dialog', { name: 'Terms of use' })).toBeInTheDocument()
     await u.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByLabelText(/full name/i)).toHaveValue('Ada Lovelace')
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue('Ada Lovelace')
   })
 
   it('previews the sign-in email made from the name and workspace', async () => {
     const u = userEvent.setup()
     renderApp(['/register'], 'anonymous')
-    await u.type(await screen.findByLabelText(/full name/i), 'Inès Moreau')
+    await u.type(await screen.findByLabelText(/^name$/i), 'Inès Moreau')
     await u.type(screen.getByLabelText(/workspace/i), 'Blue Harbor')
     expect(screen.getByText("You'll sign in as imoreau@blueharbor.test")).toBeInTheDocument()
   })

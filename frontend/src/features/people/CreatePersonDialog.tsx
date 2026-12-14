@@ -73,7 +73,7 @@ function CreatePersonForm({ onDone }: { onDone: () => void }) {
       {formError && <ErrorNote title="Couldn't create the person">{formError}</ErrorNote>}
       <FormField
         id="person-name"
-        label="Full name"
+        label="Name"
         autoComplete="off"
         error={errors.fullName?.message}
         {...register('fullName')}

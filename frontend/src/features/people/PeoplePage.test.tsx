@@ -164,13 +164,13 @@ describe('PeoplePage', () => {
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /create person/i }))
-    await u.type(await screen.findByLabelText('Full name'), '  Jo Quinn ')
+    await u.type(await screen.findByLabelText('Name'), '  Jo Quinn ')
     await u.click(screen.getByRole('button', { name: 'Create' }))
 
     expect(await screen.findByRole('row', { name: /Jo Quinn/ })).toBeInTheDocument()
     expect(body).toEqual({ full_name: 'Jo Quinn' })
     expect(await screen.findByText(/sign in as jquinn@blueharbor.test/i)).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
   })
 
   it('needs a name and calls nothing without one', async () => {
@@ -204,9 +204,9 @@ describe('PeoplePage', () => {
     renderApp(['/people'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /create person/i }))
-    await u.type(await screen.findByLabelText('Full name'), 'Jo Quinn')
+    await u.type(await screen.findByLabelText('Name'), 'Jo Quinn')
     await u.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByLabelText('Full name')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument())
     expect(called).toBe(false)
   })
 
@@ -224,7 +224,7 @@ describe('PeoplePage', () => {
     renderApp(['/people'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /create person/i }))
-    const name = await screen.findByLabelText('Full name')
+    const name = await screen.findByLabelText('Name')
     await u.type(name, 'Jo Quinn')
     await u.click(screen.getByRole('button', { name: 'Create' }))
     expect(await screen.findByText(/at most 50 people/i)).toBeInTheDocument()
