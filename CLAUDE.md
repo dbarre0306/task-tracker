@@ -159,7 +159,10 @@ people not in the org, for the Add member picker), `orgs.list`, `orgs.info`, `pr
 `projects.get`, `tags.list`, `comments.list`, `users.list` (the people of the caller's
 workspace, each with their orgs and roles; anyone signed in), `webhooks.list`, `webhooks.deliveries` and
 `audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
-to its actor's name).
+to its actor's name), and `dashboard.get` (the caller's open tasks across the orgs they are in, in
+lists that don't overlap, their WIP per org and a 14-day due count; plus, for the orgs they own
+(`ORG_MANAGE`), everyone's overdue and urgent/high tasks and each member's load; `today` is the
+browser's date, so "overdue" follows the user's calendar; `org_id` narrows to one org).
 The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
@@ -181,7 +184,11 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 
 ## Frontend notes
 
-- Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
+- Layout: `src/features/<name>` is one screen or capability (`home`: `/`, the `dashboard` once
+  the user is in an org, else a welcome; `dashboard`: due-date strip, the user's lists and the
+  owner sections, org filter in the address; a task opens as the `TaskSheet` over it at
+  `/tasks/:taskOrgSlug/:taskKey`; an org has no page of its own, `/orgs/:slug`
+  redirects to its projects; `login`, `register`, `orgs`,
   `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`),
   `people`: the workspace's People page at `/people` (linked above the org switcher; search in the
   address; org owners get Create person; "N of 50 people" from `users.list`'s `people_count` and
@@ -206,7 +213,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace` and headed by the workspace's name, `useWorkspace` reading `users.me`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
   shared pieces (`TagChip`, `TagChips`, `RowActionButton`, `DataTable`, `SortHeader`,
-  `SearchBox`, `KeyStamp`, `PlaceLink`) in `src/components`. Errors stay until dismissed:
+  `SearchBox`, `KeyStamp`) in `src/components`. Errors stay until dismissed:
   `errorToast(title, why)` for a toast (never a bare `toast.error`), `ErrorNote` inline where it
   happened; both carry the one
   error mark (destructive left rule on a faint tint, styled in `src/index.css`).
@@ -219,7 +226,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   since plain `URLSearchParams` would send `tags=a,b`.
 - **Sheet or dialog.** Something you open to read and stay in gets a side `Sheet` with its own
   address, keeping the list or board beside it (the task: `TaskSheet` at
-  `/projects/:projectKey/tasks/:taskKey`). A quick edit of a few fields, a create form, or a
+  `/projects/:projectKey/tasks/:taskKey`, or `/tasks/:taskOrgSlug/:taskKey` over the dashboard). A quick edit of a few fields, a create form, or a
   confirmation gets a `Dialog` with no address (tags, projects, orgs, members, deletes, and
   creating a task, which has nothing to read until it exists).
 - Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.

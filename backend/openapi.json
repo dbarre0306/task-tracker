@@ -634,6 +634,181 @@
         "title": "CommentsListResponse",
         "type": "object"
       },
+      "DashboardAssigneeOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DashboardAssigneeOut",
+        "type": "object"
+      },
+      "DashboardGetResponse": {
+        "properties": {
+          "mine": {
+            "$ref": "#/components/schemas/MyWorkOut"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "owned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnedOrgsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mine",
+          "owned"
+        ],
+        "title": "DashboardGetResponse",
+        "type": "object"
+      },
+      "DashboardOrgOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "DashboardOrgOut",
+        "type": "object"
+      },
+      "DashboardProjectOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "DashboardProjectOut",
+        "type": "object"
+      },
+      "DashboardTaskListOut": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "total"
+        ],
+        "title": "DashboardTaskListOut",
+        "type": "object"
+      },
+      "DashboardTaskOut": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardAssigneeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "org": {
+            "$ref": "#/components/schemas/DashboardOrgOut"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project": {
+            "$ref": "#/components/schemas/DashboardProjectOut"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "title",
+          "status",
+          "priority",
+          "due_date",
+          "project",
+          "org",
+          "assignee"
+        ],
+        "title": "DashboardTaskOut",
+        "type": "object"
+      },
       "DeliveryOut": {
         "properties": {
           "attempts": {
@@ -702,6 +877,25 @@
         "title": "DeliveryStatus",
         "type": "string"
       },
+      "DueDayOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "DueDayOut",
+        "type": "object"
+      },
       "EntityType": {
         "description": "The kinds of things the writing slices audit: what `audit.list` can filter on.",
         "enum": [
@@ -763,6 +957,49 @@
         "title": "LivenessResponse",
         "type": "object"
       },
+      "MemberLoadOut": {
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "org": {
+            "$ref": "#/components/schemas/DashboardOrgOut"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/DashboardAssigneeOut"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "org",
+          "user",
+          "open",
+          "in_progress",
+          "overdue",
+          "wip_limit"
+        ],
+        "title": "MemberLoadOut",
+        "type": "object"
+      },
       "MemberOut": {
         "properties": {
           "email": {
@@ -801,6 +1038,47 @@
           "wip_limit"
         ],
         "title": "MemberOut",
+        "type": "object"
+      },
+      "MyWorkOut": {
+        "description": "The caller's open tasks; the four lists don't overlap.",
+        "properties": {
+          "due_days": {
+            "items": {
+              "$ref": "#/components/schemas/DueDayOut"
+            },
+            "title": "Due Days",
+            "type": "array"
+          },
+          "due_soon": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "in_progress": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "up_next": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "wip": {
+            "items": {
+              "$ref": "#/components/schemas/OrgWipOut"
+            },
+            "title": "Wip",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overdue",
+          "due_soon",
+          "in_progress",
+          "up_next",
+          "wip",
+          "due_days"
+        ],
+        "title": "MyWorkOut",
         "type": "object"
       },
       "OrgInfo": {
@@ -854,6 +1132,35 @@
           "role"
         ],
         "title": "OrgOut",
+        "type": "object"
+      },
+      "OrgWipOut": {
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "org": {
+            "$ref": "#/components/schemas/DashboardOrgOut"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "org",
+          "in_progress",
+          "wip_limit"
+        ],
+        "title": "OrgWipOut",
         "type": "object"
       },
       "OrgsAddMemberRequest": {
@@ -1162,6 +1469,39 @@
           "member"
         ],
         "title": "OrgsSetMemberWipLimitResponse",
+        "type": "object"
+      },
+      "OwnedOrgsOut": {
+        "description": "Everyone's open tasks in the orgs the caller is an owner of.",
+        "properties": {
+          "orgs": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardOrgOut"
+            },
+            "title": "Orgs",
+            "type": "array"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "pressing": {
+            "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "workload": {
+            "items": {
+              "$ref": "#/components/schemas/MemberLoadOut"
+            },
+            "title": "Workload",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orgs",
+          "overdue",
+          "pressing",
+          "workload"
+        ],
+        "title": "OwnedOrgsOut",
         "type": "object"
       },
       "PersonOrgOut": {
@@ -4186,6 +4526,138 @@
         "summary": "comments.list",
         "tags": [
           "comments"
+        ]
+      }
+    },
+    "/api/dashboard.get": {
+      "get": {
+        "operationId": "dashboardGet",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Org Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardGetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "dashboard.get",
+        "tags": [
+          "dashboard"
         ]
       }
     },

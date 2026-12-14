@@ -6,6 +6,8 @@ import { generatedApi } from './generated'
 export const api = generatedApi.enhanceEndpoints({
   endpoints: {
     orgsList: { providesTags: ['Orgs'] },
+    // Tasks, WIP limits (Members), deleted projects and orgs all change what it shows.
+    dashboardGet: { providesTags: ['Tasks', 'Members', 'Projects', 'Orgs'] },
     orgsInfo: { providesTags: ['Orgs'] },
     orgsCreate: { invalidatesTags: ['Orgs', 'People'] },
     orgsListMembers: { providesTags: ['Members'] },
@@ -86,6 +88,7 @@ export const api = generatedApi.enhanceEndpoints({
 export const {
   useApiTestQuery,
   useAuditListQuery,
+  useDashboardGetQuery,
   useAuthRegisterMutation,
   useAuthLoginMutation,
   useAuthLogoutMutation,

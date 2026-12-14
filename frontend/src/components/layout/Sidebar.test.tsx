@@ -18,6 +18,23 @@ describe('Sidebar', () => {
     const group = within(workspaceNav.parentElement!)
     expect(await group.findByText('Blue Harbor')).toBeInTheDocument()
     expect(within(workspaceNav).getByRole('link', { name: 'People' })).toBeInTheDocument()
+    expect(within(workspaceNav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
+  it("lists the org's pages, with no overview of its own", async () => {
+    server.use(
+      http.get('/api/orgs.list', () =>
+        HttpResponse.json({ ok: true, orgs, response_metadata: {} }),
+      ),
+    )
+    renderApp(['/people'])
+    // No org remembered: the rail falls back to the first one.
+    const orgNav = await screen.findByRole('navigation', { name: 'Organization' })
+    expect(within(orgNav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
+    expect(within(orgNav).getByRole('link', { name: 'Projects' })).toBeInTheDocument()
   })
 
   it("keeps the remembered org's links on a page outside any org", async () => {

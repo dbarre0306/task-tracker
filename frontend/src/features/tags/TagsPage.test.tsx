@@ -267,19 +267,13 @@ describe('TagsPage', () => {
     expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   })
 
-  it.each(['owner', 'viewer'])(
-    'is reachable from the rail and the org page for a %s',
-    async (role) => {
-      server.use(orgsAs(role))
-      renderApp(['/orgs/acme'])
-      const rail = await screen.findByRole('navigation', { name: 'Organization' })
-      expect(within(rail).getByRole('link', { name: 'Tags' })).toHaveAttribute(
-        'href',
-        '/orgs/acme/tags',
-      )
-      expect(
-        screen.getByRole('link', { name: /label tasks across every project/i }),
-      ).toHaveAttribute('href', '/orgs/acme/tags')
-    },
-  )
+  it.each(['owner', 'viewer'])('is reachable from the rail for a %s', async (role) => {
+    server.use(orgsAs(role))
+    renderApp(['/orgs/acme/tags'])
+    const rail = await screen.findByRole('navigation', { name: 'Organization' })
+    expect(within(rail).getByRole('link', { name: 'Tags' })).toHaveAttribute(
+      'href',
+      '/orgs/acme/tags',
+    )
+  })
 })

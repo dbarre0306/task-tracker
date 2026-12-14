@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.queries.audit.list_audit_log.rpc_endpoint import router as list_audit_log
 from app.queries.comments.list_comments.rpc_endpoint import router as list_comments
+from app.queries.dashboard.get_dashboard.rpc_endpoint import router as get_dashboard
 from app.queries.orgs.get_org.rpc_endpoint import router as get_org
 from app.queries.orgs.list_candidates.rpc_endpoint import router as list_candidates
 from app.queries.orgs.list_members.rpc_endpoint import router as list_members
@@ -22,6 +23,7 @@ from app.queries.webhooks.list_webhooks.rpc_endpoint import router as list_webho
 ROUTERS: list[APIRouter] = [
     list_audit_log,
     list_comments,
+    get_dashboard,
     get_org,
     list_candidates,
     list_members,

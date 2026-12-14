@@ -1,7 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { CURRENT_ORG_KEY } from '@/ui/uiSlice'
 import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 
@@ -24,36 +23,29 @@ describe('HomePage', () => {
 
   describe('with organizations', () => {
     const acme = { id: '00000000-0000-4000-8000-000000000010', name: 'Acme', slug: 'acme' }
-    const beta = { id: '00000000-0000-4000-8000-000000000011', name: 'Beta', slug: 'beta' }
     const withOrgs = () =>
       server.use(
         http.get('/api/orgs.list', () =>
           HttpResponse.json({
             ok: true,
-            orgs: [acme, beta].map((o) => ({ ...o, role: 'owner' })),
+            orgs: [{ ...acme, role: 'owner' }],
             response_metadata: {},
           }),
         ),
+        http.get('/api/dashboard.get', () => HttpResponse.json({ ok: false }, { status: 500 })),
       )
 
-    it('redirects to the remembered org', async () => {
+    it('is the dashboard', async () => {
       withOrgs()
-      localStorage.setItem(CURRENT_ORG_KEY, 'beta')
       const { router } = renderApp(['/'])
-      await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/beta'))
+      expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/')
     })
 
-    it('falls back to the first org when the remembered one is gone', async () => {
+    it("sends an org's own address to its projects", async () => {
       withOrgs()
-      localStorage.setItem(CURRENT_ORG_KEY, 'removed')
-      const { router } = renderApp(['/'])
-      await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/acme'))
-    })
-
-    it('redirects to the first org when none is remembered', async () => {
-      withOrgs()
-      const { router } = renderApp(['/'])
-      await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/acme'))
+      const { router } = renderApp(['/orgs/acme'])
+      await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/acme/projects'))
     })
   })
 

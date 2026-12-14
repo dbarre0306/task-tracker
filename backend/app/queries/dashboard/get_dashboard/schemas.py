@@ -1,0 +1,106 @@
+import uuid
+from datetime import date
+
+from pydantic import BaseModel, Field
+
+from app.modules.tasks.domain.task import Priority, TaskStatus
+from app.shared.http.rpc import OkResponse, RpcRequest
+
+
+class DashboardGetRequest(RpcRequest):
+    """The caller's `today` (their own calendar date, so "overdue" matches it), an optional
+    `org_id` to look at one org only, and how many tasks each list sends (`limit`, 1-50,
+    default 10)."""
+
+    today: date
+    org_id: uuid.UUID | None = None
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class DashboardOrgOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+
+
+class DashboardProjectOut(BaseModel):
+    key: str
+    name: str
+
+
+class DashboardAssigneeOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class DashboardTaskOut(BaseModel):
+    id: uuid.UUID
+    key: str
+    title: str
+    status: TaskStatus
+    priority: Priority
+    due_date: date | None
+    project: DashboardProjectOut
+    org: DashboardOrgOut
+    assignee: DashboardAssigneeOut | None
+
+
+class DashboardTaskListOut(BaseModel):
+    tasks: list[DashboardTaskOut]
+    """The first `limit`, most pressing first."""
+    total: int
+    """How many there are in all."""
+
+
+class OrgWipOut(BaseModel):
+    org: DashboardOrgOut
+    in_progress: int
+    wip_limit: int | None
+    """None: no limit."""
+
+
+class DueDayOut(BaseModel):
+    day: date
+    count: int
+
+
+class MyWorkOut(BaseModel):
+    """The caller's open tasks; the four lists don't overlap."""
+
+    overdue: DashboardTaskListOut
+    due_soon: DashboardTaskListOut
+    """Due today or in the next six days."""
+    in_progress: DashboardTaskListOut
+    """In progress and due later or never."""
+    up_next: DashboardTaskListOut
+    """To do and due later or never, urgent first."""
+    wip: list[OrgWipOut]
+    """In progress against the caller's WIP limit, per org."""
+    due_days: list[DueDayOut]
+    """Days of the next 14 (today first) with something due, and how many."""
+
+
+class MemberLoadOut(BaseModel):
+    org: DashboardOrgOut
+    user: DashboardAssigneeOut
+    open: int
+    in_progress: int
+    overdue: int
+    wip_limit: int | None
+
+
+class OwnedOrgsOut(BaseModel):
+    """Everyone's open tasks in the orgs the caller is an owner of."""
+
+    orgs: list[DashboardOrgOut]
+    overdue: DashboardTaskListOut
+    pressing: DashboardTaskListOut
+    """Urgent and high priority, unassigned first."""
+    workload: list[MemberLoadOut]
+    """Each member of each of those orgs, the busiest first within an org."""
+
+
+class DashboardGetResponse(OkResponse):
+    mine: MyWorkOut
+    owned: OwnedOrgsOut | None
+    """Left out (null) when the caller owns none of the orgs looked at."""

@@ -6,18 +6,21 @@ import { useCurrentPlace } from './useCurrentPlace'
 
 interface Crumb {
   label: string
-  /** Left out for a crumb with no page of its own (the workspace, for now). */
+  /** Left out for a crumb that is not a link. */
   to?: string
 }
 
 /** The trail from the org down to the current page, built from the address. */
 function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>): Crumb[] {
   const { org, project } = place
+  // A task opened from the dashboard is a sheet over it.
+  if (pathname === '/' || pathname.startsWith('/tasks/')) return [{ label: 'Dashboard', to: '/' }]
   if (pathname === '/people') return [{ label: 'People', to: '/people' }]
   if (!org) return []
   const orgPath = `/orgs/${org.slug}`
   const rest = pathname.slice(orgPath.length).split('/').filter(Boolean)
-  const crumbs: Crumb[] = [{ label: org.name, to: orgPath }]
+  // An org has no page of its own: its crumb opens its projects.
+  const crumbs: Crumb[] = [{ label: org.name, to: `${orgPath}/projects` }]
   if (rest[0] === 'tags') crumbs.push({ label: 'Tags', to: `${orgPath}/tags` })
   if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${orgPath}/members` })
   if (rest[0] === 'webhooks') crumbs.push({ label: 'Webhooks', to: `${orgPath}/webhooks` })
@@ -37,8 +40,8 @@ export function Breadcrumbs() {
   const workspace = useWorkspace()
   const pageCrumbs = crumbsFor(pathname, place)
   if (pageCrumbs.length === 0) return null
-  // Every trail starts at the workspace: it holds the people and every org.
-  const crumbs = workspace ? [{ label: workspace.name }, ...pageCrumbs] : pageCrumbs
+  // Every trail starts at the workspace, whose page is the dashboard.
+  const crumbs = workspace ? [{ label: workspace.name, to: '/' }, ...pageCrumbs] : pageCrumbs
 
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">

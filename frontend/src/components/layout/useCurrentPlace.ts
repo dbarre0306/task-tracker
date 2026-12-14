@@ -26,12 +26,13 @@ export function useCurrentPlace(): CurrentPlace {
 }
 
 /**
- * The org the sidebar works in: the one in the address, else the one last visited, so pages
- * outside any org (People, home) keep the switcher and the org's links.
+ * The org the sidebar works in: the one in the address, else the one last visited, else the
+ * user's first, so pages outside any org (Dashboard, People) keep the switcher and the org's
+ * links.
  */
 export function useRailOrg(): OrgOut | undefined {
   const { org } = useCurrentPlace()
   const rememberedSlug = useAppSelector(selectCurrentOrgSlug)
   const { data: orgs } = useOrgsListQuery({})
-  return org ?? orgs?.orgs.find((o) => o.slug === rememberedSlug)
+  return org ?? orgs?.orgs.find((o) => o.slug === rememberedSlug) ?? orgs?.orgs[0]
 }

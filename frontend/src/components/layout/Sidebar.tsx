@@ -9,7 +9,7 @@ import {
   Webhook,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { useWorkspace } from '@/auth/useWorkspace'
 import { tintFor } from '@/components/keyTint'
 import { cn } from '@/lib/utils'
@@ -33,7 +33,10 @@ export function Sidebar() {
       <div className="space-y-3">
         <WorkspaceHeader />
         <nav aria-label="Workspace">
-          <ul>
+          <ul className="space-y-0.5">
+            <RailLink to="/" icon={LayoutDashboard} alsoUnder="/tasks/">
+              Dashboard
+            </RailLink>
             <RailLink to="/people" icon={UserRound}>
               People
             </RailLink>
@@ -46,9 +49,6 @@ export function Sidebar() {
       {org && (
         <nav aria-label="Organization" className="-mt-2">
           <ul className="space-y-0.5">
-            <RailLink to={orgPath} icon={LayoutDashboard}>
-              Overview
-            </RailLink>
             <RailLink to={`${orgPath}/projects`} icon={FolderKanban}>
               Projects
             </RailLink>
@@ -148,28 +148,33 @@ interface RailLinkProps {
   children: ReactNode
   /** Stay highlighted on pages below this one (e.g. an open task under Tasks). */
   partial?: boolean
+  /** Also highlighted on pages under this path (a task opened over the dashboard). */
+  alsoUnder?: string
 }
 
-function RailLink({ to, icon: Icon, children, partial }: RailLinkProps) {
+function RailLink({ to, icon: Icon, children, partial, alsoUnder }: RailLinkProps) {
+  const { pathname } = useLocation()
+  const isUnder = alsoUnder !== undefined && pathname.startsWith(alsoUnder)
   return (
     <li>
       <NavLink
         to={to}
         end={!partial}
-        className={({ isActive }) =>
-          cn(
+        className={({ isActive: isHere }) => {
+          const isActive = isHere || isUnder
+          return cn(
             'relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors',
             'outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
             isActive
               ? 'bg-sidebar-accent font-medium text-white'
               : 'hover:bg-sidebar-accent/60 hover:text-white',
           )
-        }
+        }}
       >
         {({ isActive }) => (
           <>
             {/* The signal bar on the rail's edge marks where the user is. */}
-            {isActive && (
+            {(isActive || isUnder) && (
               <span
                 aria-hidden
                 className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-signal"

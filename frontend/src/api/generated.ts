@@ -74,6 +74,16 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    dashboardGet: build.query<DashboardGetApiResponse, DashboardGetApiArg>({
+      query: (queryArg) => ({
+        url: `/api/dashboard.get`,
+        params: {
+          today: queryArg.today,
+          org_id: queryArg.orgId,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
     orgsAddMember: build.mutation<
       OrgsAddMemberApiResponse,
       OrgsAddMemberApiArg
@@ -459,6 +469,13 @@ export type CommentsListApiArg = {
   taskId: string;
   limit?: number;
 };
+export type DashboardGetApiResponse =
+  /** status 200 Successful Response */ DashboardGetResponse;
+export type DashboardGetApiArg = {
+  today: string;
+  orgId?: string | null;
+  limit?: number;
+};
 export type OrgsAddMemberApiResponse =
   /** status 200 Successful Response */ OrgsAddMemberResponse;
 export type OrgsAddMemberApiArg = {
@@ -790,6 +807,72 @@ export type CommentsListResponse = {
   has_more: boolean;
   ok?: true;
 };
+export type DueDayOut = {
+  count: number;
+  day: string;
+};
+export type DashboardAssigneeOut = {
+  id: string;
+  name: string;
+};
+export type DashboardOrgOut = {
+  id: string;
+  name: string;
+  slug: string;
+};
+export type Priority = "low" | "medium" | "high" | "urgent";
+export type DashboardProjectOut = {
+  key: string;
+  name: string;
+};
+export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
+export type DashboardTaskOut = {
+  assignee: DashboardAssigneeOut | null;
+  due_date: string | null;
+  id: string;
+  key: string;
+  org: DashboardOrgOut;
+  priority: Priority;
+  project: DashboardProjectOut;
+  status: TaskStatus;
+  title: string;
+};
+export type DashboardTaskListOut = {
+  tasks: DashboardTaskOut[];
+  total: number;
+};
+export type OrgWipOut = {
+  in_progress: number;
+  org: DashboardOrgOut;
+  wip_limit: number | null;
+};
+export type MyWorkOut = {
+  due_days: DueDayOut[];
+  due_soon: DashboardTaskListOut;
+  in_progress: DashboardTaskListOut;
+  overdue: DashboardTaskListOut;
+  up_next: DashboardTaskListOut;
+  wip: OrgWipOut[];
+};
+export type MemberLoadOut = {
+  in_progress: number;
+  open: number;
+  org: DashboardOrgOut;
+  overdue: number;
+  user: DashboardAssigneeOut;
+  wip_limit: number | null;
+};
+export type OwnedOrgsOut = {
+  orgs: DashboardOrgOut[];
+  overdue: DashboardTaskListOut;
+  pressing: DashboardTaskListOut;
+  workload: MemberLoadOut[];
+};
+export type DashboardGetResponse = {
+  mine: MyWorkOut;
+  ok?: true;
+  owned: OwnedOrgsOut | null;
+};
 export type Role = "owner" | "contributor" | "viewer";
 export type MemberOut = {
   email: string;
@@ -975,7 +1058,6 @@ export type TagsUpdateRequest = {
   name?: string | null;
   tag_id: string;
 };
-export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
 export type BoardColumnOut = {
   /** Done or cancelled tasks that have left the board (by age). */
   older: number;
@@ -987,7 +1069,6 @@ export type BoardAssigneeOut = {
   id: string;
   name: string;
 };
-export type Priority = "low" | "medium" | "high" | "urgent";
 export type TaskTagOut = {
   color: TagColor;
   id: string;
@@ -1295,6 +1376,7 @@ export const {
   useCommentsAddMutation,
   useCommentsDeleteMutation,
   useCommentsListQuery,
+  useDashboardGetQuery,
   useOrgsAddMemberMutation,
   useOrgsChangeMemberRoleMutation,
   useOrgsCreateMutation,

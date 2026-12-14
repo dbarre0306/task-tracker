@@ -6,6 +6,7 @@ import type {
   OrgsListResponse,
   TagsListResponse,
   CommentsListResponse,
+  DashboardGetResponse,
   UsersMeResponse,
 } from '@/api/generated'
 import { testUser, testWorkspace } from './fixtures'
@@ -20,6 +21,23 @@ export const handlers = [
   // Default: the test user, in the "Blue Harbor" workspace (the rail and People show its name).
   http.get('/api/users.me', () => {
     const body: UsersMeResponse = { ok: true, user: testUser, workspace: testWorkspace }
+    return HttpResponse.json(body)
+  }),
+  // Default: an empty dashboard (the home page of anyone in an org).
+  http.get('/api/dashboard.get', () => {
+    const none = { tasks: [], total: 0 }
+    const body: DashboardGetResponse = {
+      ok: true,
+      mine: {
+        overdue: none,
+        due_soon: none,
+        in_progress: none,
+        up_next: none,
+        wip: [],
+        due_days: [],
+      },
+      owned: null,
+    }
     return HttpResponse.json(body)
   }),
   // Default: the signed-in user has no organizations. Tests override with server.use(...).

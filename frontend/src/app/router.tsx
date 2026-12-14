@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { LoginPage } from '@/features/login/LoginPage'
@@ -6,7 +6,6 @@ import { RegisterPage } from '@/features/register/RegisterPage'
 import { RequireAuth } from '@/auth/RequireAuth'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
-import { OrgPage } from '@/features/orgs/OrgPage'
 import { AuditLogPage } from '@/features/audit/AuditLogPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { PeoplePage } from '@/features/people/PeoplePage'
@@ -31,9 +30,17 @@ export const routes: RouteObject[] = [
     ),
     errorElement: <ErrorBoundary />,
     children: [
-      { index: true, element: <HomePage /> },
+      {
+        // The dashboard; a task opened from it is a sheet over it, at its own address.
+        element: <HomePage />,
+        children: [
+          { index: true },
+          { path: 'tasks/:taskOrgSlug/:taskKey', element: <TaskSheet /> },
+        ],
+      },
       { path: 'people', element: <PeoplePage /> },
-      { path: 'orgs/:orgSlug', element: <OrgPage /> },
+      // An org has no page of its own (the dashboard covers them all): open its projects.
+      { path: 'orgs/:orgSlug', element: <Navigate to="projects" replace /> },
       { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
       { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
       { path: 'orgs/:orgSlug/tags', element: <TagsPage /> },

@@ -18,7 +18,6 @@ describe('RequireAuth', () => {
 
   it('renders the shell when authenticated', async () => {
     renderApp(['/'])
-    // The rail is headed by the workspace's name.
-    expect(await screen.findByText('Blue Harbor')).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Workspace' })).toBeInTheDocument()
   })
 })

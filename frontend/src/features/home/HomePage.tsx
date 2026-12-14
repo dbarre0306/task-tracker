@@ -1,27 +1,24 @@
 import { CheckCircle2, Plus, XCircle } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate } from 'react-router'
 import { useApiTestQuery, useOrgsListQuery } from '@/api/enhanced'
-import { useAppSelector } from '@/app/store'
 import { EmptyState } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { CreateOrgDialog } from '@/features/orgs/CreateOrgDialog'
-import { selectCurrentOrgSlug } from '@/ui/uiSlice'
 
+/** The workspace's front page: the dashboard, or a welcome until the user is in an org. */
 export function HomePage() {
-  const { data, isLoading, isError } = useApiTestQuery({ apiTestRequest: { ping: 'pong' } })
   const orgsQuery = useOrgsListQuery({})
-  const currentSlug = useAppSelector(selectCurrentOrgSlug)
-  const [createOpen, setCreateOpen] = useState(false)
-
   if (orgsQuery.isLoading) return <Skeleton className="h-8 w-48" />
-
-  // Go to the remembered org if it is still the user's, else their first one.
   const orgs = orgsQuery.data?.orgs ?? []
-  const target = orgs.find((o) => o.slug === currentSlug) ?? orgs[0]
-  if (target) return <Navigate to={`/orgs/${target.slug}`} replace />
+  return orgs.length > 0 ? <DashboardPage orgs={orgs} /> : <Welcome />
+}
+
+function Welcome() {
+  const { data, isLoading, isError } = useApiTestQuery({ apiTestRequest: { ping: 'pong' } })
+  const [createOpen, setCreateOpen] = useState(false)
 
   return (
     <section className="space-y-8">

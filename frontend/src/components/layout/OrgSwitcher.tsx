@@ -55,7 +55,7 @@ export function OrgSwitcher() {
                     key={org.id}
                     onClick={() => {
                       dispatch(setCurrentOrgSlug(org.slug))
-                      void navigate(`/orgs/${org.slug}`)
+                      void navigate(`/orgs/${org.slug}/projects`)
                     }}
                   >
                     {org.name}

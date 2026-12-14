@@ -75,7 +75,7 @@ function CreateOrgForm({ onDone }: { onDone: () => void }) {
       const { org } = await createOrg({ orgsCreateRequest: values }).unwrap()
       dispatch(setCurrentOrgSlug(org.slug))
       onDone()
-      void navigate(`/orgs/${org.slug}`)
+      void navigate(`/orgs/${org.slug}/projects`)
       toast.success(`Created ${org.name}`)
     } catch (err) {
       const { status, code } = apiError(err)

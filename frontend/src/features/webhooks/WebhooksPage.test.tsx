@@ -101,7 +101,7 @@ describe('WebhooksPage', () => {
   it('links owners to the page from the sidebar', async () => {
     server.use(orgsAs('owner'))
     webhooksList([])
-    renderApp(['/orgs/acme'])
+    renderApp(['/orgs/acme/tags'])
 
     const link = await screen.findByRole('link', { name: 'Webhooks' })
     expect(link).toHaveAttribute('href', '/orgs/acme/webhooks')
@@ -109,9 +109,9 @@ describe('WebhooksPage', () => {
 
   it.each(['contributor', 'viewer'])('hides the sidebar link from a %s', async (role) => {
     server.use(orgsAs(role))
-    renderApp(['/orgs/acme'])
+    renderApp(['/orgs/acme/tags'])
 
-    await screen.findByRole('heading', { name: 'Acme' })
+    await screen.findByRole('link', { name: 'Tags' })
     expect(screen.queryByRole('link', { name: 'Webhooks' })).not.toBeInTheDocument()
   })
 

@@ -20,22 +20,22 @@ function withOrgs() {
 describe('OrgSwitcher', () => {
   it('shows the remembered org and switches to another', async () => {
     withOrgs()
-    const { store, router } = renderApp(['/'])
+    const { store, router } = renderApp(['/people'])
     act(() => {
       store.dispatch(setCurrentOrgSlug('acme'))
     })
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: 'Acme' }))
     await u.click(await screen.findByRole('menuitem', { name: 'Beta' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/beta'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/beta/projects'))
     expect(store.getState().ui.currentOrgSlug).toBe('beta')
     expect(await screen.findByRole('button', { name: 'Beta' })).toBeInTheDocument()
   })
 
-  it('prompts to choose when no org is remembered', async () => {
+  it('shows the first org when none is remembered', async () => {
     withOrgs()
-    renderApp(['/'])
-    expect(await screen.findByRole('button', { name: 'Select organization' })).toBeInTheDocument()
+    renderApp(['/people'])
+    expect(await screen.findByRole('button', { name: 'Acme' })).toBeInTheDocument()
   })
 
   it('opens the create dialog even with no organizations', async () => {
