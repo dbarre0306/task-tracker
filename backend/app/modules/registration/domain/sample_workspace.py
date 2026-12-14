@@ -1,5 +1,5 @@
-"""The sample teams a new workspace starts with: Aurora Orbital and Fernwood Coffee
-Roasters, their (fictional) people, projects and tasks.
+"""The sample company a new workspace starts as: a coffee roaster with a Digital team (online
+shop, mobile app) and a Roastery team, their (fictional) people, projects and tasks.
 
 Pure data and pure functions: what gets created is decided here, deterministically for a given
 `today` and `now`, and the register handler creates it through the other modules.
@@ -14,23 +14,6 @@ from app.modules.registration.domain.login_email import login_email
 from app.shared.domain.permissions import Role
 
 # Task title templates, filled with a project's components.
-
-BACKEND = [
-    "Add integration tests for the {c}",
-    "Expose Prometheus metrics from the {c}",
-    "Write a runbook for {c} failures",
-    "Refactor config loading in the {c}",
-    "Investigate memory growth in the {c}",
-    "Switch the {c} to structured JSON logging",
-    "Handle network partitions gracefully in the {c}",
-    "Document the {c} API",
-    "Reduce cold-start time of the {c}",
-    "Tune alerting thresholds for the {c}",
-    "Upgrade third-party dependencies in the {c}",
-    "Fix flaky test in the {c} suite",
-    "Put the new {c} code path behind a feature flag",
-    "Load test the {c} at 3x peak traffic",
-]
 
 FRONTEND = [
     "Add loading skeleton to the {c}",
@@ -105,208 +88,13 @@ class TeamSpec:
     projects: list[ProjectSpec]
 
 
-AURORA = TeamSpec(
-    name="Aurora Orbital",
-    slug="aurora-orbital",
+DIGITAL = TeamSpec(
+    name="Digital",
+    slug="digital",
     people=[
         Person("Priya Raman", Role.CONTRIBUTOR),
         Person("Mateo Alvarez", Role.CONTRIBUTOR),
-        Person("Hana Kobayashi", Role.CONTRIBUTOR),
-        Person("Olu Adeyemi", Role.VIEWER),
-    ],
-    projects=[
-        ProjectSpec(
-            key="GSN",
-            name="Ground Station Network",
-            templates=BACKEND,
-            components=[
-                "antenna scheduler",
-                "S-band receiver driver",
-                "X-band downlink chain",
-                "pass predictor",
-                "station health monitor",
-                "rotator controller",
-                "Doppler correction module",
-                "frame sync decoder",
-                "station config service",
-                "weather interlock",
-                "uplink command gateway",
-                "TLE ingest job",
-            ],
-            tasks=[
-                (
-                    "Commission the Svalbard station",
-                    "Antenna is installed; we still need RF "
-                    "checkout, timing sync and two clean test passes before handing over to ops.",
-                ),
-                (
-                    "Pass scheduler double-books the Punta Arenas antenna",
-                    "Seen twice this week "
-                    "when two passes overlap by under 30 seconds. Probably an off-by-one in the "
-                    "conflict window.",
-                ),
-                (
-                    "Rotator overshoots at high elevation passes",
-                    "Above 80° elevation the "
-                    "rotator overshoots by up to 4°. Check the PID gains and the keyhole handling.",
-                ),
-                (
-                    "Automate TLE refresh from Space-Track",
-                    "Today someone downloads TLEs by hand "
-                    "every morning. Pull them every 4 hours and alert if a refresh fails.",
-                ),
-                ("Add rain-fade margin to the X-band link budget", ""),
-                ("Migrate station configs from YAML files to the config service", ""),
-                (
-                    "GPS-disciplined clock drifts after reboot",
-                    "Takes ~20 min to re-lock; passes in that window have bad timestamps.",
-                ),
-                ("Write handover checklist for night-shift operators", ""),
-                (
-                    "Encrypt the uplink command channel end to end",
-                    "Security review finding "
-                    "SR-14. Commands are signed but not encrypted between the gateway and modems.",
-                ),
-                ("Replace the cron-based pass trigger with the scheduler service", ""),
-                ("Station dashboard shows stale status after network blip", ""),
-                (
-                    "Evaluate a second antenna vendor",
-                    "Lead time on the current vendor is now 9 "
-                    "months. Shortlist two alternatives and compare cost per pass.",
-                ),
-                ("Support CCSDS AOS frames in the decoder", ""),
-                ("Add Hawaii station to the pass predictor", ""),
-                (
-                    "Record raw IQ for failed passes",
-                    "We can't debug failed passes after the "
-                    "fact. Keep the last 10 minutes of IQ around each failure for 7 days.",
-                ),
-                (
-                    "Weather interlock trips on sensor dropout",
-                    "A single missing reading from "
-                    "the anemometer stows the antenna. Require three consecutive bad readings.",
-                ),
-            ],
-        ),
-        ProjectSpec(
-            key="TELEM",
-            name="Telemetry Pipeline",
-            templates=BACKEND,
-            components=[
-                "packet ingest service",
-                "Kafka consumer group",
-                "housekeeping decoder",
-                "time-series writer",
-                "anomaly detector",
-                "retention compactor",
-                "replay tool",
-                "schema registry",
-                "parameter catalog",
-                "telemetry query API",
-                "alert router",
-                "archive exporter",
-            ],
-            tasks=[
-                (
-                    "Backfill telemetry gap from the March outage",
-                    "About 6 hours of "
-                    "housekeeping data is missing for SAT-3 and SAT-4. Raw frames are in cold "
-                    "storage.",
-                ),
-                ("Partition the time-series table by spacecraft and month", ""),
-                (
-                    "Battery temperature alerts fire twice",
-                    "Each alert reaches on-call twice, "
-                    "once per consumer replica. Deduplicate on the alert key.",
-                ),
-                (
-                    "Version the parameter catalog",
-                    "Calibration curves changed for SAT-5 and "
-                    "historic plots now look wrong. Store catalog versions and decode with the one "
-                    "that was valid at the time.",
-                ),
-                ("Cut ingest-to-dashboard latency below 2 seconds", ""),
-                ("Add per-spacecraft ingest quotas", ""),
-                (
-                    "Decoder crashes on truncated frames",
-                    "Stack trace in the incident channel. "
-                    "We should drop and count them, not crash.",
-                ),
-                ("Export daily telemetry to the science team's bucket", ""),
-                ("Train anomaly model on reaction-wheel current", ""),
-                (
-                    "Move off the self-hosted Kafka cluster",
-                    "Compare managed options, plan "
-                    "dual-write, then cut over one spacecraft at a time.",
-                ),
-                ("Add query API pagination", ""),
-                (
-                    "Downsample old telemetry to 1-minute resolution",
-                    "Keep raw data 90 days, 1-minute aggregates forever.",
-                ),
-                ("Replay tool ignores time zone in --from flag", ""),
-                ("Document the telemetry data model for new hires", ""),
-            ],
-        ),
-        ProjectSpec(
-            key="MCC",
-            name="Mission Control Console",
-            templates=FRONTEND,
-            components=[
-                "pass timeline",
-                "command builder",
-                "telemetry plot panel",
-                "alarm panel",
-                "spacecraft overview",
-                "operator notes drawer",
-                "procedure runner",
-                "ground track map",
-                "login screen",
-                "settings page",
-                "event log",
-                "contact schedule table",
-            ],
-            tasks=[
-                (
-                    "Two-person confirmation for hazardous commands",
-                    "Commands tagged hazardous "
-                    "must be confirmed by a second operator from another workstation before "
-                    "they are sent.",
-                ),
-                ("Ground track map freezes with more than 8 spacecraft", ""),
-                ("Let operators pin telemetry plots side by side", ""),
-                (
-                    "Alarm panel sound plays in background tabs",
-                    "Operators asked for this "
-                    "explicitly; browsers block autoplay, so we need a user gesture on login.",
-                ),
-                ("Show countdown to next AOS in the header", ""),
-                (
-                    "Procedure runner loses progress on page reload",
-                    "Persist the step index and inputs server side.",
-                ),
-                (
-                    "Dark theme for night shifts",
-                    "Red-tinted palette to preserve night vision in the control room.",
-                ),
-                ("Export event log to CSV", ""),
-                ("SSO login via the company identity provider", ""),
-                ("Command builder autocompletes unknown opcodes", ""),
-                ("Timeline zoom resets when new passes arrive", ""),
-                ("Add a read-only big-screen mode for the control room wall", ""),
-                ("Operator notes should mention the pass they refer to", ""),
-            ],
-        ),
-    ],
-)
-
-FERNWOOD = TeamSpec(
-    name="Fernwood Coffee Roasters",
-    slug="fernwood-coffee",
-    people=[
-        Person("Sam Whitaker", Role.CONTRIBUTOR),
         Person("Inès Moreau", Role.CONTRIBUTOR),
-        Person("Diego Fuentes", Role.CONTRIBUTOR),
         Person("Grace Liu", Role.VIEWER),
     ],
     projects=[
@@ -408,6 +196,19 @@ FERNWOOD = TeamSpec(
                 ("Allergen info on every drink and pastry", ""),
             ],
         ),
+    ],
+)
+
+ROASTERY = TeamSpec(
+    name="Roastery",
+    slug="roastery",
+    people=[
+        Person("Sam Whitaker", Role.CONTRIBUTOR),
+        Person("Diego Fuentes", Role.CONTRIBUTOR),
+        Person("Hana Kobayashi", Role.CONTRIBUTOR),
+        Person("Olu Adeyemi", Role.VIEWER),
+    ],
+    projects=[
         ProjectSpec(
             key="ROAST",
             name="Roastery Operations",
@@ -464,7 +265,7 @@ FERNWOOD = TeamSpec(
     ],
 )
 
-SAMPLE_TEAMS = [AURORA, FERNWOOD]
+SAMPLE_TEAMS = [DIGITAL, ROASTERY]
 
 # Stand-ins for a sample person whose email would be the visitor's own (a visitor called Priya
 # Raman takes `praman@`): the visitor keeps their name and address, the colleague is swapped.

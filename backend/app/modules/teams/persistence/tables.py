@@ -25,7 +25,7 @@ teams = Table(
     Column("slug", String(40), nullable=False),
     Column("workspace_id", Uuid, ForeignKey("workspaces.id"), nullable=False, index=True),
     *timestamps(),
-    # Slugs only need to be unique within a workspace: each has its own "Aurora Orbital".
+    # Slugs only need to be unique within a workspace: each has its own "Roastery".
     UniqueConstraint("workspace_id", "slug"),
 )
 

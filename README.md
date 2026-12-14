@@ -33,8 +33,9 @@ and a password:
   `dbarre@blueharbor.test`). `.test` is reserved, so no address can be a real company's.
 - **Unique names.** Workspace names are compared with spaces, case and accents ignored, so
   "Blue Harbor" and "blueharbor" clash (`workspace_taken`); at least three letters or digits.
-- **Sample teams.** The workspace starts with its own Aurora Orbital and Fernwood Coffee Roasters,
-  owned by the visitor, each with three contributors and a viewer and three projects of 25 tasks.
+- **Sample company.** The workspace starts as a coffee roaster with two teams owned by the
+  visitor: Digital (the online shop and the mobile ordering app) and Roastery (roastery
+  operations), each with three contributors and a viewer, and 25 tasks per project.
   The colleagues are fictional, sign in with the visitor's password (so the visitor can try the
   contributor and viewer views) and have the same kind of address; one whose address would be the
   visitor's own is swapped for a spare.
