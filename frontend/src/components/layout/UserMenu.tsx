@@ -1,4 +1,5 @@
-import { LogOutIcon } from 'lucide-react'
+import { CircleHelp, LogOutIcon } from 'lucide-react'
+import { Link } from 'react-router'
 import { useAppSelector } from '@/app/store'
 import {
   DropdownMenu,
@@ -19,7 +20,7 @@ function initialsOf(fullName: string): string {
   ).toUpperCase()
 }
 
-/** The signed-in user at the foot of the sidebar, with the log-out action. */
+/** The signed-in user at the foot of the sidebar, with Help and the sign-out action. */
 export function UserMenu() {
   const user = useAppSelector(selectCurrentUser)
   const logout = useLogout()
@@ -49,6 +50,11 @@ export function UserMenu() {
         <DropdownMenuGroup>
           <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/help" />}>
+          <CircleHelp aria-hidden className="size-4" />
+          Help
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void logout()}>
           <LogOutIcon aria-hidden className="size-4" />

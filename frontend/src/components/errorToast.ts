@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 interface Options {
@@ -9,7 +10,7 @@ interface Options {
  * An error toast that stays until the user closes it: a refusal is easy to miss in the few
  * seconds a success toast lasts. The title says what failed, the description why.
  */
-export function errorToast(title: string, description?: string, options: Options = {}) {
+export function errorToast(title: string, description?: ReactNode, options: Options = {}) {
   return toast.error(title, {
     description,
     duration: Infinity,

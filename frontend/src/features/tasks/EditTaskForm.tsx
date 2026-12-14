@@ -14,6 +14,7 @@ import { editTaskSchema, PRIORITIES, STATUSES, type EditTaskValues } from './sch
 import { TaskConflictDialog } from './TaskConflictDialog'
 import { changesFrom, FORM_FIELD, toFormValues, type TaskChanges } from './taskEdit'
 import { wipLimitMessage } from './wipLimit'
+import { WipLimitHelpLink } from './WipLimitHelpLink'
 
 const WIP_ERROR_ID = 'edit-wip-error'
 
@@ -178,7 +179,7 @@ export function EditTaskForm({ task, teamId, reload, onDone }: Props) {
       </div>
       {wipError && (
         <ErrorNote id={WIP_ERROR_ID} title="Over the WIP limit">
-          {wipError}
+          {wipError} <WipLimitHelpLink />
         </ErrorNote>
       )}
       <FormField

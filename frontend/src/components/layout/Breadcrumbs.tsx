@@ -16,6 +16,7 @@ function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>):
   // A task opened from the dashboard is a sheet over it.
   if (pathname === '/' || pathname.startsWith('/tasks/')) return [{ label: 'Dashboard', to: '/' }]
   if (pathname === '/people') return [{ label: 'People', to: '/people' }]
+  if (pathname === '/help') return [{ label: 'Help', to: '/help' }]
   if (!team) return []
   const teamPath = `/teams/${team.slug}`
   const rest = pathname.slice(teamPath.length).split('/').filter(Boolean)

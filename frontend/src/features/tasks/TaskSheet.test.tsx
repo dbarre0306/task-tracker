@@ -177,6 +177,10 @@ describe('editing a task in its sheet', () => {
     const note = await form.findByRole('alert')
     expect(note).toHaveTextContent('Over the WIP limit')
     expect(note).toHaveTextContent(/already has 3 tasks in progress, their WIP limit/)
+    expect(within(note).getByRole('link', { name: 'How WIP limits work' })).toHaveAttribute(
+      'href',
+      '/help#wip-limits',
+    )
     // Status and Assignee, the fields that can fix it, point at the note.
     expect(form.getByLabelText('Status')).toHaveAccessibleDescription(/already has 3 tasks/)
     expect(form.getByLabelText('Assignee')).toHaveAccessibleDescription(/already has 3 tasks/)

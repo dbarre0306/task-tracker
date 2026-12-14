@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { LoginPage } from '@/features/login/LoginPage'
 import { RegisterPage } from '@/features/register/RegisterPage'
 import { RequireAuth } from '@/auth/RequireAuth'
+import { HelpPage } from '@/features/help/HelpPage'
 import { HomePage } from '@/features/home/HomePage'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { AuditLogPage } from '@/features/audit/AuditLogPage'
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'people', element: <PeoplePage /> },
+      { path: 'help', element: <HelpPage /> },
       // A team has no page of its own (the dashboard covers them all): open its projects.
       { path: 'teams/:teamSlug', element: <Navigate to="projects" replace /> },
       { path: 'teams/:teamSlug/members', element: <MembersPage /> },

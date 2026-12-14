@@ -210,6 +210,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   `audit`: the owners-only Audit log page (kind and person filters in the address, "Load more"
   pages merged into one RTK Query cache entry in `enhanced.ts`, a row expands to its
   before/after table; `entries.ts` turns entries into words);
+  `help`: the Help page at `/help` (user menu), one anchored section per topic
+  (`sections.ts`); refusals link to theirs (`WipLimitHelpLink`); its limits restate the server's;
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace` and headed by the workspace's name, `useWorkspace` reading `users.me`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;

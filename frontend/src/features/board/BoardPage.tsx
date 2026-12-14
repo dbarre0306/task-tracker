@@ -21,6 +21,8 @@ import { DueDate, PriorityMark, StatusMark } from '@/features/tasks/TaskMarks'
 import type { TasksOutletContext } from '@/features/tasks/TasksPage'
 import { TaskViewToggle } from '@/features/tasks/TaskViewToggle'
 import { useRememberTaskView } from '@/features/tasks/useRememberTaskView'
+import { wipLimitMessage } from '@/features/tasks/wipLimit'
+import { WipLimitHelpLink } from '@/features/tasks/WipLimitHelpLink'
 import { STATUSES } from '@/features/tasks/schemas'
 import { isMove, placeOf, toColumns, type Columns } from './boardModel'
 import { moveErrorMessage } from './moveError'
@@ -89,7 +91,16 @@ function Board({ teamId, teamSlug, project, canWrite, isOwner }: ProjectPageProp
   const refuseMove = (taskId: string, error: unknown) => {
     const key = byId.get(taskId)?.key ?? 'the task'
     setRefusedId(taskId)
-    errorToast(`Could not move ${key}`, moveErrorMessage(error), {
+    const why = moveErrorMessage(error)
+    // A refusal at someone's WIP limit says where the rule is explained.
+    const description = wipLimitMessage(error) ? (
+      <>
+        {why} <WipLimitHelpLink />
+      </>
+    ) : (
+      why
+    )
+    errorToast(`Could not move ${key}`, description, {
       onDismiss: () => setRefusedId((id) => (id === taskId ? null : id)),
     })
   }
