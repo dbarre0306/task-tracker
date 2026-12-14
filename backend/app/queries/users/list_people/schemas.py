@@ -41,3 +41,7 @@ class UsersListResponse(OkResponse):
     """The people of the caller's workspace, by name."""
     has_more: bool
     """More people match: narrow the search (or raise `limit`) to see them."""
+    people_count: int
+    """How many people the workspace has, whatever the search (inactive ones too)."""
+    people_limit: int
+    """How many people a workspace may have; `users.create` refuses past it."""

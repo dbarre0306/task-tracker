@@ -24,6 +24,8 @@ async def test_anyone_signed_in_lists_the_people_of_their_workspace(
         {"user_id": str(colleague_id), "email": colleague_email, "full_name": name, "orgs": []}
     ]
     assert body["has_more"] is False
+    assert body["people_count"] >= 2  # the caller and the colleague, whatever the search
+    assert body["people_limit"] == 50
 
 
 async def test_requires_auth(db_client: AsyncClient) -> None:

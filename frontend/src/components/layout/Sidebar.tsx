@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { useWorkspace } from '@/auth/useWorkspace'
 import { tintFor } from '@/components/keyTint'
 import { cn } from '@/lib/utils'
 import { OrgSwitcher } from './OrgSwitcher'
@@ -17,7 +18,10 @@ import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 import { useCurrentPlace, useRailOrg } from './useCurrentPlace'
 
-/** The navigation rail: brand, org switcher, the org's pages, the open project, and the user. */
+/**
+ * The navigation rail, widest scope first: the workspace (its name and its people), then the org
+ * switcher and the org's pages, the open project, and the user.
+ */
 export function Sidebar() {
   const { project } = useCurrentPlace()
   const org = useRailOrg()
@@ -25,16 +29,20 @@ export function Sidebar() {
 
   return (
     <div className="flex h-full flex-col gap-6 bg-sidebar px-3 py-4 text-sidebar-foreground">
-      <Brand />
-      {/* Above the org switcher: the workspace holds every org. */}
-      <nav aria-label="Workspace" className="-mb-3">
-        <ul>
-          <RailLink to="/people" icon={UserRound}>
-            People
-          </RailLink>
-        </ul>
-      </nav>
-      <OrgSwitcher />
+      {/* The workspace holds every org, so it heads the rail and its pages come first. */}
+      <div className="space-y-3">
+        <WorkspaceHeader />
+        <nav aria-label="Workspace">
+          <ul>
+            <RailLink to="/people" icon={UserRound}>
+              People
+            </RailLink>
+          </ul>
+        </nav>
+      </div>
+      <div className="-mt-1 border-t border-sidebar-border pt-5">
+        <OrgSwitcher />
+      </div>
       {org && (
         <nav aria-label="Organization" className="-mt-2">
           <ul className="space-y-0.5">
@@ -88,19 +96,48 @@ export function Sidebar() {
 export function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-2.5 pt-1">
-      <span
-        aria-hidden
-        className="grid size-6 grid-cols-2 gap-0.5 rounded-md bg-sidebar-accent p-1"
-      >
-        <span className="rounded-[2px] bg-signal" />
-        <span className="rounded-[2px] bg-sidebar-foreground/40" />
-        <span className="rounded-[2px] bg-sidebar-foreground/40" />
-        <span className="rounded-[2px] bg-sidebar-foreground/40" />
-      </span>
+      <BrandMark />
       <span className="font-heading text-lg font-bold tracking-tight text-white [font-stretch:85%]">
         Task Tracker
       </span>
     </div>
+  )
+}
+
+/** The rail's head: the workspace's name, where the product name would be. */
+function WorkspaceHeader() {
+  const workspace = useWorkspace()
+  return (
+    <div className="flex items-center gap-2.5 px-2.5 pt-1">
+      <BrandMark />
+      {workspace ? (
+        <p
+          className={
+            'min-w-0 truncate font-heading text-lg font-bold tracking-tight text-white ' +
+            '[font-stretch:85%]'
+          }
+        >
+          {workspace.name}
+        </p>
+      ) : (
+        // Holds the line while `users.me` loads, so the rail doesn't jump.
+        <span aria-hidden className="my-1.5 block h-4 w-28 rounded bg-sidebar-accent" />
+      )}
+    </div>
+  )
+}
+
+function BrandMark() {
+  return (
+    <span
+      aria-hidden
+      className="grid size-6 shrink-0 grid-cols-2 gap-0.5 rounded-md bg-sidebar-accent p-1"
+    >
+      <span className="rounded-[2px] bg-signal" />
+      <span className="rounded-[2px] bg-sidebar-foreground/40" />
+      <span className="rounded-[2px] bg-sidebar-foreground/40" />
+      <span className="rounded-[2px] bg-sidebar-foreground/40" />
+    </span>
   )
 }
 

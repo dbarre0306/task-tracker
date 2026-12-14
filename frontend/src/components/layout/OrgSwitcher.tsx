@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { CreateOrgDialog } from '@/features/orgs/CreateOrgDialog'
+import { useWorkspace } from '@/auth/useWorkspace'
 import { setCurrentOrgSlug } from '@/ui/uiSlice'
 import { useRailOrg } from './useCurrentPlace'
 
@@ -25,6 +26,7 @@ export function OrgSwitcher() {
 
   const orgs = data?.orgs ?? []
   const current = useRailOrg()
+  const workspace = useWorkspace()
 
   return (
     <>
@@ -45,7 +47,9 @@ export function OrgSwitcher() {
           {orgs.length > 0 && (
             <>
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  {workspace ? `Organizations in ${workspace.name}` : 'Organizations'}
+                </DropdownMenuLabel>
                 {orgs.map((org) => (
                   <DropdownMenuItem
                     key={org.id}

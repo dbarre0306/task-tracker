@@ -15,6 +15,8 @@ class ListPeople:
 class PeoplePage:
     people: list[Person]
     has_more: bool
+    people_count: int
+    """Everyone in the workspace, whatever the search: what its cap is measured against."""
 
 
 async def handle(cmd: ListPeople, actor: Actor, uow: ListPeopleUnitOfWork) -> PeoplePage:
@@ -23,4 +25,5 @@ async def handle(cmd: ListPeople, actor: Actor, uow: ListPeopleUnitOfWork) -> Pe
     people, has_more = await uow.people.list_for_workspace_of(
         actor.user_id, text=cmd.search, limit=cmd.limit
     )
-    return PeoplePage(people, has_more)
+    people_count = await uow.people.count_workspace_of(actor.user_id)
+    return PeoplePage(people, has_more, people_count)

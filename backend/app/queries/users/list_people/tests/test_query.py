@@ -78,3 +78,15 @@ async def test_unknown_user_sees_nobody(db_session: AsyncSession) -> None:
     ghost = User(email="ghost@x.test", full_name="Ghost", workspace_id=uuid.uuid4())
 
     assert await _people(db_session, ghost) == ([], False)
+    assert await SqlPeopleQuery(db_session).count_workspace_of(ghost.id) == 0
+
+
+async def test_count_is_the_whole_workspace_inactive_people_included(
+    db_session: AsyncSession,
+) -> None:
+    ws = (await insert_workspace(db_session)).id
+    ann = await insert_user(db_session, full_name="Ann", workspace_id=ws)
+    await insert_user(db_session, full_name="Gone", workspace_id=ws, is_active=False)
+    await insert_user(db_session, full_name="Elsewhere")  # the "Test" workspace
+
+    assert await SqlPeopleQuery(db_session).count_workspace_of(ann.id) == 2

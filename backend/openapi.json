@@ -2466,11 +2466,21 @@
             },
             "title": "People",
             "type": "array"
+          },
+          "people_count": {
+            "title": "People Count",
+            "type": "integer"
+          },
+          "people_limit": {
+            "title": "People Limit",
+            "type": "integer"
           }
         },
         "required": [
           "people",
-          "has_more"
+          "has_more",
+          "people_count",
+          "people_limit"
         ],
         "title": "UsersListResponse",
         "type": "object"
@@ -2485,10 +2495,14 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserOut"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceOut"
           }
         },
         "required": [
-          "user"
+          "user",
+          "workspace"
         ],
         "title": "UsersMeResponse",
         "type": "object"
@@ -2803,6 +2817,25 @@
           "secret"
         ],
         "title": "WebhooksRegisterResponse",
+        "type": "object"
+      },
+      "WorkspaceOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WorkspaceOut",
         "type": "object"
       },
       "app__modules__tasks__features__create_task__schemas__TaskOut": {

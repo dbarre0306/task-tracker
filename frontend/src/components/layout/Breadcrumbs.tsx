@@ -1,11 +1,13 @@
 import { ChevronRight } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { useWorkspace } from '@/auth/useWorkspace'
 import { cn } from '@/lib/utils'
 import { useCurrentPlace } from './useCurrentPlace'
 
 interface Crumb {
   label: string
-  to: string
+  /** Left out for a crumb with no page of its own (the workspace, for now). */
+  to?: string
 }
 
 /** The trail from the org down to the current page, built from the address. */
@@ -32,8 +34,11 @@ function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>):
 export function Breadcrumbs() {
   const { pathname } = useLocation()
   const place = useCurrentPlace()
-  const crumbs = crumbsFor(pathname, place)
-  if (crumbs.length === 0) return null
+  const workspace = useWorkspace()
+  const pageCrumbs = crumbsFor(pathname, place)
+  if (pageCrumbs.length === 0) return null
+  // Every trail starts at the workspace: it holds the people and every org.
+  const crumbs = workspace ? [{ label: workspace.name }, ...pageCrumbs] : pageCrumbs
 
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
@@ -42,7 +47,7 @@ export function Breadcrumbs() {
           const last = i === crumbs.length - 1
           return (
             <li
-              key={c.to}
+              key={c.to ?? c.label}
               // Phones keep only the parent and the current page.
               className={cn(
                 'flex min-w-0 items-center gap-1.5',
@@ -62,13 +67,15 @@ export function Breadcrumbs() {
                 <span aria-current="page" className="truncate font-medium text-foreground">
                   {c.label}
                 </span>
-              ) : (
+              ) : c.to ? (
                 <Link
                   to={c.to}
                   className="truncate rounded-sm transition-colors hover:text-foreground"
                 >
                   {c.label}
                 </Link>
+              ) : (
+                <span className="truncate">{c.label}</span>
               )}
             </li>
           )

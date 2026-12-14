@@ -9,7 +9,7 @@ from app.modules.users.persistence.repository import SqlUserRepository
 from app.persistence.session import commit_session, get_sessionmaker
 from app.persistence.unit_of_work import UnitOfWork
 from app.shared.security import create_access_token
-from tests.helpers.factories import make_user
+from tests.helpers.factories import TEST_WORKSPACE_ID, make_user
 from tests.helpers.http import create_account
 
 pytestmark = pytest.mark.db
@@ -22,7 +22,7 @@ def _bearer(user_id: uuid.UUID) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def test_me_returns_only_the_user(db_client: AsyncClient) -> None:
+async def test_me_returns_the_user_and_their_workspace(db_client: AsyncClient) -> None:
     user_id, email = await create_account()
     uid = str(user_id)
     r = await db_client.get("/api/users.me", headers=_bearer(user_id))
@@ -30,6 +30,8 @@ async def test_me_returns_only_the_user(db_client: AsyncClient) -> None:
     body = r.json()
     assert body["ok"] is True
     assert body["user"] == {"id": uid, "email": email, "full_name": "Al"}
+    # `create_account` users are in the migration's "Test" workspace.
+    assert body["workspace"] == {"id": str(TEST_WORKSPACE_ID), "name": "Test"}
     assert "memberships" not in body
 
 

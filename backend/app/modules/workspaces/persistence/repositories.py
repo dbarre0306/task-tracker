@@ -11,6 +11,9 @@ class SqlWorkspaceRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def get(self, workspace_id: uuid.UUID) -> Workspace | None:
+        return await self._session.get(Workspace, workspace_id)
+
     async def get_by_slug(self, slug: str) -> Workspace | None:
         stmt = select(Workspace).where(workspaces.c.slug == slug)
         return (await self._session.execute(stmt)).scalar_one_or_none()

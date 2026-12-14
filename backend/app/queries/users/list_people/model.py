@@ -34,3 +34,8 @@ class PeopleQuery(Protocol):
         """The first `limit` active people of `user_id`'s workspace matching `text` (name or
         email, ignoring case; empty matches everyone), by name, and whether more follow."""
         ...
+
+    async def count_workspace_of(self, user_id: uuid.UUID) -> int:
+        """How many people `user_id`'s workspace has, counted as its cap counts them (inactive
+        ones too, no search); 0 for an unknown user."""
+        ...

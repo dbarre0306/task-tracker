@@ -6,13 +6,20 @@ import type {
   OrgsListResponse,
   TagsListResponse,
   CommentsListResponse,
+  UsersMeResponse,
 } from '@/api/generated'
+import { testUser, testWorkspace } from './fixtures'
 
 // Handlers are typed from the generated API types so they stay in sync with the contract.
 export const handlers = [
   http.post('/api/api.test', async ({ request }) => {
     const args = (await request.json()) as ApiTestRequest
     const body: ApiTestResponse = { ok: true, args }
+    return HttpResponse.json(body)
+  }),
+  // Default: the test user, in the "Blue Harbor" workspace (the rail and People show its name).
+  http.get('/api/users.me', () => {
+    const body: UsersMeResponse = { ok: true, user: testUser, workspace: testWorkspace }
     return HttpResponse.json(body)
   }),
   // Default: the signed-in user has no organizations. Tests override with server.use(...).

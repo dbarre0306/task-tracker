@@ -44,13 +44,20 @@ const orgs = (list: unknown[]) =>
     HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
   )
 
-const people = (list: unknown[], hasMore = false) =>
+const people = (list: unknown[], hasMore = false, limit = 50) =>
   http.get('/api/users.list', ({ request }) => {
     const search = new URL(request.url).searchParams.get('search')?.toLowerCase() ?? ''
     const found = (list as (typeof dana)[]).filter((p) =>
       p.full_name.toLowerCase().includes(search),
     )
-    return HttpResponse.json({ ok: true, people: found, has_more: hasMore })
+    return HttpResponse.json({
+      ok: true,
+      people: found,
+      has_more: hasMore,
+      // The whole workspace, whatever the search.
+      people_count: list.length,
+      people_limit: limit,
+    })
   })
 
 describe('PeoplePage', () => {
@@ -73,8 +80,36 @@ describe('PeoplePage', () => {
     expect(danaRow.queryByRole('link', { name: 'Kestrel' })).not.toBeInTheDocument()
     expect(danaRow.getByText('Kestrel')).toBeInTheDocument()
     const joRow = within(within(table).getByRole('row', { name: /Jo Quinn/ }))
-    expect(joRow.getByText('Not in any organization')).toBeInTheDocument()
+    expect(joRow.getByText('Not in an organization yet')).toBeInTheDocument()
     expect(screen.getByText(/sign in with the same password/i)).toBeInTheDocument()
+  })
+
+  it("names the workspace: it is everyone's, across its organizations", async () => {
+    server.use(orgs([aurora]), people([dana, jo]))
+    renderApp(['/people'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'People in Blue Harbor' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/across all its organizations/i)).toBeInTheDocument()
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(
+      within(trail)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Blue Harbor', 'People'])
+  })
+
+  it('says how full the workspace is, whatever the search', async () => {
+    server.use(orgs([aurora]), people([dana, jo]))
+    renderApp(['/people?search=jo'])
+    expect(await screen.findByText('2 of 50 people')).toBeInTheDocument()
+  })
+
+  it('says when the workspace is full', async () => {
+    server.use(orgs([aurora]), people([dana, jo], false, 2))
+    renderApp(['/people'])
+    expect(await screen.findByText('2 of 2 people. The workspace is full.')).toBeInTheDocument()
   })
 
   it('narrows the list by search, kept in the address', async () => {

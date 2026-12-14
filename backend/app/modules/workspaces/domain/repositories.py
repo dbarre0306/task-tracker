@@ -5,6 +5,8 @@ from app.modules.workspaces.domain.workspace import Workspace
 
 
 class WorkspaceRepository(Protocol):
+    async def get(self, workspace_id: uuid.UUID) -> Workspace | None: ...
+
     async def get_by_slug(self, slug: str) -> Workspace | None: ...
 
     async def add(self, workspace: Workspace) -> None:

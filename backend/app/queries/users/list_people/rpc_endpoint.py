@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from app.modules.registration.domain.people import MAX_PEOPLE_PER_WORKSPACE
 from app.queries.users.list_people import handler
 from app.queries.users.list_people.schemas import PersonOut, UsersListRequest, UsersListResponse
 from app.queries.users.list_people.unit_of_work import ListPeopleUnitOfWork, get_uow
@@ -22,4 +23,6 @@ async def users_list(
     return UsersListResponse(
         people=[PersonOut.model_validate(p, from_attributes=True) for p in page.people],
         has_more=page.has_more,
+        people_count=page.people_count,
+        people_limit=MAX_PEOPLE_PER_WORKSPACE,
     )

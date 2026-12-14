@@ -1198,10 +1198,17 @@ export type UsersListResponse = {
   has_more: boolean;
   ok?: true;
   people: PersonOut[];
+  people_count: number;
+  people_limit: number;
+};
+export type WorkspaceOut = {
+  id: string;
+  name: string;
 };
 export type UsersMeResponse = {
   ok?: true;
   user: UserOut;
+  workspace: WorkspaceOut;
 };
 export type WebhooksDeleteResponse = {
   ok?: true;

@@ -184,7 +184,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 - Layout: `src/features/<name>` is one screen or capability (`home`, `login`, `register`, `orgs`,
   `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`),
   `people`: the workspace's People page at `/people` (linked above the org switcher; search in the
-  address; org owners get Create person), `projects`: the project list with search, sort, create, rename and delete (a
+  address; org owners get Create person; "N of 50 people" from `users.list`'s `people_count` and
+  `people_limit`), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog, and its tag picker (`TaskTags`: ticks are kept until Save sends
   them in one `tasks.setTags`, so an inactive tag unticked by mistake can be ticked again; Edit
@@ -203,7 +204,7 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   before/after table; `entries.ts` turns entries into words);
   cross-cutting session code (slice, bootstrap, `RequireAuth`, `useLogout`) lives in
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
-  `useCurrentPlace`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
+  `useCurrentPlace` and headed by the workspace's name, `useWorkspace` reading `users.me`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
   shared pieces (`TagChip`, `TagChips`, `RowActionButton`, `DataTable`, `SortHeader`,
   `SearchBox`, `KeyStamp`, `PlaceLink`) in `src/components`. Errors stay until dismissed:
   `errorToast(title, why)` for a toast (never a bare `toast.error`), `ErrorNote` inline where it

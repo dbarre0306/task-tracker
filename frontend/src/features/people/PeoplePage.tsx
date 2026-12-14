@@ -2,7 +2,8 @@ import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useOrgsListQuery, useUsersListQuery } from '@/api/enhanced'
-import type { OrgOut, PersonOut } from '@/api/generated'
+import type { OrgOut, PersonOut, UsersListResponse } from '@/api/generated'
+import { useWorkspace } from '@/auth/useWorkspace'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SearchBox } from '@/components/SearchBox'
@@ -21,6 +22,7 @@ export function PeoplePage() {
   // An empty search is left out of the request rather than sent empty.
   const { data, isLoading, isError } = useUsersListQuery({ search: search || undefined })
   const [creating, setCreating] = useState(false)
+  const workspace = useWorkspace()
   // Keystrokes replace the address instead of piling up history entries.
   const onSearch = (next: string) =>
     setSearchParams(next ? { search: next } : {}, { replace: true })
@@ -28,8 +30,11 @@ export function PeoplePage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="People"
-        description="Everyone in your workspace. They all sign in with the same password as you."
+        title={workspace ? `People in ${workspace.name}` : 'People'}
+        description={
+          'Everyone in this workspace, across all its organizations. ' +
+          'They all sign in with the same password as you.'
+        }
         actions={
           canCreate && (
             <Button size="lg" onClick={() => setCreating(true)}>
@@ -39,14 +44,17 @@ export function PeoplePage() {
           )
         }
       />
-      <div role="search">
-        <SearchBox
-          label="Search people"
-          placeholder="Search name or email"
-          maxLength={PEOPLE_SEARCH_MAX}
-          search={search}
-          onSearch={onSearch}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div role="search">
+          <SearchBox
+            label="Search people"
+            placeholder="Search name or email"
+            maxLength={PEOPLE_SEARCH_MAX}
+            search={search}
+            onSearch={onSearch}
+          />
+        </div>
+        {data && <Capacity page={data} />}
       </div>
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
@@ -96,7 +104,7 @@ function PersonRow({ person, myOrgs }: RowProps) {
       <td className={cn(TD, 'text-muted-foreground')}>{person.email}</td>
       <td className={TD}>
         {person.orgs.length === 0 ? (
-          <span className="text-muted-foreground">Not in any organization</span>
+          <span className="text-muted-foreground">Not in an organization yet</span>
         ) : (
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {person.orgs.map((org) => (
@@ -116,6 +124,22 @@ function PersonRow({ person, myOrgs }: RowProps) {
       </td>
     </tr>
   )
+}
+
+/** How full the workspace is: the whole of it, whatever the search. */
+function Capacity({ page }: { page: UsersListResponse }) {
+  const { people_count: count, people_limit: limit } = page
+  return (
+    <p className="text-sm text-muted-foreground tabular-nums">
+      {count} of {limit} people
+      {isWorkspaceFull(count, limit) && '. The workspace is full.'}
+    </p>
+  )
+}
+
+/** `users.create` refuses past the cap, so there is no room for anyone else. */
+function isWorkspaceFull(count: number, limit: number): boolean {
+  return count >= limit
 }
 
 /** Only owners of an org may create people (users.create checks the same rule). */

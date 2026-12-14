@@ -32,6 +32,11 @@ def filter_conditions(user_id: uuid.UUID, text: str) -> list[ColumnElement[bool]
     return conditions
 
 
+def counted_toward_cap(user_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    """Every person of the workspace, inactive ones included, as the people cap counts them."""
+    return [in_workspace_of(user_id)]
+
+
 class SqlPeopleQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -52,6 +57,10 @@ class SqlPeopleQuery:
         orgs = await self._orgs_of([row.id for row in page])
         people = [Person(row.id, row.email, row.full_name, orgs[row.id]) for row in page]
         return people, len(rows) > limit
+
+    async def count_workspace_of(self, user_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(users).where(*counted_toward_cap(user_id))
+        return (await self._session.execute(stmt)).scalar_one()
 
     async def _orgs_of(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[PersonOrg]]:
         """Each user's orgs, by name: one statement for the whole page."""

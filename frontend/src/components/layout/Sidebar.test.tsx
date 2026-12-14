@@ -11,6 +11,15 @@ const orgs = [
 ]
 
 describe('Sidebar', () => {
+  it('heads the rail with the workspace, its People above the org switcher', async () => {
+    renderApp(['/people'])
+    const workspaceNav = await screen.findByRole('navigation', { name: 'Workspace' })
+    // The workspace's name and its pages are one group, at the head of the rail.
+    const group = within(workspaceNav.parentElement!)
+    expect(await group.findByText('Blue Harbor')).toBeInTheDocument()
+    expect(within(workspaceNav).getByRole('link', { name: 'People' })).toBeInTheDocument()
+  })
+
   it("keeps the remembered org's links on a page outside any org", async () => {
     server.use(
       http.get('/api/orgs.list', () =>
