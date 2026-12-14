@@ -23,6 +23,19 @@ function failWith(error: string) {
 }
 
 describe('RegisterPage', () => {
+  it('says creating a workspace means agreeing to the Terms, read without leaving', async () => {
+    const u = userEvent.setup()
+    renderApp(['/register'], 'anonymous')
+    await u.type(await screen.findByLabelText(/full name/i), 'Ada Lovelace')
+    expect(screen.getByText(/by creating a workspace you agree/i)).toBeInTheDocument()
+    // The line's link, not the footer's: both open the same dialog.
+    await u.click(screen.getAllByRole('button', { name: 'Terms' })[0])
+    expect(await screen.findByRole('dialog', { name: 'Terms of use' })).toBeInTheDocument()
+    await u.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/full name/i)).toHaveValue('Ada Lovelace')
+  })
+
   it('previews the sign-in email made from the name and workspace', async () => {
     const u = userEvent.setup()
     renderApp(['/register'], 'anonymous')

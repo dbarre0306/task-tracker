@@ -188,7 +188,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   the user is in a team, else a welcome; `dashboard`: due-date strip, the user's lists and the
   owner sections, team filter in the address; a task opens as the `TaskSheet` over it at
   `/tasks/:taskTeamSlug/:taskKey`; a team has no page of its own, `/teams/:slug`
-  redirects to its projects; `login`, `register`, `teams`,
+  redirects to its projects; `login`, `register` (a line under the button: creating a
+  workspace means agreeing to the Terms), `teams`,
   `members` (with each member's WIP-limit field; Add member picks from `teams.listCandidates`),
   `people`: the workspace's People page at `/people` (linked above the team switcher; search in the
   address; team owners get Create person; "N of 50 people" from `users.list`'s `people_count` and
@@ -213,7 +214,9 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   `src/auth`; shell widgets (`AppShell` with the `Sidebar` rail and `Breadcrumbs`, both driven by
   `useCurrentPlace` and headed by the workspace's name, `useWorkspace` reading `users.me`, plus `PageHeader`, `AuthLayout`, `UserMenu`) in `src/components/layout`;
   shared pieces (`TagChip`, `TagChips`, `RowActionButton`, `DataTable`, `SortHeader`,
-  `SearchBox`, `KeyStamp`) in `src/components`. Errors stay until dismissed:
+  `SearchBox`, `KeyStamp`, `TermsLink`: the terms of use in a dialog, opened from every
+  footer's `Copyright` and the Register page, with no address of their own) in
+  `src/components`. Errors stay until dismissed:
   `errorToast(title, why)` for a toast (never a bare `toast.error`), `ErrorNote` inline where it
   happened; both carry the one
   error mark (destructive left rule on a faint tint, styled in `src/index.css`).

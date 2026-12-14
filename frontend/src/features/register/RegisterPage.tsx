@@ -7,6 +7,7 @@ import { useAppSelector } from '@/app/store'
 import { FormField } from '@/components/forms/FormField'
 import { PasswordField } from '@/components/forms/PasswordField'
 import { Button } from '@/components/ui/button'
+import { TermsLink } from '@/components/TermsLink'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus } from '@/auth/authSlice'
 import { apiError } from '@/api/errors'
@@ -99,6 +100,10 @@ export function RegisterPage() {
         <Button type="submit" size="lg" className="mt-1" disabled={isLoading}>
           {isLoading ? 'Creating your workspace…' : 'Create workspace'}
         </Button>
+        <p className="-mt-2 text-center text-xs text-muted-foreground">
+          By creating a workspace you agree to the{' '}
+          <TermsLink className="font-medium text-foreground underline underline-offset-4" />.
+        </p>
         <p className="text-center text-sm text-muted-foreground">
           Already registered?{' '}
           <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
