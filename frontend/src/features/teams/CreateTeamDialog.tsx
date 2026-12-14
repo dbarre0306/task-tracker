@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useTeamsCreateMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import { useAppDispatch } from '@/app/store'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
@@ -79,7 +79,12 @@ function CreateTeamForm({ onDone }: { onDone: () => void }) {
       toast.success(`Created ${team.name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (code === 'slug_taken') {
+      const nameError = apiFieldError(err, 'name')
+      const slugError = apiFieldError(err, 'slug')
+      if (nameError || slugError) {
+        if (nameError) setError('name', { message: nameError })
+        if (slugError) setError('slug', { message: slugError })
+      } else if (code === 'slug_taken') {
         setError('slug', { message: 'Slug is already taken' })
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')

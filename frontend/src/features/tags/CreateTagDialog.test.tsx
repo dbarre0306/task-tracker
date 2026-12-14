@@ -94,6 +94,30 @@ describe('CreateTagDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it('shows offensive language next to the name field and keeps the dialog open', async () => {
+    server.use(
+      http.post('/api/tags.create', () =>
+        HttpResponse.json(
+          {
+            ok: false,
+            error: 'invalid_arguments',
+            message: 'x',
+            details: {
+              fields: [{ field: 'name', message: "This can't contain offensive language." }],
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    const { u, onOpenChange } = setup()
+    await u.type(await screen.findByLabelText('Name'), 'shit')
+    await u.click(screen.getByRole('button', { name: /^create$/i }))
+    expect(await screen.findByText(/can't contain offensive language/i)).toBeVisible()
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(/offensive language/i)
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
   it('explains when the team already has all its tags', async () => {
     server.use(reject(409, 'tag_limit_reached'))
     const { u, onOpenChange } = setup()

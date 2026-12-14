@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useTagsUpdateMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import type { TagOut, TagsUpdateRequest } from '@/api/generated'
 import { ErrorNote } from '@/components/ErrorNote'
 import { FormField } from '@/components/forms/FormField'
@@ -79,7 +79,10 @@ function EditTagForm({ tag, onDone }: { tag: TagOut; onDone: () => void }) {
       toast.success(`Saved tag ${saved.name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (code === 'tag_name_taken') {
+      const nameError = apiFieldError(err, 'name')
+      if (nameError) {
+        setError('name', { message: nameError })
+      } else if (code === 'tag_name_taken') {
         setError('name', { message: 'That tag name is already taken.' })
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')

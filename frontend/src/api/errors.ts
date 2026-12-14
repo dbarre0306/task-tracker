@@ -19,3 +19,8 @@ export function apiFieldErrors(err: unknown): { field: string; message: string }
       typeof f?.field === 'string' && typeof f?.message === 'string',
   )
 }
+
+/** The message a 422 `invalid_arguments` error gives for one field, if it names that field. */
+export function apiFieldError(err: unknown, field: string): string | undefined {
+  return apiFieldErrors(err).find((f) => f.field === field)?.message
+}

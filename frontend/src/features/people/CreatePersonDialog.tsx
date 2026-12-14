@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useUsersCreateMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import { ErrorNote } from '@/components/ErrorNote'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
@@ -47,6 +47,7 @@ function CreatePersonForm({ onDone }: { onDone: () => void }) {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<CreatePersonValues>({
     resolver: zodResolver(createPersonSchema),
@@ -64,7 +65,9 @@ function CreatePersonForm({ onDone }: { onDone: () => void }) {
         description: `They sign in as ${user.email} with your password.`,
       })
     } catch (err) {
-      setFormError(createPersonMessage(apiError(err)))
+      const nameError = apiFieldError(err, 'full_name')
+      if (nameError) setError('fullName', { message: nameError })
+      else setFormError(createPersonMessage(apiError(err)))
     }
   }
 

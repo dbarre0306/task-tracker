@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { TermsLink } from '@/components/TermsLink'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { selectAuthStatus } from '@/auth/authSlice'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import { previewEmail, registerSchema, type RegisterValues } from './schemas'
 
 export function RegisterPage() {
@@ -40,7 +40,12 @@ export function RegisterPage() {
       void navigate('/login', { state: { registeredEmail: user.email } })
     } catch (err) {
       const { status: httpStatus, code } = apiError(err)
-      if (code === 'workspace_taken') {
+      const nameError = apiFieldError(err, 'full_name')
+      const workspaceError = apiFieldError(err, 'workspace_name')
+      if (nameError || workspaceError) {
+        if (nameError) setError('full_name', { message: nameError })
+        if (workspaceError) setError('workspace_name', { message: workspaceError })
+      } else if (code === 'workspace_taken') {
         setError('workspace_name', { message: 'That workspace name is taken' })
       } else if (code === 'workspace_name_invalid') {
         setError('workspace_name', { message: 'Use at least three letters or digits' })

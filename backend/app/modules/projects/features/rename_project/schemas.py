@@ -3,9 +3,12 @@ from typing import Annotated
 
 from pydantic import BaseModel, StringConstraints
 
+from app.shared.http.polite import Polite
 from app.shared.http.rpc import OkResponse, RpcRequest
 
-ProjectName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+ProjectName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), Polite
+]
 
 
 class ProjectsRenameRequest(RpcRequest):

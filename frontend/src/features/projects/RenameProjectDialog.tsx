@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useProjectsRenameMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import type { ProjectOut } from '@/api/generated'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
@@ -50,6 +50,7 @@ function RenameProjectForm({ project, onDone }: { project: ProjectOut; onDone: (
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<RenameProjectValues>({
     resolver: zodResolver(renameProjectSchema),
@@ -65,7 +66,9 @@ function RenameProjectForm({ project, onDone }: { project: ProjectOut; onDone: (
       onDone()
       toast.success(`Renamed ${project.key} to ${name}`)
     } catch (err) {
-      setFormError(renameFailureMessage(apiError(err)))
+      const nameError = apiFieldError(err, 'name')
+      if (nameError) setError('name', { message: nameError })
+      else setFormError(renameFailureMessage(apiError(err)))
     }
   }
 

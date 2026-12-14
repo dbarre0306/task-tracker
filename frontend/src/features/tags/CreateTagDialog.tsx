@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useTagsCreateMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import { ErrorNote } from '@/components/ErrorNote'
 import { FormField } from '@/components/forms/FormField'
 import { TagChip } from '@/components/TagChip'
@@ -60,7 +60,10 @@ function CreateTagForm({ teamId, onDone }: { teamId: string; onDone: () => void 
       toast.success(`Created tag ${tag.name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (code === 'tag_name_taken') {
+      const nameError = apiFieldError(err, 'name')
+      if (nameError) {
+        setError('name', { message: nameError })
+      } else if (code === 'tag_name_taken') {
         setError('name', { message: 'That tag name is already taken.' })
       } else if (code === 'tag_limit_reached') {
         setFormError(`The team already has ${MAX_TAGS_PER_TEAM} tags, inactive ones included.`)

@@ -4,9 +4,12 @@ from typing import Annotated, Self
 from pydantic import BaseModel, StringConstraints, field_validator, model_validator
 
 from app.modules.tags.domain.tag import TagColor
+from app.shared.http.polite import Polite
 from app.shared.http.rpc import OkResponse, RpcRequest
 
-TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+TagName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30), Polite
+]
 
 EDITABLE = ("name", "color", "is_active")
 

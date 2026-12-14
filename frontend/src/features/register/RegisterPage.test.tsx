@@ -52,6 +52,31 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText(/workspace/i)).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('maps offensive language onto the field the server names', async () => {
+    server.use(
+      http.post('/api/auth.register', () =>
+        HttpResponse.json(
+          {
+            ok: false,
+            error: 'invalid_arguments',
+            message: 'x',
+            details: {
+              fields: [
+                { field: 'workspace_name', message: "This can't contain offensive language." },
+              ],
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    renderApp(['/register'], 'anonymous')
+    await fill('longenough1', 'Fuck Inc')
+    expect(await screen.findByText(/can't contain offensive language/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/workspace/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/^name$/i)).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('maps workspace_name_invalid onto the workspace field', async () => {
     failWith('workspace_name_invalid')
     renderApp(['/register'], 'anonymous')

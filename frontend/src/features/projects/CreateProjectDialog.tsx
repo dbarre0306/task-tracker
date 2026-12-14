@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { useProjectsCreateMutation } from '@/api/enhanced'
-import { apiError } from '@/api/errors'
+import { apiError, apiFieldError } from '@/api/errors'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
 import {
@@ -68,7 +68,12 @@ function CreateProjectForm({ teamId, onDone }: { teamId: string; onDone: () => v
       toast.success(`Created ${project.name}`)
     } catch (err) {
       const { status, code } = apiError(err)
-      if (code === 'key_taken') {
+      const nameError = apiFieldError(err, 'name')
+      const keyError = apiFieldError(err, 'key')
+      if (nameError || keyError) {
+        if (nameError) setError('name', { message: nameError })
+        if (keyError) setError('key', { message: keyError })
+      } else if (code === 'key_taken') {
         setError('key', { message: 'That project ID is already taken.' })
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
