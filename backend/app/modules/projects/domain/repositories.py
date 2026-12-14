@@ -20,10 +20,10 @@ class ProjectRepository(Protocol):
         """
         ...
 
-    async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
-        """The org's project with this key, if it has one."""
+    async def get_by_key(self, team_id: uuid.UUID, key: str) -> Project | None:
+        """The team's project with this key, if it has one."""
         ...
 
-    async def live_ids_in_org(self, org_id: uuid.UUID) -> list[uuid.UUID]:
-        """The ids of the org's projects that are not deleted."""
+    async def live_ids_in_team(self, team_id: uuid.UUID) -> list[uuid.UUID]:
+        """The ids of the team's projects that are not deleted."""
         ...

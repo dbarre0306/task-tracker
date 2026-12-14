@@ -26,7 +26,7 @@ async def webhooks_register(
     settings: Settings = Depends(get_settings),
 ) -> WebhooksRegisterResponse:
     cmd = handler.RegisterWebhook(
-        body.org_id,
+        body.team_id,
         body.url,
         tuple(body.events),
         tuple(settings.webhook_allowed_hosts),

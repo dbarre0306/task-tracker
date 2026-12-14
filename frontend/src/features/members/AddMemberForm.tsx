@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import { toast } from 'sonner'
-import { useOrgsAddMemberMutation, useOrgsListCandidatesQuery } from '@/api/enhanced'
+import { useTeamsAddMemberMutation, useTeamsListCandidatesQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
 import type { CandidateOut } from '@/api/generated'
 import { SearchBox } from '@/components/SearchBox'
@@ -22,12 +22,12 @@ import { cn } from '@/lib/utils'
 import { addMemberSchema, CANDIDATE_SEARCH_MAX, ROLES, type AddMemberValues } from './schemas'
 
 interface DialogProps {
-  orgId: string
-  orgName: string
+  teamId: string
+  teamName: string
 }
 
-/** Owner-only dialog: pick someone of the workspace who is not in the org, and their role. */
-export function AddMemberDialog({ orgId, orgName }: DialogProps) {
+/** Owner-only dialog: pick someone of the workspace who is not in the team, and their role. */
+export function AddMemberDialog({ teamId, teamName }: DialogProps) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -39,24 +39,24 @@ export function AddMemberDialog({ orgId, orgName }: DialogProps) {
         <DialogHeader>
           <DialogTitle>Add member</DialogTitle>
           <DialogDescription>
-            Pick someone from your workspace to add to {orgName}.
+            Pick someone from your workspace to add to {teamName}.
           </DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
-        <AddMemberForm orgId={orgId} onDone={() => setOpen(false)} />
+        <AddMemberForm teamId={teamId} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
 interface FormProps {
-  orgId: string
+  teamId: string
   onDone: () => void
 }
 
-function AddMemberForm({ orgId, onDone }: FormProps) {
+function AddMemberForm({ teamId, onDone }: FormProps) {
   const [search, setSearch] = useState('')
-  const [addMember, { isLoading }] = useOrgsAddMemberMutation()
+  const [addMember, { isLoading }] = useTeamsAddMemberMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
@@ -71,7 +71,7 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
     setFormError(null)
     try {
       const { member } = await addMember({
-        orgsAddMemberRequest: { org_id: orgId, ...values },
+        teamsAddMemberRequest: { team_id: teamId, ...values },
       }).unwrap()
       onDone()
       toast.success(`Added ${member.full_name}`)
@@ -96,7 +96,7 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
           maxLength={CANDIDATE_SEARCH_MAX}
           className="w-full"
         />
-        <CandidateList orgId={orgId} search={search} radio={register('user_id')} />
+        <CandidateList teamId={teamId} search={search} radio={register('user_id')} />
         {pickError && (
           <p id="member-pick-error" role="alert" className="text-sm text-destructive">
             {pickError}
@@ -135,15 +135,15 @@ function AddMemberForm({ orgId, onDone }: FormProps) {
 }
 
 interface ListProps {
-  orgId: string
+  teamId: string
   search: string
   /** react-hook-form's `register('user_id')`, spread onto each radio. */
   radio: UseFormRegisterReturn<'user_id'>
 }
 
-/** The workspace's people who are not in the org yet, matching the search, as radios. */
-function CandidateList({ orgId, search, radio }: ListProps) {
-  const { data, isLoading, isError } = useOrgsListCandidatesQuery({ orgId, search })
+/** The workspace's people who are not in the team yet, matching the search, as radios. */
+function CandidateList({ teamId, search, radio }: ListProps) {
+  const { data, isLoading, isError } = useTeamsListCandidatesQuery({ teamId, search })
 
   if (isLoading) return <Skeleton className="h-24 w-full" />
   if (isError || !data) {
@@ -157,7 +157,7 @@ function CandidateList({ orgId, search, radio }: ListProps) {
     return (
       <p className="py-3 text-sm text-muted-foreground">
         {search
-          ? `No one outside this organization matches “${search}”.`
+          ? `No one outside this team matches “${search}”.`
           : 'Everyone in your workspace is already a member.'}
       </p>
     )

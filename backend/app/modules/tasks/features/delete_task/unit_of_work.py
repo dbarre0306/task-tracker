@@ -18,13 +18,13 @@ class DeleteTaskUnitOfWork(AuthUnitOfWork):
     async def find_project(self, project_id: uuid.UUID) -> ProjectDTO | None:
         return await find_project(self, project_id)
 
-    async def enqueue_event(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
-        await enqueue(self, org_id=org_id, event=event, payload=payload)
+    async def enqueue_event(self, team_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        await enqueue(self, team_id=team_id, event=event, payload=payload)
 
     async def record_entry(
         self,
         *,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         actor_id: uuid.UUID,
         action: str,
         entity_type: str,
@@ -33,7 +33,7 @@ class DeleteTaskUnitOfWork(AuthUnitOfWork):
     ) -> None:
         await record_entry(
             self,
-            org_id=org_id,
+            team_id=team_id,
             actor_id=actor_id,
             action=action,
             entity_type=entity_type,

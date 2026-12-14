@@ -13,7 +13,7 @@ PASSWORD = "s3cretpass"
 
 
 async def _register(c: AsyncClient, full_name: str, workspace: str) -> dict[str, str]:
-    """Sign up a visitor (their workspace gets the sample orgs) and return their auth header."""
+    """Sign up a visitor (their workspace gets the sample teams) and return their auth header."""
     body = {"full_name": full_name, "workspace_name": workspace, "password": PASSWORD}
     r = await c.post("/api/auth.register", json=body)
     assert r.status_code == 200, r.text
@@ -69,7 +69,7 @@ async def test_the_same_name_twice_gets_a_numbered_address(db_client: AsyncClien
     assert second.json()["user"]["email"] == "jquinn2@blueharbor.test"
 
 
-async def test_someone_who_owns_no_org_is_denied(db_client: AsyncClient) -> None:
+async def test_someone_who_owns_no_team_is_denied(db_client: AsyncClient) -> None:
     await _register(db_client, "Dana Barre", "Blue Harbor")
     colleague = await _login(db_client, await _viewer_email("blueharbor"))
 

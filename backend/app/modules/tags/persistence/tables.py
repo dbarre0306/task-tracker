@@ -9,7 +9,7 @@ tags = Table(
     "tags",
     metadata,
     Column("id", Uuid, primary_key=True),
-    Column("org_id", Uuid, ForeignKey("organizations.id"), nullable=False),
+    Column("team_id", Uuid, ForeignKey("teams.id"), nullable=False),
     Column("name", String(30), nullable=False),
     # Stored as the lowercase value ('blue'), guarded by ck_tags_tag_color.
     Column(
@@ -30,5 +30,5 @@ tags = Table(
     Column("is_active", Boolean, nullable=False, server_default=true()),
 )
 
-# Names are unique per org ignoring case, so "Bug" and "bug" can't both exist.
-Index("uq_tags_org_id_lower_name", tags.c.org_id, func.lower(tags.c.name), unique=True)
+# Names are unique per team ignoring case, so "Bug" and "bug" can't both exist.
+Index("uq_tags_team_id_lower_name", tags.c.team_id, func.lower(tags.c.name), unique=True)

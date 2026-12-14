@@ -11,7 +11,7 @@ class FakeWebhooks:
     def __init__(self, *hooks: Webhook) -> None:
         self._hooks = list(hooks)
 
-    async def active_for_event(self, org_id: uuid.UUID, event: str) -> list[Webhook]:
+    async def active_for_event(self, team_id: uuid.UUID, event: str) -> list[Webhook]:
         return self._hooks
 
 
@@ -24,13 +24,13 @@ class FakeDeliveries:
 
 
 async def test_adds_a_pending_delivery_per_webhook() -> None:
-    org_id = uuid.uuid4()
-    first = Webhook(org_id, "https://a.test", "s", ["task.created"])
-    second = Webhook(org_id, "https://b.test", "s", ["task.created"])
+    team_id = uuid.uuid4()
+    first = Webhook(team_id, "https://a.test", "s", ["task.created"])
+    second = Webhook(team_id, "https://b.test", "s", ["task.created"])
     deliveries = FakeDeliveries()
     uow = fake_uow(EnqueueUnitOfWork, webhooks=FakeWebhooks(first, second), deliveries=deliveries)
 
-    await handle(Enqueue(org_id, "task.created", {"id": "t1"}), uow)
+    await handle(Enqueue(team_id, "task.created", {"id": "t1"}), uow)
 
     assert [d.webhook_id for d in deliveries.added] == [first.id, second.id]
     for delivery in deliveries.added:

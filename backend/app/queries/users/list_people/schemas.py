@@ -21,8 +21,8 @@ class UsersListRequest(RpcRequest):
     limit: int = Field(default=50, ge=1, le=100)
 
 
-class PersonOrgOut(BaseModel):
-    org_id: uuid.UUID
+class PersonTeamOut(BaseModel):
+    team_id: uuid.UUID
     name: str
     slug: str
     role: Role
@@ -32,8 +32,8 @@ class PersonOut(BaseModel):
     user_id: uuid.UUID
     email: str
     full_name: str
-    orgs: list[PersonOrgOut]
-    """The orgs they are in, by name, with their role in each."""
+    teams: list[PersonTeamOut]
+    """The teams they are in, by name, with their role in each."""
 
 
 class UsersListResponse(OkResponse):

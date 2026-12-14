@@ -1,10 +1,10 @@
-"""workspaces: every user and org belongs to one; org slugs are unique per workspace
+"""workspaces: every user and team belongs to one; team slugs are unique per workspace
 
 Revision ID: 0010
 Revises: 0009
 Create Date: 2026-12-13 10:00:00.000000
 
-Users and orgs that exist before workspaces (the seeded test accounts and demo data) all go into
+Users and teams that exist before workspaces (the seeded test accounts and demo data) all go into
 one "Test" workspace with a fixed id, which the test helpers and seed scripts rely on.
 """
 
@@ -40,7 +40,7 @@ def upgrade() -> None:
         f"INSERT INTO workspaces (id, name, slug) VALUES ('{TEST_WORKSPACE_ID}', 'Test', 'test')"
     )
 
-    for table in ("users", "organizations"):
+    for table in ("users", "teams"):
         op.add_column(table, sa.Column("workspace_id", sa.Uuid(), nullable=True))
         op.execute(f"UPDATE {table} SET workspace_id = '{TEST_WORKSPACE_ID}'")
         op.alter_column(table, "workspace_id", nullable=False)
@@ -53,17 +53,17 @@ def upgrade() -> None:
             ["id"],
         )
 
-    op.drop_constraint(op.f("uq_organizations_slug"), "organizations", type_="unique")
+    op.drop_constraint(op.f("uq_teams_slug"), "teams", type_="unique")
     op.create_unique_constraint(
-        op.f("uq_organizations_workspace_id_slug"), "organizations", ["workspace_id", "slug"]
+        op.f("uq_teams_workspace_id_slug"), "teams", ["workspace_id", "slug"]
     )
 
 
 def downgrade() -> None:
-    # Fails if two workspaces have an org with the same slug, as it should.
-    op.drop_constraint(op.f("uq_organizations_workspace_id_slug"), "organizations", type_="unique")
-    op.create_unique_constraint(op.f("uq_organizations_slug"), "organizations", ["slug"])
-    for table in ("organizations", "users"):
+    # Fails if two workspaces have a team with the same slug, as it should.
+    op.drop_constraint(op.f("uq_teams_workspace_id_slug"), "teams", type_="unique")
+    op.create_unique_constraint(op.f("uq_teams_slug"), "teams", ["slug"])
+    for table in ("teams", "users"):
         op.drop_constraint(op.f(f"fk_{table}_workspace_id_workspaces"), table, type_="foreignkey")
         op.drop_index(op.f(f"ix_{table}_workspace_id"), table_name=table)
         op.drop_column(table, "workspace_id")

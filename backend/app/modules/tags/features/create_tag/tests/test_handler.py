@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from app.modules.tags.domain.errors import TagLimitReached
-from app.modules.tags.domain.tag import MAX_TAGS_PER_ORG, Tag, TagColor
+from app.modules.tags.domain.tag import MAX_TAGS_PER_TEAM, Tag, TagColor
 from app.modules.tags.features.create_tag import handler
 from app.modules.tags.features.create_tag.handler import CreateTag
 from app.modules.tags.features.create_tag.unit_of_work import CreateTagUnitOfWork
@@ -21,7 +21,7 @@ class FakeTags:
         self.added: list[Tag] = []
         self.calls: list[str] = []
 
-    async def count_in_org(self, org_id: uuid.UUID) -> int:
+    async def count_in_team(self, team_id: uuid.UUID) -> int:
         self.calls.append("count")
         return self.count
 
@@ -33,7 +33,7 @@ class FakeLock:
     def __init__(self, calls: list[str]) -> None:
         self.calls = calls
 
-    async def __call__(self, org_id: uuid.UUID) -> None:
+    async def __call__(self, team_id: uuid.UUID) -> None:
         self.calls.append("lock")
 
 
@@ -45,22 +45,22 @@ class FakeAudit:
         self.entries.append(entry)
 
 
-async def test_creates_the_tag_in_the_org(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_creates_the_tag_in_the_team(monkeypatch: pytest.MonkeyPatch) -> None:
     spy = stub_authorize(monkeypatch)
-    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    team_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     tags, audit = FakeTags(), FakeAudit()
     uow = fake_uow(
-        CreateTagUnitOfWork, tags=tags, lock_org=FakeLock(tags.calls), record_entry=audit
+        CreateTagUnitOfWork, tags=tags, lock_team=FakeLock(tags.calls), record_entry=audit
     )
 
-    tag = await handler.handle(CreateTag(org_id, "Bug", TagColor.RED), actor, uow)
+    tag = await handler.handle(CreateTag(team_id, "Bug", TagColor.RED), actor, uow)
 
-    assert spy.calls == [(actor, Action.TAG_WRITE, org_id)]
+    assert spy.calls == [(actor, Action.TAG_WRITE, team_id)]
     assert tags.added == [tag]
-    assert (tag.org_id, tag.name, tag.color, tag.is_active) == (org_id, "Bug", TagColor.RED, True)
+    assert (tag.team_id, tag.name, tag.color, tag.is_active) == (team_id, "Bug", TagColor.RED, True)
     assert audit.entries == [
         {
-            "org_id": org_id,
+            "team_id": team_id,
             "actor_id": actor.user_id,
             "action": "tag.created",
             "entity_type": "tag",
@@ -73,19 +73,19 @@ async def test_creates_the_tag_in_the_org(monkeypatch: pytest.MonkeyPatch) -> No
 async def test_denied_actor_is_rejected_before_anything_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    team_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     stub_authorize(monkeypatch, PermissionDenied())
     uow = fake_uow(CreateTagUnitOfWork)  # no fakes: any repository access would fail
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(CreateTag(org_id, "Bug", TagColor.RED), actor, uow)
+        await handler.handle(CreateTag(team_id, "Bug", TagColor.RED), actor, uow)
 
 
-async def test_locks_the_org_before_counting_its_tags(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_locks_the_team_before_counting_its_tags(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_authorize(monkeypatch)
-    tags = FakeTags(count=MAX_TAGS_PER_ORG - 1)
+    tags = FakeTags(count=MAX_TAGS_PER_TEAM - 1)
     uow = fake_uow(
-        CreateTagUnitOfWork, tags=tags, lock_org=FakeLock(tags.calls), record_entry=FakeAudit()
+        CreateTagUnitOfWork, tags=tags, lock_team=FakeLock(tags.calls), record_entry=FakeAudit()
     )
 
     await handler.handle(CreateTag(uuid.uuid4(), "Bug", TagColor.RED), Actor(uuid.uuid4()), uow)
@@ -94,11 +94,11 @@ async def test_locks_the_org_before_counting_its_tags(monkeypatch: pytest.Monkey
     assert len(tags.added) == 1
 
 
-async def test_an_org_with_all_its_tags_gets_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_team_with_all_its_tags_gets_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_authorize(monkeypatch)
-    tags, audit = FakeTags(count=MAX_TAGS_PER_ORG), FakeAudit()
+    tags, audit = FakeTags(count=MAX_TAGS_PER_TEAM), FakeAudit()
     uow = fake_uow(
-        CreateTagUnitOfWork, tags=tags, lock_org=FakeLock(tags.calls), record_entry=audit
+        CreateTagUnitOfWork, tags=tags, lock_team=FakeLock(tags.calls), record_entry=audit
     )
 
     with pytest.raises(TagLimitReached):

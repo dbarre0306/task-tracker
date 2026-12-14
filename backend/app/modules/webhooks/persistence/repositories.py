@@ -14,11 +14,11 @@ class SqlWebhookRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def active_for_event(self, org_id: uuid.UUID, event: str) -> list[Webhook]:
+    async def active_for_event(self, team_id: uuid.UUID, event: str) -> list[Webhook]:
         stmt = (
             select(Webhook)
             .where(
-                webhooks.c.org_id == org_id,
+                webhooks.c.team_id == team_id,
                 webhooks.c.is_active.is_(True),
                 any_(webhooks.c.events) == event,
             )

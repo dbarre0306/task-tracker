@@ -11,6 +11,6 @@ class TagDTO(BaseModel):
     model_config = ConfigDict(frozen=True, from_attributes=True)
 
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     is_active: bool

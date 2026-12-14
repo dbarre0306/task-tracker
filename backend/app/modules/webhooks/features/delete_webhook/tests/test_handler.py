@@ -62,12 +62,12 @@ async def test_owner_deletes_and_pending_deliveries_are_cancelled(
 
     await handler.handle(DeleteWebhook(hook.id, NOW), actor, uow)
 
-    assert spy.calls == [(actor, Action.ORG_MANAGE, hook.org_id)]
+    assert spy.calls == [(actor, Action.TEAM_MANAGE, hook.team_id)]
     assert hook.deleted_at == NOW
     assert deliveries.cancelled == [(hook.id, "webhook deleted")]
     assert audit.entries == [
         {
-            "org_id": hook.org_id,
+            "team_id": hook.team_id,
             "actor_id": actor.user_id,
             "action": "webhook.deleted",
             "entity_type": "webhook",
@@ -77,13 +77,13 @@ async def test_owner_deletes_and_pending_deliveries_are_cancelled(
     ]
 
 
-async def test_missing_webhook_is_not_found_organization() -> None:
+async def test_missing_webhook_is_not_found_team() -> None:
     uow = fake_uow(DeleteWebhookUnitOfWork, webhooks=FakeWebhooks(None))
 
     with pytest.raises(NotFound) as caught:
         await handler.handle(DeleteWebhook(uuid.uuid4(), NOW), Actor(uuid.uuid4()), uow)
 
-    assert caught.value.message == NotFound("organization").message
+    assert caught.value.message == NotFound("team").message
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])

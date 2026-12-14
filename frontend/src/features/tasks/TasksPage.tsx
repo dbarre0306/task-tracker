@@ -32,7 +32,7 @@ import {
 
 /** What the task list shares with the detail sheet rendered in its `<Outlet />`. */
 export interface TasksOutletContext {
-  orgId: string
+  teamId: string
   /** Where closing the sheet goes back to. */
   listPath: string
   /** Whether the user may edit the task (viewers may not). */
@@ -45,7 +45,7 @@ export function TasksPage() {
   return <ProjectGate render={(props) => <TasksList {...props} />} />
 }
 
-function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps) {
+function TasksList({ teamId, teamSlug, project, canWrite, isOwner }: ProjectPageProps) {
   useRememberTaskView('list')
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
@@ -66,10 +66,10 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
   })
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DeletableTask | null>(null)
-  const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
+  const projectPath = `/teams/${teamSlug}/projects/${project.key}`
   const basePath = `${projectPath}/tasks`
   // Closing the sheet comes back to the same filters, sort and size.
-  const context: TasksOutletContext = { orgId, listPath: basePath + search, canWrite, isOwner }
+  const context: TasksOutletContext = { teamId, listPath: basePath + search, canWrite, isOwner }
   const show = (next: TableView, replace = false) =>
     setSearchParams(toSearchParams(next), { replace })
   const filtered = hasFilters(view.filters)
@@ -98,7 +98,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
         </p>
       )}
       <TaskFilterBar
-        orgId={orgId}
+        teamId={teamId}
         canSeeDeleted={isOwner}
         filters={view.filters}
         onChange={(filters, typing) => show(withFilters(view, filters), typing)}
@@ -145,7 +145,7 @@ function TasksList({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPagePr
       )}
       <CreateTaskDialog
         open={creating}
-        orgId={orgId}
+        teamId={teamId}
         projectId={project.id}
         onOpenChange={setCreating}
       />

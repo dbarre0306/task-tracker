@@ -10,7 +10,7 @@ from app.persistence.unit_of_work import UnitOfWork
 __all__ = ["ProjectDTO", "find_project_by_key"]
 
 
-async def find_project_by_key(uow: UnitOfWork, org_id: uuid.UUID, key: str) -> ProjectDTO | None:
+async def find_project_by_key(uow: UnitOfWork, team_id: uuid.UUID, key: str) -> ProjectDTO | None:
     """Call from another module with the caller's unit of work; never commits."""
-    project = await handle(FindProjectByKey(org_id, key), uow.derive(FindProjectByKeyUnitOfWork))
+    project = await handle(FindProjectByKey(team_id, key), uow.derive(FindProjectByKeyUnitOfWork))
     return ProjectDTO.model_validate(project) if project is not None else None

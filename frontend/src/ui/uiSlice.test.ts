@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clearSession } from '@/auth/authSlice'
 import { makeStore } from '@/app/store'
 import {
-  CURRENT_ORG_KEY,
+  CURRENT_TEAM_KEY,
   TASK_VIEW_KEY,
-  loadCurrentOrgSlug,
+  loadCurrentTeamSlug,
   loadTaskView,
-  selectCurrentOrgSlug,
+  selectCurrentTeamSlug,
   selectTaskView,
-  setCurrentOrgSlug,
+  setCurrentTeamSlug,
   setTaskView,
   uiReducer,
 } from './uiSlice'
@@ -16,34 +16,34 @@ import {
 describe('uiSlice', () => {
   beforeEach(() => localStorage.clear())
 
-  it('starts with no current org', () => {
+  it('starts with no current team', () => {
     expect(uiReducer(undefined, { type: 'init' })).toEqual({
-      currentOrgSlug: null,
+      currentTeamSlug: null,
       taskView: 'list',
     })
   })
 
-  it('setCurrentOrgSlug stores the slug', () => {
-    const s = uiReducer(undefined, setCurrentOrgSlug('acme'))
-    expect(selectCurrentOrgSlug({ ui: s })).toBe('acme')
+  it('setCurrentTeamSlug stores the slug', () => {
+    const s = uiReducer(undefined, setCurrentTeamSlug('acme'))
+    expect(selectCurrentTeamSlug({ ui: s })).toBe('acme')
   })
 
   it('clearSession resets it', () => {
-    const s0 = uiReducer(undefined, setCurrentOrgSlug('acme'))
-    expect(selectCurrentOrgSlug({ ui: uiReducer(s0, clearSession()) })).toBeNull()
+    const s0 = uiReducer(undefined, setCurrentTeamSlug('acme'))
+    expect(selectCurrentTeamSlug({ ui: uiReducer(s0, clearSession()) })).toBeNull()
   })
 
   it('loads the remembered slug from localStorage', () => {
-    localStorage.setItem(CURRENT_ORG_KEY, 'acme')
-    expect(loadCurrentOrgSlug()).toBe('acme')
+    localStorage.setItem(CURRENT_TEAM_KEY, 'acme')
+    expect(loadCurrentTeamSlug()).toBe('acme')
   })
 
   it('store persists changes and forgets on sign-out', () => {
     const store = makeStore()
-    store.dispatch(setCurrentOrgSlug('acme'))
-    expect(localStorage.getItem(CURRENT_ORG_KEY)).toBe('acme')
+    store.dispatch(setCurrentTeamSlug('acme'))
+    expect(localStorage.getItem(CURRENT_TEAM_KEY)).toBe('acme')
     store.dispatch(clearSession())
-    expect(localStorage.getItem(CURRENT_ORG_KEY)).toBeNull()
+    expect(localStorage.getItem(CURRENT_TEAM_KEY)).toBeNull()
   })
 
   it('remembers the task view across stores, the list by default', () => {
@@ -59,7 +59,7 @@ describe('uiSlice', () => {
       throw new Error('blocked')
     }
     try {
-      expect(loadCurrentOrgSlug()).toBeNull()
+      expect(loadCurrentTeamSlug()).toBeNull()
       expect(loadTaskView()).toBe('list')
     } finally {
       Storage.prototype.getItem = original

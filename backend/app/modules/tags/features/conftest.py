@@ -20,7 +20,7 @@ async def purge_committed_tags(db_client: AsyncClient) -> AsyncIterator[None]:
             "projects",
             "audit_log",
             "memberships",
-            "organizations",
+            "teams",
         ):
             await session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
         await commit_session(session)

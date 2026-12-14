@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, WebhookDelivery
 from app.modules.webhooks.persistence.repositories import SqlDeliveryRepository
 from app.persistence.session import commit_session, get_sessionmaker
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_deliveries")]
 
@@ -20,8 +20,8 @@ NOW = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
 async def _seed(*rows: tuple[DeliveryStatus, datetime], **hook: Any) -> list[uuid.UUID]:
     """Commit one webhook and a delivery per (status, next_attempt_at); returns their ids."""
     async with get_sessionmaker()() as session:
-        org = await insert_organization(session)
-        webhook = await insert_webhook(session, org.id, ["task.created"], **hook)
+        team = await insert_team(session)
+        webhook = await insert_webhook(session, team.id, ["task.created"], **hook)
         ids: list[uuid.UUID] = []
         for status, next_attempt_at in rows:
             delivery = WebhookDelivery(

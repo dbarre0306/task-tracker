@@ -7,10 +7,10 @@ import { Toaster } from '@/components/ui/sonner'
 import { Breadcrumbs } from './Breadcrumbs'
 import { Sidebar } from './Sidebar'
 import { useCurrentPlace } from './useCurrentPlace'
-import { setCurrentOrgSlug } from '@/ui/uiSlice'
+import { setCurrentTeamSlug } from '@/ui/uiSlice'
 
 export function AppShell() {
-  useRememberOrg()
+  useRememberTeam()
   return (
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[15rem_1fr]">
       {/* Mounted only on wide screens' layout; narrow screens open the same rail in a sheet. */}
@@ -36,13 +36,13 @@ export function AppShell() {
   )
 }
 
-/** Remember the org the user is in (once known to be theirs), whichever page of it is open. */
-function useRememberOrg() {
+/** Remember the team the user is in (once known to be theirs), whichever page of it is open. */
+function useRememberTeam() {
   const dispatch = useAppDispatch()
-  const { org } = useCurrentPlace()
+  const { team } = useCurrentPlace()
   useEffect(() => {
-    if (org) dispatch(setCurrentOrgSlug(org.slug))
-  }, [org, dispatch])
+    if (team) dispatch(setCurrentTeamSlug(team.slug))
+  }, [team, dispatch])
 }
 
 /**

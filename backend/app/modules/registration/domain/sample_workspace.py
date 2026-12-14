@@ -1,4 +1,4 @@
-"""The sample organizations a new workspace starts with: Aurora Orbital and Fernwood Coffee
+"""The sample teams a new workspace starts with: Aurora Orbital and Fernwood Coffee
 Roasters, their (fictional) people, projects and tasks.
 
 Pure data and pure functions: what gets created is decided here, deterministically for a given
@@ -98,14 +98,14 @@ class ProjectSpec:
 
 
 @dataclass(frozen=True)
-class OrgSpec:
+class TeamSpec:
     name: str
     slug: str
     people: list[Person]
     projects: list[ProjectSpec]
 
 
-AURORA = OrgSpec(
+AURORA = TeamSpec(
     name="Aurora Orbital",
     slug="aurora-orbital",
     people=[
@@ -300,7 +300,7 @@ AURORA = OrgSpec(
     ],
 )
 
-FERNWOOD = OrgSpec(
+FERNWOOD = TeamSpec(
     name="Fernwood Coffee Roasters",
     slug="fernwood-coffee",
     people=[
@@ -464,7 +464,7 @@ FERNWOOD = OrgSpec(
     ],
 )
 
-SAMPLE_ORGS = [AURORA, FERNWOOD]
+SAMPLE_TEAMS = [AURORA, FERNWOOD]
 
 # Stand-ins for a sample person whose email would be the visitor's own (a visitor called Priya
 # Raman takes `praman@`): the visitor keeps their name and address, the colleague is swapped.
@@ -484,23 +484,23 @@ class Teammate:
     full_name: str
     email: str
     role: Role
-    org_slug: str
+    team_slug: str
 
 
 def teammates(owner_email: str, workspace_slug: str) -> list[Teammate]:
-    """Everyone in the sample orgs but the visitor, with their workspace emails.
+    """Everyone in the sample teams but the visitor, with their workspace emails.
 
     A sample person whose email would be the visitor's is replaced by the first spare whose email
     is free, so signing up never fails over a name.
     """
     spares = iter(name for name in SPARE_PEOPLE if login_email(name, workspace_slug) != owner_email)
     result: list[Teammate] = []
-    for org in SAMPLE_ORGS:
-        for person in org.people:
+    for team in SAMPLE_TEAMS:
+        for person in team.people:
             name = person.full_name
             if login_email(name, workspace_slug) == owner_email:
                 name = next(spares)
-            result.append(Teammate(name, login_email(name, workspace_slug), person.role, org.slug))
+            result.append(Teammate(name, login_email(name, workspace_slug), person.role, team.slug))
     return result
 
 

@@ -37,15 +37,15 @@ const updated = (over: object = {}) => ({
   task: { ...task7(over), assignee_id: null, assignee: undefined },
 })
 
-/** The org, project, members and an empty list behind the sheet; `current` serves the task. */
+/** The team, project, members and an empty list behind the sheet; `current` serves the task. */
 const backend = (current: () => object, role = 'owner') => [
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: [{ ...acme, role }], response_metadata: {} }),
   ),
   http.get('/api/projects.get', () =>
-    HttpResponse.json({ ok: true, project: { ...api, org_id: acme.id } }),
+    HttpResponse.json({ ok: true, project: { ...api, team_id: acme.id } }),
   ),
-  http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada, bob] })),
+  http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada, bob] })),
   http.get('/api/tasks.list', () => HttpResponse.json({ ok: true, tasks: [], has_more: false })),
   http.get('/api/tasks.getByKey', () => HttpResponse.json({ ok: true, task: current() })),
 ]
@@ -56,7 +56,7 @@ const conflict = () =>
     { status: 409 },
   )
 
-const sheetUrl = '/orgs/acme/projects/API/tasks/API-7'
+const sheetUrl = '/teams/acme/projects/API/tasks/API-7'
 
 async function openEditor() {
   const u = userEvent.setup()
@@ -283,7 +283,7 @@ describe("a task's tags in its sheet", () => {
   const docs = { id: 'tag-docs', name: 'Docs', color: 'blue', is_active: true }
   const old = { id: 'tag-old', name: 'Old', color: 'gray', is_active: false }
 
-  /** The sheet's backend plus the org's active tags, and a tasks.setTags that updates the task. */
+  /** The sheet's backend plus the team's active tags, and a tasks.setTags that updates the task. */
   function tagBackend(start: object[], role = 'owner') {
     let current = task7({ tags: start })
     const sent: unknown[] = []
@@ -313,7 +313,7 @@ describe("a task's tags in its sheet", () => {
     renderApp([sheetUrl])
     const sheet = await screen.findByRole('dialog')
     await u.click(await within(sheet).findByRole('button', { name: 'Edit tags' }))
-    // Docs is only in the org's list, so seeing it means the list has loaded.
+    // Docs is only in the team's list, so seeing it means the list has loaded.
     await within(sheet).findByRole('checkbox', { name: /Docs/ })
     return { u, sheet }
   }

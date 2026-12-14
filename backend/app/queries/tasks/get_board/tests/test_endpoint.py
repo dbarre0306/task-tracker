@@ -13,15 +13,15 @@ pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
 async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, str]:
-    """An owner, their org's id and a project with tasks API-1..3, API-2 moved to done."""
+    """An owner, their team's id and a project with tasks API-1..3, API-2 moved to done."""
     owner = await register_and_login(c)
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
     )
-    org_id = r.json()["org"]["id"]
+    team_id = r.json()["team"]["id"]
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=owner.headers,
     )
     project_id = r.json()["project"]["id"]
@@ -39,7 +39,7 @@ async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, str]:
         headers=owner.headers,
     )
     assert r.status_code == 200
-    return owner, org_id, project_id
+    return owner, team_id, project_id
 
 
 async def _board(c: AsyncClient, user: AuthedUser, project_id: str) -> Response:
@@ -47,10 +47,10 @@ async def _board(c: AsyncClient, user: AuthedUser, project_id: str) -> Response:
 
 
 async def test_a_viewer_sees_the_board_in_order_with_names(db_client: AsyncClient) -> None:
-    owner, org_id, project_id = await _setup(db_client)
+    owner, team_id, project_id = await _setup(db_client)
     viewer = await register_and_login(db_client)
     async with get_sessionmaker()() as session:
-        await insert_membership(session, viewer.id, uuid.UUID(org_id), Role.VIEWER)
+        await insert_membership(session, viewer.id, uuid.UUID(team_id), Role.VIEWER)
         await commit_session(session)
 
     r = await _board(db_client, viewer, project_id)

@@ -23,22 +23,22 @@ class ProjectListItem:
     """A project as the list shows it."""
 
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
     name: str
 
 
 class ProjectListQuery(Protocol):
-    async def list_for_org(
+    async def list_for_team(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         *,
         text: str,
         sort: ProjectSort,
         direction: SortDirection,
         limit: int,
     ) -> tuple[list[ProjectListItem], bool]:
-        """The first `limit` of the org's live projects that match `text`, in that order.
+        """The first `limit` of the team's live projects that match `text`, in that order.
 
         `text`, when not empty, is matched ignoring case anywhere in the key or name. Names sort
         case-insensitively; ties break on the key, so the order never wobbles. Returns the

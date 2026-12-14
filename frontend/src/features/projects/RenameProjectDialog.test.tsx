@@ -7,10 +7,10 @@ import { makeStore } from '@/app/store'
 import { server } from '@/test/server'
 import { RenameProjectDialog } from './RenameProjectDialog'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const project = {
   id: '00000000-0000-4000-8000-000000000101',
-  org_id: orgId,
+  team_id: teamId,
   key: 'API',
   name: 'Public API',
 }
@@ -43,7 +43,7 @@ describe('RenameProjectDialog', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('API')
   })
 
-  it('sends the org, key and trimmed new name, then closes', async () => {
+  it('sends the team, key and trimmed new name, then closes', async () => {
     let body: unknown
     server.use(
       http.post('/api/projects.rename', async ({ request }) => {
@@ -54,7 +54,7 @@ describe('RenameProjectDialog', () => {
     const { u, onClose } = setup()
     await renameTo(u, '  Core API ')
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(body).toEqual({ org_id: orgId, key: 'API', name: 'Core API' })
+    expect(body).toEqual({ team_id: teamId, key: 'API', name: 'Core API' })
   })
 
   it('blocks an empty name without a request', async () => {

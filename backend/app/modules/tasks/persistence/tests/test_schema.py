@@ -8,15 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
-from tests.helpers.db import insert_organization, insert_project, insert_user
+from tests.helpers.db import insert_project, insert_team, insert_user
 
 pytestmark = pytest.mark.db
 
 
 async def _project_and_reporter(session: AsyncSession) -> tuple[uuid.UUID, Task]:
-    org = await insert_organization(session)
+    team = await insert_team(session)
     user = await insert_user(session)
-    project = await insert_project(session, org.id)
+    project = await insert_project(session, team.id)
     return project.id, Task(project.id, "API", 1, "Fix login", user.id)
 
 

@@ -12,7 +12,7 @@ const tag = (name: string, is_active = true): TaskTagOut => ({
 const names = (tags: TaskTagOut[]) => tags.map((t) => t.name)
 
 describe('pickerOptions', () => {
-  it("offers the org's active tags and the task's own, once each, by name ignoring case", () => {
+  it("offers the team's active tags and the task's own, once each, by name ignoring case", () => {
     const bug = tag('bug')
     expect(
       names(pickerOptions([tag('UI'), bug, tag('Docs')], [bug, tag('Old', false)], '')),

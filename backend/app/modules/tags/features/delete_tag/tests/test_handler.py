@@ -53,11 +53,11 @@ async def test_deletes_the_tag_audits_it_and_sends_a_webhook(
 
     await handler.handle(DeleteTag(tag.id, WHEN), ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.TAG_WRITE, tag.org_id)]
+    assert spy.calls == [(ACTOR, Action.TAG_WRITE, tag.team_id)]
     assert tags.removed == [tag]
     assert audit.calls == [
         {
-            "org_id": tag.org_id,
+            "team_id": tag.team_id,
             "actor_id": ACTOR.user_id,
             "action": "tag.deleted",
             "entity_type": "tag",
@@ -67,7 +67,7 @@ async def test_deletes_the_tag_audits_it_and_sends_a_webhook(
     ]
     assert events.calls == [
         (
-            tag.org_id,
+            tag.team_id,
             "tag.deleted",
             {"id": str(tag.id), "name": "Bug", "deleted_at": "2026-12-11T09:30:00+00:00"},
         )

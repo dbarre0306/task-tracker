@@ -15,6 +15,6 @@ async def handle(cmd: LockWorkspace, uow: LockWorkspaceUnitOfWork) -> Workspace 
 
     `users.create` takes it before counting the workspace's people and picking a free email, so
     two creates can't both pass the cap or take the same address. It is the first lock in the
-    order workspace → org → project → membership → tasks.
+    order workspace → team → project → membership → tasks.
     """
     return await uow.workspaces.lock(cmd.workspace_id)

@@ -47,17 +47,17 @@ const boardOf = (shown: { status: string }[], over: Over = {}) => ({
 })
 
 const backend = (role = 'owner') => [
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: [{ ...acme, role }], response_metadata: {} }),
   ),
   http.get('/api/projects.get', () =>
-    HttpResponse.json({ ok: true, project: { ...project, org_id: acme.id } }),
+    HttpResponse.json({ ok: true, project: { ...project, team_id: acme.id } }),
   ),
   http.get('/api/tasks.board', () => HttpResponse.json(boardOf(cards))),
   http.get('/api/tasks.list', () => HttpResponse.json({ ok: true, tasks: [], has_more: false })),
 ]
 
-const boardUrl = '/orgs/acme/projects/API/board'
+const boardUrl = '/teams/acme/projects/API/board'
 
 /** The keys in a column, top first. */
 const column = (name: string) =>
@@ -211,7 +211,7 @@ describe('the kanban board', () => {
     const u = userEvent.setup()
     server.use(
       ...backend(),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
       http.get('/api/tasks.getByKey', () =>
         HttpResponse.json({
           ok: true,
@@ -238,9 +238,9 @@ describe('the kanban board', () => {
   it('remembers the board, so the project opens on it next time', async () => {
     const u = userEvent.setup()
     server.use(...backend())
-    const { router } = renderApp(['/orgs/acme/projects/API'])
+    const { router } = renderApp(['/teams/acme/projects/API'])
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/orgs/acme/projects/API/tasks'),
+      expect(router.state.location.pathname).toBe('/teams/acme/projects/API/tasks'),
     )
 
     const views = await screen.findByRole('navigation', { name: 'Task view' })
@@ -248,7 +248,7 @@ describe('the kanban board', () => {
 
     await screen.findByRole('list', { name: 'To do' })
     expect(localStorage.getItem(TASK_VIEW_KEY)).toBe('board')
-    await router.navigate('/orgs/acme/projects/API')
+    await router.navigate('/teams/acme/projects/API')
     await waitFor(() => expect(router.state.location.pathname).toBe(boardUrl))
   })
 })
@@ -281,7 +281,7 @@ describe('long columns', () => {
     renderApp([boardUrl])
 
     const link = await screen.findByRole('link', { name: /3 finished over 14 days ago/ })
-    expect(link).toHaveAttribute('href', '/orgs/acme/projects/API/tasks?status=done')
+    expect(link).toHaveAttribute('href', '/teams/acme/projects/API/tasks?status=done')
     expect(screen.queryByText('No tasks yet.')).not.toBeInTheDocument()
   })
 })

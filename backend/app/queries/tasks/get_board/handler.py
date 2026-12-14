@@ -37,13 +37,13 @@ async def handle(cmd: GetBoard, actor: Actor, uow: GetBoardUnitOfWork) -> Board:
     project finishes. Each column sends its top `limits[status]` cards; its count says how many
     more there are, and how many finished ones have left the board.
 
-    Anyone in the project's org may see the board. A missing or deleted project gets the same
-    `NotFound` as one in an org the actor is not in, so ids don't leak existence.
+    Anyone in the project's team may see the board. A missing or deleted project gets the same
+    `NotFound` as one in a team the actor is not in, so ids don't leak existence.
     """
     project = await uow.find_project(cmd.project_id)
     if project is None:
-        raise NotFound("organization")
-    await uow.authorize(actor, Action.ORG_READ, org_id=project.org_id)
+        raise NotFound("team")
+    await uow.authorize(actor, Action.TEAM_READ, team_id=project.team_id)
     since = finished_since(cmd.now)
     cards = await uow.board.cards(project.id, cmd.limits, since)
     counts = await uow.board.counts(project.id, since)

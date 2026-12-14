@@ -29,21 +29,21 @@ const grace = {
 
 const coOwner = { ...grace, role: 'owner' }
 
-const orgs = (list: unknown[]) =>
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
+const teams = (list: unknown[]) =>
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: list, response_metadata: {} }),
   )
 
 describe('MembersPage', () => {
-  it('lists the members of the org with name, email and role', async () => {
+  it('lists the members of the team with name, email and role', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', ({ request }) => {
-        expect(new URL(request.url).searchParams.get('org_id')).toBe(acme.id)
+      teams([acme]),
+      http.get('/api/teams.listMembers', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('team_id')).toBe(acme.id)
         return HttpResponse.json({ ok: true, members: [ada, grace] })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
 
     const table = await screen.findByRole('table')
     expect(
@@ -59,23 +59,23 @@ describe('MembersPage', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3)
   })
 
-  it('shows not-found for an org the user does not belong to', async () => {
-    server.use(orgs([acme]))
-    renderApp(['/orgs/nope/members'])
+  it('shows not-found for a team the user does not belong to', async () => {
+    server.use(teams([acme]))
+    renderApp(['/teams/nope/members'])
     expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   })
 
   it('shows an error when the members cannot be loaded', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json(
           { ok: false, error: 'internal_error', message: 'boom', details: {} },
           { status: 500 },
         ),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load members/i)
   })
 
@@ -84,13 +84,13 @@ describe('MembersPage', () => {
     async (role) => {
       let loaded = false
       server.use(
-        orgs([{ ...acme, role }]),
-        http.get('/api/orgs.listMembers', () => {
+        teams([{ ...acme, role }]),
+        http.get('/api/teams.listMembers', () => {
           loaded = true
           return HttpResponse.json({ ok: true, members: [] })
         }),
       )
-      renderApp(['/orgs/acme/members'])
+      renderApp(['/teams/acme/members'])
       expect(await screen.findByText(/not available/i)).toBeInTheDocument()
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
       expect(loaded).toBe(false)
@@ -98,7 +98,7 @@ describe('MembersPage', () => {
   )
 
   const candidates = (list: { user_id: string; full_name: string; email: string }[]) =>
-    http.get('/api/orgs.listCandidates', ({ request }) => {
+    http.get('/api/teams.listCandidates', ({ request }) => {
       const search = new URL(request.url).searchParams.get('search') ?? ''
       const found = list.filter((c) => c.full_name.toLowerCase().includes(search.toLowerCase()))
       return HttpResponse.json({ ok: true, candidates: found, has_more: false })
@@ -106,7 +106,7 @@ describe('MembersPage', () => {
   const linus = {
     user_id: '00000000-0000-4000-8000-000000000003',
     full_name: 'Linus T',
-    email: 'l@k.org',
+    email: 'l@k.team',
   }
 
   it('adds someone picked from the workspace with the chosen role', async () => {
@@ -114,19 +114,19 @@ describe('MembersPage', () => {
     let body: unknown
     let asked: string | null = null
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members })),
-      http.get('/api/orgs.listCandidates', ({ request }) => {
-        asked = new URL(request.url).searchParams.get('org_id')
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members })),
+      http.get('/api/teams.listCandidates', ({ request }) => {
+        asked = new URL(request.url).searchParams.get('team_id')
         return HttpResponse.json({ ok: true, candidates: [grace, linus], has_more: false })
       }),
-      http.post('/api/orgs.addMember', async ({ request }) => {
+      http.post('/api/teams.addMember', async ({ request }) => {
         body = await request.json()
         members.push(grace)
         return HttpResponse.json({ ok: true, member: grace })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /add member/i }))
@@ -136,17 +136,17 @@ describe('MembersPage', () => {
 
     expect(await screen.findByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
     expect(asked).toBe(acme.id)
-    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'viewer' })
+    expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id, role: 'viewer' })
     await waitFor(() => expect(screen.queryByRole('radio')).not.toBeInTheDocument())
   })
 
   it('narrows the people to pick from by search', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
       candidates([grace, linus]),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
     expect(await screen.findAllByRole('radio')).toHaveLength(2)
@@ -156,16 +156,16 @@ describe('MembersPage', () => {
     await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(1))
     expect(screen.getByRole('radio', { name: /Linus T/ })).toBeInTheDocument()
     await u.type(screen.getByRole('searchbox', { name: 'Search people' }), 'zzz')
-    expect(await screen.findByText(/no one outside this organization matches/i)).toBeVisible()
+    expect(await screen.findByText(/no one outside this team matches/i)).toBeVisible()
   })
 
   it('says when everyone in the workspace is already a member', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
       candidates([]),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
     expect(await screen.findByText(/everyone in your workspace is already a member/i)).toBeVisible()
@@ -174,15 +174,15 @@ describe('MembersPage', () => {
   it('closes the add-member dialog on cancel without calling the API', async () => {
     let called = false
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
       candidates([grace]),
-      http.post('/api/orgs.addMember', () => {
+      http.post('/api/teams.addMember', () => {
         called = true
         return HttpResponse.json({ ok: true, member: grace })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
     await u.click(await screen.findByRole('radio', { name: /Grace Hopper/ }))
@@ -194,15 +194,15 @@ describe('MembersPage', () => {
   it('does not call the API when nobody is picked', async () => {
     let called = false
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
       candidates([grace]),
-      http.post('/api/orgs.addMember', () => {
+      http.post('/api/teams.addMember', () => {
         called = true
         return HttpResponse.json({ ok: true, member: grace })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
     await screen.findByRole('radio', { name: /Grace Hopper/ })
@@ -216,14 +216,14 @@ describe('MembersPage', () => {
     ['already_member', /already a member/i],
   ])('shows %s in the dialog and keeps the pick', async (code, message) => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
       candidates([grace]),
-      http.post('/api/orgs.addMember', () =>
+      http.post('/api/teams.addMember', () =>
         HttpResponse.json({ ok: false, error: code, message: 'x', details: null }, { status: 409 }),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /add member/i }))
     const pick = await screen.findByRole('radio', { name: /Grace Hopper/ })
@@ -239,40 +239,40 @@ describe('MembersPage', () => {
     let role = 'viewer'
     let body: unknown
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, { ...grace, role }] }),
       ),
-      http.post('/api/orgs.changeMemberRole', async ({ request }) => {
+      http.post('/api/teams.changeMemberRole', async ({ request }) => {
         body = await request.json()
         role = 'contributor'
         return HttpResponse.json({ ok: true, member: { ...grace, role } })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
     await u.selectOptions(select, 'contributor')
 
     await waitFor(() => expect(select).toHaveValue('contributor'))
-    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id, role: 'contributor' })
+    expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id, role: 'contributor' })
   })
 
   it('explains a refused role change and leaves the table unchanged', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, coOwner] }),
       ),
-      http.post('/api/orgs.changeMemberRole', () =>
+      http.post('/api/teams.changeMemberRole', () =>
         HttpResponse.json(
           { ok: false, error: 'last_owner', message: 'x', details: null },
           { status: 409 },
         ),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const select = await screen.findByRole('combobox', { name: /role for ada lovelace/i })
@@ -289,17 +289,17 @@ describe('MembersPage', () => {
     let limit: number | null = 3
     let body: unknown
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [{ ...ada, wip_limit: limit }] }),
       ),
-      http.post('/api/orgs.setMemberWipLimit', async ({ request }) => {
+      http.post('/api/teams.setMemberWipLimit', async ({ request }) => {
         body = await request.json()
         limit = sent
         return HttpResponse.json({ ok: true, member: { ...ada, wip_limit: limit } })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
@@ -307,7 +307,7 @@ describe('MembersPage', () => {
     await u.type(field, `${typed}{Enter}`)
 
     await waitFor(() =>
-      expect(body).toEqual({ org_id: acme.id, user_id: ada.user_id, wip_limit: sent }),
+      expect(body).toEqual({ team_id: acme.id, user_id: ada.user_id, wip_limit: sent }),
     )
     await waitFor(() => expect(field).toHaveValue(typed))
   })
@@ -315,14 +315,14 @@ describe('MembersPage', () => {
   it('saves the WIP limit when the field loses focus, and not when it is unchanged', async () => {
     const calls: unknown[] = []
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
-      http.post('/api/orgs.setMemberWipLimit', async ({ request }) => {
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/teams.setMemberWipLimit', async ({ request }) => {
         calls.push(await request.json())
         return HttpResponse.json({ ok: true, member: { ...ada, wip_limit: 4 } })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
@@ -334,7 +334,7 @@ describe('MembersPage', () => {
     await u.tab()
 
     await waitFor(() =>
-      expect(calls).toEqual([{ org_id: acme.id, user_id: ada.user_id, wip_limit: 4 }]),
+      expect(calls).toEqual([{ team_id: acme.id, user_id: ada.user_id, wip_limit: 4 }]),
     )
   })
 
@@ -343,14 +343,14 @@ describe('MembersPage', () => {
     async (typed) => {
       let called = false
       server.use(
-        orgs([acme]),
-        http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
-        http.post('/api/orgs.setMemberWipLimit', () => {
+        teams([acme]),
+        http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+        http.post('/api/teams.setMemberWipLimit', () => {
           called = true
           return HttpResponse.json({ ok: true, member: ada })
         }),
       )
-      renderApp(['/orgs/acme/members'])
+      renderApp(['/teams/acme/members'])
       const u = userEvent.setup()
 
       const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
@@ -365,10 +365,10 @@ describe('MembersPage', () => {
 
   it('Escape puts the WIP limit back without saving', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
@@ -380,16 +380,16 @@ describe('MembersPage', () => {
 
   it('explains a refused WIP limit change and puts the old limit back', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
-      http.post('/api/orgs.setMemberWipLimit', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+      http.post('/api/teams.setMemberWipLimit', () =>
         HttpResponse.json(
           { ok: false, error: 'not_found', message: 'x', details: null },
           { status: 404 },
         ),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     const field = await screen.findByRole('textbox', { name: 'WIP limit for Ada Lovelace' })
@@ -402,13 +402,13 @@ describe('MembersPage', () => {
 
   it('uses a trash icon with a "Remove" tooltip for removing a member', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, coOwner] }),
       ),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
 
     const remove = await screen.findByRole('button', { name: /remove grace hopper/i })
     expect(remove).not.toHaveTextContent(/\S/)
@@ -419,16 +419,16 @@ describe('MembersPage', () => {
   it('asks for confirmation before removing, and cancelling changes nothing', async () => {
     let removed = false
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, grace] }),
       ),
-      http.post('/api/orgs.removeMember', () => {
+      http.post('/api/teams.removeMember', () => {
         removed = true
         return HttpResponse.json({ ok: true })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
@@ -445,15 +445,15 @@ describe('MembersPage', () => {
     const members = [ada, grace]
     let body: unknown
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members })),
-      http.post('/api/orgs.removeMember', async ({ request }) => {
+      teams([acme]),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members })),
+      http.post('/api/teams.removeMember', async ({ request }) => {
         body = await request.json()
         members.pop()
         return HttpResponse.json({ ok: true })
       }),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
@@ -464,24 +464,24 @@ describe('MembersPage', () => {
     await waitFor(() =>
       expect(screen.queryByRole('row', { name: /Grace Hopper/ })).not.toBeInTheDocument(),
     )
-    expect(body).toEqual({ org_id: acme.id, user_id: grace.user_id })
+    expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('explains a refused removal and keeps the member', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, coOwner] }),
       ),
-      http.post('/api/orgs.removeMember', () =>
+      http.post('/api/teams.removeMember', () =>
         HttpResponse.json(
           { ok: false, error: 'last_owner', message: 'x', details: null },
           { status: 409 },
         ),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: /remove ada lovelace/i }))
@@ -495,12 +495,12 @@ describe('MembersPage', () => {
 
   it('disables demoting and removing the only owner, and says why', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, grace] }),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
 
     const select = await screen.findByRole('combobox', { name: /role for ada lovelace/i })
     const remove = screen.getByRole('button', { name: /remove ada lovelace/i })
@@ -515,12 +515,12 @@ describe('MembersPage', () => {
 
   it('enables the owner controls when there is more than one owner', async () => {
     server.use(
-      orgs([acme]),
-      http.get('/api/orgs.listMembers', () =>
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
         HttpResponse.json({ ok: true, members: [ada, coOwner] }),
       ),
     )
-    renderApp(['/orgs/acme/members'])
+    renderApp(['/teams/acme/members'])
 
     expect(await screen.findByRole('combobox', { name: /role for ada lovelace/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /remove ada lovelace/i })).toBeEnabled()

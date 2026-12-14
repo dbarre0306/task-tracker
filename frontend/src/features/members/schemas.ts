@@ -9,10 +9,10 @@ export const addMemberSchema = z.object({
 })
 export type AddMemberValues = z.infer<typeof addMemberSchema>
 
-// Mirrors the backend's orgs.listCandidates search bound.
+// Mirrors the backend's teams.listCandidates search bound.
 export const CANDIDATE_SEARCH_MAX = 200
 
-// Mirrors the backend's orgs.setMemberWipLimit bounds (the server has the final say).
+// Mirrors the backend's teams.setMemberWipLimit bounds (the server has the final say).
 export const WIP_LIMIT_MIN = 1
 export const WIP_LIMIT_MAX = 99
 

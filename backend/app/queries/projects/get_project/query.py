@@ -16,9 +16,9 @@ class SqlProjectDetailQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get_by_key(self, org_id: uuid.UUID, key: str) -> ProjectDetail | None:
-        stmt = select(projects.c.id, projects.c.org_id, projects.c.key, projects.c.name).where(
-            projects.c.org_id == org_id,
+    async def get_by_key(self, team_id: uuid.UUID, key: str) -> ProjectDetail | None:
+        stmt = select(projects.c.id, projects.c.team_id, projects.c.key, projects.c.name).where(
+            projects.c.team_id == team_id,
             projects.c.key == key,
             projects.c.deleted_at.is_(None),
         )

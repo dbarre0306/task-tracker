@@ -5,7 +5,7 @@ import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import text
 
-from app.modules.tags.domain.tag import MAX_TAGS_PER_ORG
+from app.modules.tags.domain.tag import MAX_TAGS_PER_TEAM
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
 from tests.helpers.db import insert_membership, insert_tag
@@ -14,69 +14,69 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tags")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
-    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
+async def _create_team(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
+    r = await c.post("/api/teams.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
 async def _create(
-    c: AsyncClient, user: AuthedUser, org_id: str, name: str = "Bug", color: str = "red"
+    c: AsyncClient, user: AuthedUser, team_id: str, name: str = "Bug", color: str = "red"
 ) -> Response:
     return await c.post(
         "/api/tags.create",
-        json={"org_id": org_id, "name": name, "color": color},
+        json={"team_id": team_id, "name": name, "color": color},
         headers=user.headers,
     )
 
 
 async def _stored() -> list[tuple[str, str, str]]:
     async with get_sessionmaker()() as session:
-        rows = await session.execute(text("SELECT org_id, name, color FROM tags"))
+        rows = await session.execute(text("SELECT team_id, name, color FROM tags"))
         return [(str(o), n, c) for o, n, c in rows]
 
 
-async def _tag_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
-    """The org's tag audit entries as (action, actor_id, entity_id, changes), oldest first."""
+async def _tag_audit(team_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The team's tag audit entries as (action, actor_id, entity_id, changes), oldest first."""
     async with get_sessionmaker()() as session:
         rows = await session.execute(
             text(
                 "SELECT action, actor_id, entity_id, changes FROM audit_log"
-                " WHERE org_id = :o AND entity_type = 'tag' ORDER BY created_at, id"
+                " WHERE team_id = :o AND entity_type = 'tag' ORDER BY created_at, id"
             ),
-            {"o": org_id},
+            {"o": team_id},
         )
         return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
 
 
 async def test_owner_creates_a_tag(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await _create(db_client, owner, org_id, name="  Bug  ", color="blue")
+    r = await _create(db_client, owner, team_id, name="  Bug  ", color="blue")
 
     assert r.status_code == 200
     tag = r.json()["tag"]
-    assert (tag["org_id"], tag["name"], tag["color"]) == (org_id, "Bug", "blue")
+    assert (tag["team_id"], tag["name"], tag["color"]) == (team_id, "Bug", "blue")
     assert tag["is_active"] is True
     assert uuid.UUID(tag["id"])
-    assert await _stored() == [(org_id, "Bug", "blue")]
+    assert await _stored() == [(team_id, "Bug", "blue")]
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_create(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     member = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _join(org_id, member, role)
+    team_id = await _create_team(db_client, owner)
+    await _join(team_id, member, role)
 
-    r = await _create(db_client, member, org_id)
+    r = await _create(db_client, member, team_id)
 
     assert r.status_code == 403
     assert r.json()["error"] == "permission_denied"
@@ -86,9 +86,9 @@ async def test_only_owners_may_create(db_client: AsyncClient, role: Role) -> Non
 async def test_non_member_gets_not_found(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    foreign = await _create(db_client, outsider, org_id)
+    foreign = await _create(db_client, outsider, team_id)
     unknown = await _create(db_client, outsider, str(uuid.uuid4()))
 
     assert foreign.status_code == unknown.status_code == 404
@@ -98,7 +98,7 @@ async def test_non_member_gets_not_found(db_client: AsyncClient) -> None:
 
 async def test_requires_auth(db_client: AsyncClient) -> None:
     r = await db_client.post(
-        "/api/tags.create", json={"org_id": str(uuid.uuid4()), "name": "Bug", "color": "red"}
+        "/api/tags.create", json={"team_id": str(uuid.uuid4()), "name": "Bug", "color": "red"}
     )
     assert r.status_code == 401
 
@@ -106,9 +106,9 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
 @pytest.mark.parametrize("name", ["", "   ", "x" * 31])
 async def test_blank_or_long_name_is_422(db_client: AsyncClient, name: str) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await _create(db_client, owner, org_id, name=name)
+    r = await _create(db_client, owner, team_id, name=name)
 
     assert r.status_code == 422
     assert await _stored() == []
@@ -117,9 +117,9 @@ async def test_blank_or_long_name_is_422(db_client: AsyncClient, name: str) -> N
 @pytest.mark.parametrize("color", ["Red", "#ff0000", "magenta", ""])
 async def test_color_outside_the_palette_is_422(db_client: AsyncClient, color: str) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await _create(db_client, owner, org_id, color=color)
+    r = await _create(db_client, owner, team_id, color=color)
 
     assert r.status_code == 422
     assert await _stored() == []
@@ -127,43 +127,43 @@ async def test_color_outside_the_palette_is_422(db_client: AsyncClient, color: s
 
 async def test_taken_name_in_any_case_is_a_clear_error(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _create(db_client, owner, org_id, name="Bug")
+    team_id = await _create_team(db_client, owner)
+    await _create(db_client, owner, team_id, name="Bug")
 
-    r = await _create(db_client, owner, org_id, name="bUG", color="green")
+    r = await _create(db_client, owner, team_id, name="bUG", color="green")
 
     assert r.status_code == 409
     assert r.json()["error"] == "tag_name_taken"
     assert r.json()["message"] == "That tag name is already taken."
-    assert await _stored() == [(org_id, "Bug", "red")]
+    assert await _stored() == [(team_id, "Bug", "red")]
 
 
-async def test_same_name_may_be_used_in_another_org(db_client: AsyncClient) -> None:
+async def test_same_name_may_be_used_in_another_team(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    first_org = await _create_org(db_client, owner, "acme")
-    second_org = await _create_org(db_client, owner, "globex")
+    first_team = await _create_team(db_client, owner, "acme")
+    second_team = await _create_team(db_client, owner, "globex")
 
-    first = await _create(db_client, owner, first_org)
-    second = await _create(db_client, owner, second_org)
+    first = await _create(db_client, owner, first_team)
+    second = await _create(db_client, owner, second_team)
 
     assert first.status_code == second.status_code == 200
     assert sorted(await _stored()) == sorted(
-        [(first_org, "Bug", "red"), (second_org, "Bug", "red")]
+        [(first_team, "Bug", "red"), (second_team, "Bug", "red")]
     )
 
 
 async def test_create_is_audited_and_rejections_leave_no_entry(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _join(org_id, viewer, Role.VIEWER)
+    team_id = await _create_team(db_client, owner)
+    await _join(team_id, viewer, Role.VIEWER)
 
-    created = await _create(db_client, owner, org_id)
-    duplicate = await _create(db_client, owner, org_id)
-    refused = await _create(db_client, viewer, org_id, name="Chore")
+    created = await _create(db_client, owner, team_id)
+    duplicate = await _create(db_client, owner, team_id)
+    refused = await _create(db_client, viewer, team_id, name="Chore")
 
     assert (created.status_code, duplicate.status_code, refused.status_code) == (200, 409, 403)
-    assert await _tag_audit(org_id) == [
+    assert await _tag_audit(team_id) == [
         (
             "tag.created",
             str(owner.id),
@@ -175,9 +175,9 @@ async def test_create_is_audited_and_rejections_leave_no_entry(db_client: AsyncC
 
 async def test_a_new_tag_is_stored_active(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await _create(db_client, owner, org_id)
+    r = await _create(db_client, owner, team_id)
 
     async with get_sessionmaker()() as session:
         active = await session.scalar(
@@ -186,59 +186,60 @@ async def test_a_new_tag_is_stored_active(db_client: AsyncClient) -> None:
     assert active is True
 
 
-async def _fill(org_id: str, count: int, *, inactive: int = 0) -> None:
-    """Give the org `count` tags, the first `inactive` of them inactive."""
+async def _fill(team_id: str, count: int, *, inactive: int = 0) -> None:
+    """Give the team `count` tags, the first `inactive` of them inactive."""
     async with get_sessionmaker()() as session:
         for n in range(count):
-            await insert_tag(session, uuid.UUID(org_id), f"Tag {n}", is_active=n >= inactive)
+            await insert_tag(session, uuid.UUID(team_id), f"Tag {n}", is_active=n >= inactive)
         await commit_session(session)
 
 
-async def test_the_org_can_have_up_to_the_limit_of_tags(db_client: AsyncClient) -> None:
+async def test_the_team_can_have_up_to_the_limit_of_tags(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _fill(org_id, MAX_TAGS_PER_ORG - 1)
+    team_id = await _create_team(db_client, owner)
+    await _fill(team_id, MAX_TAGS_PER_TEAM - 1)
 
-    last = await _create(db_client, owner, org_id, name="Last")
-    over = await _create(db_client, owner, org_id, name="Over")
+    last = await _create(db_client, owner, team_id, name="Last")
+    over = await _create(db_client, owner, team_id, name="Over")
 
     assert last.status_code == 200
     assert over.status_code == 409
     assert over.json()["error"] == "tag_limit_reached"
-    assert over.json()["details"] == {"limit": MAX_TAGS_PER_ORG}
-    assert len(await _stored()) == MAX_TAGS_PER_ORG
+    assert over.json()["details"] == {"limit": MAX_TAGS_PER_TEAM}
+    assert len(await _stored()) == MAX_TAGS_PER_TEAM
 
 
 async def test_inactive_tags_count_toward_the_limit(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _fill(org_id, MAX_TAGS_PER_ORG, inactive=MAX_TAGS_PER_ORG)
+    team_id = await _create_team(db_client, owner)
+    await _fill(team_id, MAX_TAGS_PER_TEAM, inactive=MAX_TAGS_PER_TEAM)
 
-    r = await _create(db_client, owner, org_id, name="New")
+    r = await _create(db_client, owner, team_id, name="New")
 
     assert r.status_code == 409
     assert r.json()["error"] == "tag_limit_reached"
 
 
-async def test_the_limit_is_per_org(db_client: AsyncClient) -> None:
+async def test_the_limit_is_per_team(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    full_org = await _create_org(db_client, owner, "acme")
-    other_org = await _create_org(db_client, owner, "globex")
-    await _fill(full_org, MAX_TAGS_PER_ORG)
+    full_team = await _create_team(db_client, owner, "acme")
+    other_team = await _create_team(db_client, owner, "globex")
+    await _fill(full_team, MAX_TAGS_PER_TEAM)
 
-    r = await _create(db_client, owner, other_org)
+    r = await _create(db_client, owner, other_team)
 
     assert r.status_code == 200
 
 
 async def test_two_creates_for_the_last_place_get_one_tag(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _fill(org_id, MAX_TAGS_PER_ORG - 1)
+    team_id = await _create_team(db_client, owner)
+    await _fill(team_id, MAX_TAGS_PER_TEAM - 1)
 
     first, second = await asyncio.gather(
-        _create(db_client, owner, org_id, name="One"), _create(db_client, owner, org_id, name="Two")
+        _create(db_client, owner, team_id, name="One"),
+        _create(db_client, owner, team_id, name="Two"),
     )
 
     assert sorted([first.status_code, second.status_code]) == [200, 409]
-    assert len(await _stored()) == MAX_TAGS_PER_ORG
+    assert len(await _stored()) == MAX_TAGS_PER_TEAM

@@ -10,21 +10,21 @@ import {
 
 interface Props {
   memberName: string | null
-  orgName: string
+  teamName: string
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** Asks the owner to confirm before a member is removed; open while `memberName` is set. */
-export function RemoveMemberDialog({ memberName, orgName, onConfirm, onCancel }: Props) {
+export function RemoveMemberDialog({ memberName, teamName, onConfirm, onCancel }: Props) {
   return (
     <Dialog open={memberName !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Remove {memberName} from {orgName}?
+            Remove {memberName} from {teamName}?
           </DialogTitle>
-          <DialogDescription>They will lose access to the organization.</DialogDescription>
+          <DialogDescription>They will lose access to the team.</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>

@@ -23,8 +23,8 @@ class FakeProjects:
     def __init__(self, *projects: Project) -> None:
         self.projects = list(projects)
 
-    async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
-        return next((p for p in self.projects if (p.org_id, p.key) == (org_id, key)), None)
+    async def get_by_key(self, team_id: uuid.UUID, key: str) -> Project | None:
+        return next((p for p in self.projects if (p.team_id, p.key) == (team_id, key)), None)
 
 
 class FakeAudit:
@@ -36,18 +36,18 @@ class FakeAudit:
 
 
 async def test_marks_the_project_deleted_and_leaves_the_others() -> None:
-    org_id = uuid.uuid4()
-    api, web = Project(org_id, "API", "Public API"), Project(org_id, "WEB", "Web")
+    team_id = uuid.uuid4()
+    api, web = Project(team_id, "API", "Public API"), Project(team_id, "WEB", "Web")
     audit, actor = FakeAudit(), Actor(uuid.uuid4())
     uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(api, web), record_entry=audit)
 
-    await handler.handle(DeleteProject(org_id, "API", NOW), actor, uow)
+    await handler.handle(DeleteProject(team_id, "API", NOW), actor, uow)
 
     assert api.deleted_at == NOW
     assert web.deleted_at is None
     assert audit.entries == [
         {
-            "org_id": org_id,
+            "team_id": team_id,
             "actor_id": actor.user_id,
             "action": "project.deleted",
             "entity_type": "project",
@@ -67,7 +67,7 @@ async def test_unknown_key_is_not_found() -> None:
     assert audit.entries == []
 
 
-async def test_same_key_in_another_org_is_not_found_and_untouched() -> None:
+async def test_same_key_in_another_team_is_not_found_and_untouched() -> None:
     other = Project(uuid.uuid4(), "API", "Elsewhere")
     audit = FakeAudit()
     uow = fake_uow(DeleteProjectUnitOfWork, projects=FakeProjects(other), record_entry=audit)
@@ -88,11 +88,11 @@ def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_denied_actor_is_rejected_before_anything_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    team_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     spy = stub_authorize(monkeypatch, PermissionDenied())
     uow = fake_uow(DeleteProjectUnitOfWork)  # no fakes: any repository access would fail
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(DeleteProject(org_id, "API", NOW), actor, uow)
+        await handler.handle(DeleteProject(team_id, "API", NOW), actor, uow)
 
-    assert spy.calls == [(actor, Action.PROJECT_DELETE, org_id)]
+    assert spy.calls == [(actor, Action.PROJECT_DELETE, team_id)]

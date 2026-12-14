@@ -1,4 +1,4 @@
-"""Read side of the org's project list.
+"""Read side of the team's project list.
 
 Core selects bypass the ORM soft-delete listener, so `projects.deleted_at` is filtered by hand.
 """
@@ -18,9 +18,9 @@ SORT_EXPRESSIONS: dict[ProjectSort, Any] = {
 }
 
 
-def filter_conditions(org_id: uuid.UUID, text: str) -> list[ColumnElement[bool]]:
-    """The org's live projects, narrowed to those matching `text` when there is one."""
-    conditions = [projects.c.org_id == org_id, projects.c.deleted_at.is_(None)]
+def filter_conditions(team_id: uuid.UUID, text: str) -> list[ColumnElement[bool]]:
+    """The team's live projects, narrowed to those matching `text` when there is one."""
+    conditions = [projects.c.team_id == team_id, projects.c.deleted_at.is_(None)]
     if text:
         conditions.append(matches_text(text))
     return conditions
@@ -37,9 +37,9 @@ class SqlProjectListQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def list_for_org(
+    async def list_for_team(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         *,
         text: str,
         sort: ProjectSort,
@@ -49,9 +49,9 @@ class SqlProjectListQuery:
         expression = SORT_EXPRESSIONS[sort]
         ordered = expression.desc() if direction is SortDirection.DESC else expression.asc()
         stmt = (
-            select(projects.c.id, projects.c.org_id, projects.c.key, projects.c.name)
-            .where(*filter_conditions(org_id, text))
-            # Keys are unique within an org, so ending on the key makes the order total.
+            select(projects.c.id, projects.c.team_id, projects.c.key, projects.c.name)
+            .where(*filter_conditions(team_id, text))
+            # Keys are unique within a team, so ending on the key makes the order total.
             .order_by(ordered, projects.c.key.asc())
             .limit(limit + 1)
         )

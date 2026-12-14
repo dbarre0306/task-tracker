@@ -19,13 +19,13 @@ import { registerWebhookSchema, type RegisterWebhookValues } from './schemas'
 
 interface Props {
   open: boolean
-  orgId: string
+  teamId: string
   onOpenChange: (open: boolean) => void
   /** Called with the new webhook's secret, which is shown once and never again. */
   onRegistered: (secret: string) => void
 }
 
-export function RegisterWebhookDialog({ open, orgId, onOpenChange, onRegistered }: Props) {
+export function RegisterWebhookDialog({ open, teamId, onOpenChange, onRegistered }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -37,7 +37,7 @@ export function RegisterWebhookDialog({ open, orgId, onOpenChange, onRegistered 
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
         <RegisterWebhookForm
-          orgId={orgId}
+          teamId={teamId}
           onCancel={() => onOpenChange(false)}
           onRegistered={(secret) => {
             onOpenChange(false)
@@ -50,12 +50,12 @@ export function RegisterWebhookDialog({ open, orgId, onOpenChange, onRegistered 
 }
 
 interface FormProps {
-  orgId: string
+  teamId: string
   onCancel: () => void
   onRegistered: (secret: string) => void
 }
 
-function RegisterWebhookForm({ orgId, onCancel, onRegistered }: FormProps) {
+function RegisterWebhookForm({ teamId, onCancel, onRegistered }: FormProps) {
   const [registerWebhook, { isLoading }] = useWebhooksRegisterMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const { register, handleSubmit, setError, formState } = useForm<RegisterWebhookValues>({
@@ -68,7 +68,7 @@ function RegisterWebhookForm({ orgId, onCancel, onRegistered }: FormProps) {
     setFormError(null)
     try {
       const { secret } = await registerWebhook({
-        webhooksRegisterRequest: { org_id: orgId, ...values },
+        webhooksRegisterRequest: { team_id: teamId, ...values },
       }).unwrap()
       onRegistered(secret)
     } catch (err) {
@@ -77,7 +77,7 @@ function RegisterWebhookForm({ orgId, onCancel, onRegistered }: FormProps) {
         // The server says exactly which rule the URL breaks.
         setError('url', { message: message ?? 'This URL can’t receive webhooks.' })
       } else if (code === 'permission_denied') {
-        setFormError('Only organization owners can register webhooks.')
+        setFormError('Only team owners can register webhooks.')
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {

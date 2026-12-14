@@ -10,7 +10,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class RenameProject:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
     name: str
 
@@ -20,7 +20,7 @@ async def record_project_renamed(
 ) -> None:
     """Audit that the actor changed the project's name from the previous one to its name."""
     await uow.record_entry(
-        org_id=project.org_id,
+        team_id=project.team_id,
         actor_id=actor.user_id,
         action="project.renamed",
         entity_type="project",
@@ -34,12 +34,12 @@ async def record_project_renamed(
 
 
 async def handle(cmd: RenameProject, actor: Actor, uow: RenameProjectUnitOfWork) -> Project:
-    """Give the org's project with this key a new name, audited when the name actually changes.
+    """Give the team's project with this key a new name, audited when the name actually changes.
 
-    `NotFound` if the org has no such project.
+    `NotFound` if the team has no such project.
     """
-    await uow.authorize(actor, Action.PROJECT_WRITE, org_id=cmd.org_id)
-    project = await uow.projects.get_by_key(cmd.org_id, cmd.key)
+    await uow.authorize(actor, Action.PROJECT_WRITE, team_id=cmd.team_id)
+    project = await uow.projects.get_by_key(cmd.team_id, cmd.key)
     if project is None:
         raise NotFound("project")
     previous_name = project.name

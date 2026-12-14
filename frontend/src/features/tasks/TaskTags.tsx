@@ -16,7 +16,7 @@ const SEARCH_MAX = 200
 
 interface Props {
   task: TaskDetailOut
-  orgId: string
+  teamId: string
   /** Set only for people who may change the task's tags; without it the row is read-only. */
   canEdit: boolean
   /** Fetches the task as it now is, so the sheet shows the saved tags (and the new version). */
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** The task's tags as chips, and for writers a picker whose ticks are saved together on Save. */
-export function TaskTags({ task, orgId, canEdit, reload, onBusyChange }: Props) {
+export function TaskTags({ task, teamId, canEdit, reload, onBusyChange }: Props) {
   const [picking, setPicking] = useState(false)
   return (
     <div className="space-y-3">
@@ -45,7 +45,7 @@ export function TaskTags({ task, orgId, canEdit, reload, onBusyChange }: Props) 
       {canEdit && picking && (
         <TagPicker
           task={task}
-          orgId={orgId}
+          teamId={teamId}
           reload={reload}
           onBusyChange={onBusyChange}
           onDone={() => setPicking(false)}
@@ -59,7 +59,7 @@ export function TaskTags({ task, orgId, canEdit, reload, onBusyChange }: Props) 
 function setTagsError(err: unknown): string {
   const { status, code } = apiError(err)
   if (code === 'tag_inactive') return "That tag was made inactive, so it can't be added."
-  if (code === 'unknown_tag') return 'That tag is no longer in this organization.'
+  if (code === 'unknown_tag') return 'That tag is no longer in this team.'
   if (status === 403) return 'You no longer have permission to change this task.'
   if (status === 404) return 'This task no longer exists.'
   return 'Something went wrong. Please try again.'
@@ -82,14 +82,14 @@ interface PickerProps extends Omit<Props, 'canEdit'> {
 
 /** Ticks and unticks stay here until Save sends them in one `tasks.setTags`; Cancel drops them.
  * So an inactive tag unticked by mistake can be ticked again: it was never taken off. */
-function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
+function TagPicker({ task, teamId, reload, onBusyChange, onDone }: PickerProps) {
   const [search, setSearch] = useState('')
   const [setTags] = useTasksSetTagsMutation()
   const [picked, setPicked] = useState(() => task.tags.map((t) => t.id))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { data, isLoading } = useTagsListQuery({
-    orgId,
+    teamId,
     active: 'active',
     search: search || undefined,
     limit: PICKER_LIMIT,
@@ -131,7 +131,7 @@ function TagPicker({ task, orgId, reload, onBusyChange, onDone }: PickerProps) {
       {isLoading && <p className="text-sm text-muted-foreground">Loading tags…</p>}
       {data && options.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          {search ? 'No tags match this search.' : 'This organization has no tags yet.'}
+          {search ? 'No tags match this search.' : 'This team has no tags yet.'}
         </p>
       )}
       {options.length > 0 && (

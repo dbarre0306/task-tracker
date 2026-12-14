@@ -12,27 +12,27 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_project(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_project(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert r.status_code == 200
     return str(r.json()["project"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -64,14 +64,14 @@ async def test_contributor_and_owner_delete_a_task_which_is_hidden_not_erased(
     db_client: AsyncClient, role: Role
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
     doomed = await _create_task(db_client, owner, project_id, "Doomed")
     await _create_task(db_client, owner, project_id, "Kept")
     member = owner
     if role is not Role.OWNER:
         member = await register_and_login(db_client)
-        await _join(org_id, member, role)
+        await _join(team_id, member, role)
 
     r = await _delete(db_client, member, doomed)
 
@@ -82,7 +82,7 @@ async def test_contributor_and_owner_delete_a_task_which_is_hidden_not_erased(
 
 async def test_deleting_twice_is_not_found_the_second_time(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     task_id = await _create_task(db_client, owner, project_id)
     assert (await _delete(db_client, owner, task_id)).status_code == 200
 
@@ -95,9 +95,9 @@ async def test_deleting_twice_is_not_found_the_second_time(db_client: AsyncClien
 async def test_viewer_is_refused_and_the_task_stays(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
-    await _join(org_id, viewer, Role.VIEWER)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
+    await _join(team_id, viewer, Role.VIEWER)
 
     r = await _delete(db_client, viewer, task_id)
 
@@ -111,13 +111,13 @@ async def test_unknown_foreign_and_deleted_project_tasks_are_the_same_not_found(
 ) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
 
     unknown = await _delete(db_client, owner, str(uuid.uuid4()))
     foreign = await _delete(db_client, outsider, task_id)
     deleted = await db_client.post(
-        "/api/projects.delete", json={"org_id": org_id, "key": "API"}, headers=owner.headers
+        "/api/projects.delete", json={"team_id": team_id, "key": "API"}, headers=owner.headers
     )
     assert deleted.status_code == 200
     in_deleted_project = await _delete(db_client, owner, task_id)
@@ -160,9 +160,9 @@ async def _deliveries() -> list[tuple[str, dict[str, object]]]:
         return [(e, p) for e, p in rows]
 
 
-async def _subscribe(org_id: str, events: list[str]) -> None:
+async def _subscribe(team_id: str, events: list[str]) -> None:
     async with get_sessionmaker()() as session:
-        await insert_webhook(session, uuid.UUID(org_id), events)
+        await insert_webhook(session, uuid.UUID(team_id), events)
         await commit_session(session)
 
 
@@ -170,10 +170,10 @@ async def test_deleting_queues_a_task_deleted_delivery_for_subscribed_webhooks(
     db_client: AsyncClient,
 ) -> None:
     user = await register_and_login(db_client)
-    org_id = await _create_org(db_client, user)
-    project_id = await _create_project(db_client, user, org_id)
+    team_id = await _create_team(db_client, user)
+    project_id = await _create_project(db_client, user, team_id)
     task_id = await _create_task(db_client, user, project_id)
-    await _subscribe(org_id, ["task.deleted"])
+    await _subscribe(team_id, ["task.deleted"])
 
     await _delete(db_client, user, task_id)
 
@@ -182,15 +182,15 @@ async def test_deleting_queues_a_task_deleted_delivery_for_subscribed_webhooks(
     assert (payload["id"], payload["key"]) == (task_id, "API-1")
 
 
-async def _task_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
-    """The org's task audit entries as (action, actor_id, entity_id, changes), oldest first."""
+async def _task_audit(team_id: str) -> list[tuple[str, str, str, dict[str, object]]]:
+    """The team's task audit entries as (action, actor_id, entity_id, changes), oldest first."""
     async with get_sessionmaker()() as session:
         rows = await session.execute(
             text(
                 "SELECT action, actor_id, entity_id, changes FROM audit_log"
-                " WHERE org_id = :o AND entity_type = 'task' ORDER BY created_at, id"
+                " WHERE team_id = :o AND entity_type = 'task' ORDER BY created_at, id"
             ),
-            {"o": org_id},
+            {"o": team_id},
         )
         return [(a, str(actor), str(e), changes) for a, actor, e, changes in rows]
 
@@ -198,16 +198,16 @@ async def _task_audit(org_id: str) -> list[tuple[str, str, str, dict[str, object
 async def test_delete_is_audited_and_refusals_leave_no_entry(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
-    await _join(org_id, viewer, Role.VIEWER)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
+    await _join(team_id, viewer, Role.VIEWER)
 
     refused = await _delete(db_client, viewer, task_id)
     deleted = await _delete(db_client, owner, task_id)
     again = await _delete(db_client, owner, task_id)
 
     assert (refused.status_code, deleted.status_code, again.status_code) == (403, 200, 404)
-    audit = await _task_audit(org_id)
+    audit = await _task_audit(team_id)
     assert [(a, actor, e) for a, actor, e, _ in audit] == [
         ("task.created", str(owner.id), task_id),
         ("task.deleted", str(owner.id), task_id),

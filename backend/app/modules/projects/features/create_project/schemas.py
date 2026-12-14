@@ -22,14 +22,14 @@ ProjectKey = Annotated[str, AfterValidator(check_key_format)]
 
 
 class ProjectsCreateRequest(RpcRequest):
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: ProjectName
     key: ProjectKey
 
 
 class ProjectOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
     name: str
 

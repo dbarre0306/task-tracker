@@ -17,7 +17,7 @@ class TagInfo:
 
 
 def unknown_tag_ids(wanted: frozenset[uuid.UUID], found: Iterable[TagInfo]) -> frozenset[uuid.UUID]:
-    """The wanted ids that are not tags of the task's org."""
+    """The wanted ids that are not tags of the task's team."""
     return wanted - {t.id for t in found}
 
 

@@ -23,10 +23,10 @@ import type { TasksOutletContext } from './TasksPage'
 /** The detail sheet over the task list, opened by the task's address; closing returns to the list. */
 export function TaskSheet() {
   const { taskKey = '' } = useParams()
-  const { orgId, listPath, canWrite, isOwner } = useOutletContext<TasksOutletContext>()
+  const { teamId, listPath, canWrite, isOwner } = useOutletContext<TasksOutletContext>()
   const navigate = useNavigate()
   const { data, isLoading, isFetching, error, refetch } = useTasksGetByKeyQuery({
-    orgId,
+    teamId,
     key: taskKey,
   })
   // The task as it was when editing began, frozen so a background refetch can't move the version
@@ -52,7 +52,7 @@ export function TaskSheet() {
             <EditTaskForm
               key={editing.id}
               task={editing}
-              orgId={orgId}
+              teamId={teamId}
               reload={reload}
               onDone={() => setEditing(null)}
             />
@@ -66,7 +66,7 @@ export function TaskSheet() {
             tags={
               <TaskTags
                 task={data.task}
-                orgId={orgId}
+                teamId={teamId}
                 canEdit={canWrite}
                 reload={reload}
                 onBusyChange={setSavingTags}

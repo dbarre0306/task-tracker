@@ -7,17 +7,17 @@ from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.comments.domain.comment import Comment
-from app.modules.orgs.domain.membership import Membership
-from app.modules.orgs.domain.organization import Organization
 from app.modules.projects.domain.project import Project
 from app.modules.tags.domain.tag import Tag, TagColor
 from app.modules.tasks.domain.task import Task
 from app.modules.tasks.persistence.tables import task_tags
+from app.modules.teams.domain.membership import Membership
+from app.modules.teams.domain.team import Team
 from app.modules.users.domain.user import User
 from app.modules.webhooks.domain.webhook import Webhook
 from app.modules.workspaces.domain.workspace import Workspace
 from app.shared.domain.permissions import Role
-from tests.helpers.factories import make_membership, make_organization, make_user
+from tests.helpers.factories import make_membership, make_team, make_user
 
 
 async def insert_workspace(session: AsyncSession, name: str | None = None) -> Workspace:
@@ -37,17 +37,17 @@ async def insert_user(session: AsyncSession, email: str | None = None, **overrid
     return user
 
 
-async def insert_organization(session: AsyncSession, **overrides: object) -> Organization:
-    org = make_organization(**overrides)
-    session.add(org)
+async def insert_team(session: AsyncSession, **overrides: object) -> Team:
+    team = make_team(**overrides)
+    session.add(team)
     await session.flush()
-    return org
+    return team
 
 
 async def insert_membership(
-    session: AsyncSession, user_id: uuid.UUID, org_id: uuid.UUID, role: Role = Role.OWNER
+    session: AsyncSession, user_id: uuid.UUID, team_id: uuid.UUID, role: Role = Role.OWNER
 ) -> Membership:
-    membership = make_membership(user_id, org_id, role)
+    membership = make_membership(user_id, team_id, role)
     session.add(membership)
     await session.flush()
     return membership
@@ -55,22 +55,22 @@ async def insert_membership(
 
 async def insert_webhook(
     session: AsyncSession,
-    org_id: uuid.UUID,
+    team_id: uuid.UUID,
     events: list[str],
     is_active: bool = True,
     **overrides: object,
 ) -> Webhook:
     url = "https://example.test/hook"
-    hook = Webhook(org_id, url, "s3cret", events, is_active, **overrides)  # type: ignore[arg-type]
+    hook = Webhook(team_id, url, "s3cret", events, is_active, **overrides)  # type: ignore[arg-type]
     session.add(hook)
     await session.flush()
     return hook
 
 
 async def insert_project(
-    session: AsyncSession, org_id: uuid.UUID, key: str = "API", name: str = "Public API"
+    session: AsyncSession, team_id: uuid.UUID, key: str = "API", name: str = "Public API"
 ) -> Project:
-    project = Project(org_id, key, name)
+    project = Project(team_id, key, name)
     session.add(project)
     await session.flush()
     return project
@@ -78,13 +78,13 @@ async def insert_project(
 
 async def insert_tag(
     session: AsyncSession,
-    org_id: uuid.UUID,
+    team_id: uuid.UUID,
     name: str = "Bug",
     color: TagColor = TagColor.RED,
     *,
     is_active: bool = True,
 ) -> Tag:
-    tag = Tag(org_id, name, color)
+    tag = Tag(team_id, name, color)
     tag.is_active = is_active
     session.add(tag)
     await session.flush()

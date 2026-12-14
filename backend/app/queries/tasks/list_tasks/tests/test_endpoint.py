@@ -11,25 +11,25 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
-    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
+async def _create_team(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
+    r = await c.post("/api/teams.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_project(c: AsyncClient, user: AuthedUser, org_id: str, key: str = "API") -> str:
+async def _create_project(c: AsyncClient, user: AuthedUser, team_id: str, key: str = "API") -> str:
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": f"Project {key}", "key": key},
+        json={"team_id": team_id, "name": f"Project {key}", "key": key},
         headers=user.headers,
     )
     assert r.status_code == 200
     return str(r.json()["project"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -54,15 +54,15 @@ async def test_every_member_lists_the_tasks_newest_first(
     db_client: AsyncClient, role: Role
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
-    other_project_id = await _create_project(db_client, owner, org_id, "WEB")
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
+    other_project_id = await _create_project(db_client, owner, team_id, "WEB")
     ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 4)]
     await _create_task(db_client, owner, other_project_id, "Elsewhere")
     member = owner
     if role is not Role.OWNER:
         member = await register_and_login(db_client)
-        await _join(org_id, member, role)
+        await _join(team_id, member, role)
 
     r = await _list(db_client, member, project_id)
 
@@ -75,8 +75,8 @@ async def test_every_member_lists_the_tasks_newest_first(
 
 async def test_each_task_has_all_its_details(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
     created = await db_client.post(
         "/api/tasks.create",
         json={
@@ -103,10 +103,10 @@ async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
     db_client: AsyncClient,
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
     viewer = await register_and_login(db_client)
-    await _join(org_id, viewer, Role.VIEWER)
+    await _join(team_id, viewer, Role.VIEWER)
     for title, assignee in [("Assigned", str(owner.id)), ("Nobody", None)]:
         r = await db_client.post(
             "/api/tasks.create",
@@ -125,7 +125,7 @@ async def test_list_names_the_assignee_for_a_viewer_without_exposing_emails(
 
 async def test_project_without_tasks_lists_nothing(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
 
     r = await _list(db_client, owner, project_id)
 
@@ -137,11 +137,11 @@ async def test_unknown_foreign_and_deleted_projects_are_the_same_not_found(
 ) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
-    gone_id = await _create_project(db_client, owner, org_id, "OLD")
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
+    gone_id = await _create_project(db_client, owner, team_id, "OLD")
     deleted = await db_client.post(
-        "/api/projects.delete", json={"org_id": org_id, "key": "OLD"}, headers=owner.headers
+        "/api/projects.delete", json={"team_id": team_id, "key": "OLD"}, headers=owner.headers
     )
     assert deleted.status_code == 200
 
@@ -164,7 +164,7 @@ async def test_limit_returns_the_first_tasks_and_says_whether_more_follow(
     db_client: AsyncClient,
 ) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     for i in range(1, 4):
         await _create_task(db_client, owner, project_id, f"Task {i}")
 
@@ -179,7 +179,7 @@ async def test_limit_returns_the_first_tasks_and_says_whether_more_follow(
 
 async def test_sorts_by_the_asked_column_and_direction(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     for title in ["b", "c", "a"]:
         await _create_task(db_client, owner, project_id, title)
 
@@ -192,7 +192,7 @@ async def test_sorts_by_the_asked_column_and_direction(db_client: AsyncClient) -
 
 async def test_filters_by_status_priority_assignee_and_search(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     for title, priority, assignee in [
         ("Fix login", "high", str(owner.id)),
         ("Write docs", "high", None),
@@ -265,7 +265,7 @@ async def _delete(c: AsyncClient, user: AuthedUser, task_id: str) -> None:
 
 async def test_deleted_tasks_drop_out_of_the_list(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 4)]
 
     await _delete(db_client, owner, ids[1])
@@ -278,7 +278,7 @@ async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
     db_client: AsyncClient,
 ) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     await _delete(db_client, owner, await _create_task(db_client, owner, project_id, "Only"))
 
     r = await _list(db_client, owner, project_id)
@@ -288,7 +288,7 @@ async def test_a_project_whose_tasks_are_all_deleted_lists_nothing(
 
 async def test_an_owner_can_list_only_the_deleted_tasks(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     ids = [await _create_task(db_client, owner, project_id, f"Task {i}") for i in range(1, 4)]
     await _delete(db_client, owner, ids[1])
 
@@ -307,10 +307,10 @@ async def test_contributors_and_viewers_may_not_list_deleted_tasks(
     db_client: AsyncClient, role: Role
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
     member = await register_and_login(db_client)
-    await _join(org_id, member, role)
+    await _join(team_id, member, role)
 
     r = await _list(db_client, member, project_id, deleted="true")
 
@@ -320,7 +320,7 @@ async def test_contributors_and_viewers_may_not_list_deleted_tasks(
 
 async def test_a_deleted_task_cannot_be_deleted_again(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
     task_id = await _create_task(db_client, owner, project_id, "Gone")
     await _delete(db_client, owner, task_id)
 
@@ -329,10 +329,10 @@ async def test_a_deleted_task_cannot_be_deleted_again(db_client: AsyncClient) ->
     assert r.status_code == 404
 
 
-async def _tag(c: AsyncClient, user: AuthedUser, org_id: str, name: str) -> str:
+async def _tag(c: AsyncClient, user: AuthedUser, team_id: str, name: str) -> str:
     r = await c.post(
         "/api/tags.create",
-        json={"org_id": org_id, "name": name, "color": "red"},
+        json={"team_id": team_id, "name": name, "color": "red"},
         headers=user.headers,
     )
     return str(r.json()["tag"]["id"])
@@ -340,9 +340,9 @@ async def _tag(c: AsyncClient, user: AuthedUser, org_id: str, name: str) -> str:
 
 async def test_filtering_by_two_tags_shows_tasks_with_either(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
-    bug, ui, docs = [await _tag(db_client, owner, org_id, n) for n in ("Bug", "UI", "Docs")]
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
+    bug, ui, docs = [await _tag(db_client, owner, team_id, n) for n in ("Bug", "UI", "Docs")]
     tagged = {
         "Crash": [bug],
         "Layout": [ui],
@@ -378,7 +378,7 @@ async def test_filtering_by_two_tags_shows_tasks_with_either(db_client: AsyncCli
 @pytest.mark.parametrize("tags", [["not-a-uuid"], [str(uuid.uuid4()) for _ in range(51)]])
 async def test_a_bad_tags_filter_is_422(db_client: AsyncClient, tags: list[str]) -> None:
     owner = await register_and_login(db_client)
-    project_id = await _create_project(db_client, owner, await _create_org(db_client, owner))
+    project_id = await _create_project(db_client, owner, await _create_team(db_client, owner))
 
     r = await db_client.get(
         "/api/tasks.list",

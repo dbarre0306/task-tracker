@@ -17,7 +17,7 @@ from app.modules.webhooks.features.deliver_webhooks import worker
 from app.modules.webhooks.features.deliver_webhooks.sender import Sender, make_client
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.clock import now
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 PINNED = "https://93.184.215.14/hook"
 """Where the helper's webhook URL, https://example.test/hook, goes once resolved and pinned."""
@@ -37,8 +37,8 @@ async def sender() -> AsyncIterator[Sender]:
 async def _enqueue() -> uuid.UUID:
     """Commit a webhook and one delivery for it, due now (as the outbox writes them)."""
     async with get_sessionmaker()() as session:
-        org = await insert_organization(session)
-        webhook = await insert_webhook(session, org.id, ["task.created"])
+        team = await insert_team(session)
+        webhook = await insert_webhook(session, team.id, ["task.created"])
         delivery = WebhookDelivery(webhook.id, "task.created", {"id": "t1"})
         session.add(delivery)
         await commit_session(session)

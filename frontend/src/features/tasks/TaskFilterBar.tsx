@@ -1,4 +1,4 @@
-import { useOrgsListMembersQuery } from '@/api/enhanced'
+import { useTeamsListMembersQuery } from '@/api/enhanced'
 import type { Priority, TaskStatus } from '@/api/generated'
 import { SearchBox } from '@/components/SearchBox'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ const selectClass =
   'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 interface Props {
-  orgId: string
+  teamId: string
   /** Offer the "Deleted only" toggle (owners only). */
   canSeeDeleted: boolean
   filters: TaskFilters
@@ -20,8 +20,8 @@ interface Props {
 }
 
 /** The search box and the status, priority, assignee and tag filters above the task table. */
-export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props) {
-  const { data } = useOrgsListMembersQuery({ orgId })
+export function TaskFilterBar({ teamId, canSeeDeleted, filters, onChange }: Props) {
+  const { data } = useTeamsListMembersQuery({ teamId })
   const members = [...(data?.members ?? [])].sort((a, b) => a.full_name.localeCompare(b.full_name))
   const set = (changed: Partial<TaskFilters>) => onChange({ ...filters, ...changed })
 
@@ -75,7 +75,7 @@ export function TaskFilterBar({ orgId, canSeeDeleted, filters, onChange }: Props
         ))}
       </select>
       <TagFilter
-        orgId={orgId}
+        teamId={teamId}
         className={selectClass}
         value={filters.tags ?? []}
         onChange={(tags) => set({ tags: tags.length > 0 ? tags : undefined })}

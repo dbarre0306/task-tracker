@@ -22,7 +22,7 @@ async def projects_list(
     uow: ListProjectsUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsListResponse:
-    cmd = handler.ListProjects(params.org_id, params.search, params.sort, params.dir, params.limit)
+    cmd = handler.ListProjects(params.team_id, params.search, params.sort, params.dir, params.limit)
     page = await handler.handle(cmd, actor, uow)
     return ProjectsListResponse(
         projects=[ProjectOut.model_validate(p, from_attributes=True) for p in page.projects],

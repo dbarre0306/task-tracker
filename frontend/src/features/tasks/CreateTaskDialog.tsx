@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { useOrgsListMembersQuery, useTasksCreateMutation } from '@/api/enhanced'
+import { useTeamsListMembersQuery, useTasksCreateMutation } from '@/api/enhanced'
 import { apiError, apiFieldErrors } from '@/api/errors'
 import { FormField } from '@/components/forms/FormField'
 import { Button } from '@/components/ui/button'
@@ -20,12 +20,12 @@ import { createTaskSchema, PRIORITIES, taskDefaults, type CreateTaskValues } fro
 
 interface Props {
   open: boolean
-  orgId: string
+  teamId: string
   projectId: string
   onOpenChange: (open: boolean) => void
 }
 
-export function CreateTaskDialog({ open, orgId, projectId, onOpenChange }: Props) {
+export function CreateTaskDialog({ open, teamId, projectId, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -34,7 +34,7 @@ export function CreateTaskDialog({ open, orgId, projectId, onOpenChange }: Props
           <DialogDescription>Give the task a title; everything else is optional.</DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
-        <CreateTaskForm orgId={orgId} projectId={projectId} onDone={() => onOpenChange(false)} />
+        <CreateTaskForm teamId={teamId} projectId={projectId} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
@@ -49,16 +49,16 @@ const FIELD_NAMES: Record<string, keyof CreateTaskValues> = {
 }
 
 function CreateTaskForm({
-  orgId,
+  teamId,
   projectId,
   onDone,
 }: {
-  orgId: string
+  teamId: string
   projectId: string
   onDone: () => void
 }) {
   const [createTask, { isLoading }] = useTasksCreateMutation()
-  const { data: membersData } = useOrgsListMembersQuery({ orgId })
+  const { data: membersData } = useTeamsListMembersQuery({ teamId })
   const assignees = membersData?.members.filter((m) => m.role !== 'viewer') ?? []
   const [formError, setFormError] = useState<string | null>(null)
   const { register, handleSubmit, setError, formState } = useForm<CreateTaskValues>({
@@ -88,7 +88,7 @@ function CreateTaskForm({
       if (fields.length > 0) {
         for (const f of fields) setError(FIELD_NAMES[f.field], { message: f.message })
       } else if (code === 'invalid_assignee') {
-        setError('assigneeId', { message: 'Choose a contributor or owner of this organization.' })
+        setError('assigneeId', { message: 'Choose a contributor or owner of this team.' })
       } else if (status === 429 || code === 'ratelimited') {
         setFormError('Too many attempts. Try again in a minute.')
       } else {

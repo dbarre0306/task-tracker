@@ -7,23 +7,23 @@ from app.queries.dashboard.get_dashboard.model import (
     DashboardTask,
     MemberLoad,
     MyWork,
-    OrgWip,
-    OwnedOrgs,
+    OwnedTeams,
     TaskList,
+    TeamWip,
 )
 from app.queries.dashboard.get_dashboard.schemas import (
     DashboardAssigneeOut,
     DashboardGetRequest,
     DashboardGetResponse,
-    DashboardOrgOut,
     DashboardProjectOut,
     DashboardTaskListOut,
     DashboardTaskOut,
+    DashboardTeamOut,
     DueDayOut,
     MemberLoadOut,
     MyWorkOut,
-    OrgWipOut,
-    OwnedOrgsOut,
+    OwnedTeamsOut,
+    TeamWipOut,
 )
 from app.queries.dashboard.get_dashboard.unit_of_work import GetDashboardUnitOfWork, get_uow
 from app.shared.actor import Actor
@@ -39,7 +39,7 @@ async def dashboard_get(
     uow: GetDashboardUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> DashboardGetResponse:
-    cmd = handler.GetDashboard(params.today, params.org_id, params.limit)
+    cmd = handler.GetDashboard(params.today, params.team_id, params.limit)
     dashboard = await handler.handle(cmd, actor, uow)
     return DashboardGetResponse(
         mine=_my_work(dashboard.mine),
@@ -59,7 +59,7 @@ def _task(t: DashboardTask) -> DashboardTaskOut:
         priority=t.priority,
         due_date=t.due_date,
         project=DashboardProjectOut(key=t.project_key, name=t.project_name),
-        org=DashboardOrgOut(id=t.org_id, name=t.org_name, slug=t.org_slug),
+        team=DashboardTeamOut(id=t.team_id, name=t.team_name, slug=t.team_slug),
         assignee=assignee,
     )
 
@@ -68,9 +68,9 @@ def _list(found: TaskList) -> DashboardTaskListOut:
     return DashboardTaskListOut(tasks=[_task(t) for t in found.tasks], total=found.total)
 
 
-def _wip(w: OrgWip) -> OrgWipOut:
-    org = DashboardOrgOut(id=w.org_id, name=w.org_name, slug=w.org_slug)
-    return OrgWipOut(org=org, in_progress=w.in_progress, wip_limit=w.wip_limit)
+def _wip(w: TeamWip) -> TeamWipOut:
+    team = DashboardTeamOut(id=w.team_id, name=w.team_name, slug=w.team_slug)
+    return TeamWipOut(team=team, in_progress=w.in_progress, wip_limit=w.wip_limit)
 
 
 def _my_work(mine: MyWork) -> MyWorkOut:
@@ -86,7 +86,7 @@ def _my_work(mine: MyWork) -> MyWorkOut:
 
 def _load(m: MemberLoad) -> MemberLoadOut:
     return MemberLoadOut(
-        org=DashboardOrgOut(id=m.org_id, name=m.org_name, slug=m.org_slug),
+        team=DashboardTeamOut(id=m.team_id, name=m.team_name, slug=m.team_slug),
         user=DashboardAssigneeOut(id=m.user_id, name=m.name),
         open=m.open,
         in_progress=m.in_progress,
@@ -95,9 +95,9 @@ def _load(m: MemberLoad) -> MemberLoadOut:
     )
 
 
-def _owned(owned: OwnedOrgs) -> OwnedOrgsOut:
-    return OwnedOrgsOut(
-        orgs=[DashboardOrgOut(id=o.id, name=o.name, slug=o.slug) for o in owned.orgs],
+def _owned(owned: OwnedTeams) -> OwnedTeamsOut:
+    return OwnedTeamsOut(
+        teams=[DashboardTeamOut(id=o.id, name=o.name, slug=o.slug) for o in owned.teams],
         overdue=_list(owned.overdue),
         pressing=_list(owned.pressing),
         workload=[_load(m) for m in owned.workload],

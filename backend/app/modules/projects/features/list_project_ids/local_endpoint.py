@@ -5,6 +5,6 @@ from app.modules.projects.features.list_project_ids.unit_of_work import ListProj
 from app.persistence.unit_of_work import UnitOfWork
 
 
-async def list_project_ids(uow: UnitOfWork, org_id: uuid.UUID) -> list[uuid.UUID]:
+async def list_project_ids(uow: UnitOfWork, team_id: uuid.UUID) -> list[uuid.UUID]:
     """Call from another module with the caller's unit of work; never commits."""
-    return await handle(ListProjectIds(org_id), uow.derive(ListProjectIdsUnitOfWork))
+    return await handle(ListProjectIds(team_id), uow.derive(ListProjectIdsUnitOfWork))

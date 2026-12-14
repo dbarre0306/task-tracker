@@ -51,13 +51,13 @@ async def test_changes_the_tag_saves_it_and_audits_what_changed(
 
     result = await handler.handle(UpdateTag(tag.id, edits), ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.TAG_WRITE, tag.org_id)]
+    assert spy.calls == [(ACTOR, Action.TAG_WRITE, tag.team_id)]
     assert result is tag
     assert (tag.name, tag.color, tag.is_active) == ("Defect", TagColor.BLUE, False)
     assert tags.saved == [tag]
     assert audit.entries == [
         {
-            "org_id": tag.org_id,
+            "team_id": tag.team_id,
             "actor_id": ACTOR.user_id,
             "action": "tag.updated",
             "entity_type": "tag",

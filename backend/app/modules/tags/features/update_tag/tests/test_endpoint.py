@@ -13,21 +13,21 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tags")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
-    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
+async def _create_team(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
+    r = await c.post("/api/teams.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
-async def _tag(org_id: str, name: str = "Bug") -> str:
+async def _tag(team_id: str, name: str = "Bug") -> str:
     async with get_sessionmaker()() as session:
-        tag = await insert_tag(session, uuid.UUID(org_id), name)
+        tag = await insert_tag(session, uuid.UUID(team_id), name)
         await commit_session(session)
         return str(tag.id)
 
@@ -46,35 +46,35 @@ async def _stored(tag_id: str) -> tuple[str, str, bool]:
         return row.name, row.color, row.is_active
 
 
-async def _audit(org_id: str) -> list[tuple[str, dict[str, object]]]:
+async def _audit(team_id: str) -> list[tuple[str, dict[str, object]]]:
     async with get_sessionmaker()() as session:
         rows = await session.execute(
             text(
                 "SELECT action, changes FROM audit_log"
-                " WHERE org_id = :o AND entity_type = 'tag' ORDER BY created_at, id"
+                " WHERE team_id = :o AND entity_type = 'tag' ORDER BY created_at, id"
             ),
-            {"o": org_id},
+            {"o": team_id},
         )
         return [(a, c) for a, c in rows]
 
 
 async def test_owner_changes_name_color_and_state(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
 
     r = await _update(db_client, owner, tag_id, name=" Defect ", color="blue", is_active=False)
 
     assert r.status_code == 200
     assert r.json()["tag"] == {
         "id": tag_id,
-        "org_id": org_id,
+        "team_id": team_id,
         "name": "Defect",
         "color": "blue",
         "is_active": False,
     }
     assert await _stored(tag_id) == ("Defect", "blue", False)
-    assert await _audit(org_id) == [
+    assert await _audit(team_id) == [
         (
             "tag.updated",
             {
@@ -87,8 +87,8 @@ async def test_owner_changes_name_color_and_state(db_client: AsyncClient) -> Non
 
 async def test_only_the_fields_sent_change(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
 
     r = await _update(db_client, owner, tag_id, is_active=False)
 
@@ -98,8 +98,8 @@ async def test_only_the_fields_sent_change(db_client: AsyncClient) -> None:
 
 async def test_a_tag_can_be_turned_back_on(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
     await _update(db_client, owner, tag_id, is_active=False)
 
     r = await _update(db_client, owner, tag_id, is_active=True)
@@ -109,8 +109,8 @@ async def test_a_tag_can_be_turned_back_on(db_client: AsyncClient) -> None:
 
 async def test_changing_only_the_case_of_its_own_name_is_allowed(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id, "bug")
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id, "bug")
 
     r = await _update(db_client, owner, tag_id, name="Bug")
 
@@ -120,36 +120,36 @@ async def test_changing_only_the_case_of_its_own_name_is_allowed(db_client: Asyn
 
 async def test_another_tags_name_in_any_case_is_taken(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _tag(org_id, "Bug")
-    tag_id = await _tag(org_id, "Chore")
+    team_id = await _create_team(db_client, owner)
+    await _tag(team_id, "Bug")
+    tag_id = await _tag(team_id, "Chore")
 
     r = await _update(db_client, owner, tag_id, name="BUG")
 
     assert r.status_code == 409
     assert r.json()["error"] == "tag_name_taken"
     assert await _stored(tag_id) == ("Chore", "red", True)
-    assert await _audit(org_id) == []
+    assert await _audit(team_id) == []
 
 
 async def test_an_edit_that_changes_nothing_is_not_audited(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
 
     r = await _update(db_client, owner, tag_id, name="Bug", color="red")
 
     assert r.status_code == 200
-    assert await _audit(org_id) == []
+    assert await _audit(team_id) == []
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_update(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     member = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _join(org_id, member, role)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    await _join(team_id, member, role)
+    tag_id = await _tag(team_id)
 
     r = await _update(db_client, member, tag_id, name="Defect")
 
@@ -161,8 +161,8 @@ async def test_only_owners_may_update(db_client: AsyncClient, role: Role) -> Non
 async def test_a_foreign_tag_looks_the_same_as_a_missing_one(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
 
     foreign = await _update(db_client, outsider, tag_id, name="X")
     unknown = await _update(db_client, outsider, str(uuid.uuid4()), name="X")
@@ -187,8 +187,8 @@ async def test_a_foreign_tag_looks_the_same_as_a_missing_one(db_client: AsyncCli
 )
 async def test_bad_edits_are_422(db_client: AsyncClient, fields: dict[str, Any]) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    tag_id = await _tag(org_id)
+    team_id = await _create_team(db_client, owner)
+    tag_id = await _tag(team_id)
 
     r = await _update(db_client, owner, tag_id, **fields)
 

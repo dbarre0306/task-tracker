@@ -12,13 +12,15 @@ pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 TODAY = date(2027, 3, 15)
 
 
-async def _org_with_late_task(c: AsyncClient, owner: AuthedUser) -> str:
+async def _team_with_late_task(c: AsyncClient, owner: AuthedUser) -> str:
     slug = f"acme-{uuid.uuid4().hex[:6]}"
-    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=owner.headers)
-    org_id: str = r.json()["org"]["id"]
+    r = await c.post(
+        "/api/teams.create", json={"name": "Acme", "slug": slug}, headers=owner.headers
+    )
+    team_id: str = r.json()["team"]["id"]
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=owner.headers,
     )
     r = await c.post(
@@ -33,12 +35,12 @@ async def _org_with_late_task(c: AsyncClient, owner: AuthedUser) -> str:
         headers=owner.headers,
     )
     assert r.status_code == 200, r.text
-    return org_id
+    return team_id
 
 
-async def test_an_owner_sees_their_tasks_and_their_orgs(db_client: AsyncClient) -> None:
+async def test_an_owner_sees_their_tasks_and_their_teams(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _org_with_late_task(db_client, owner)
+    team_id = await _team_with_late_task(db_client, owner)
 
     r = await db_client.get(
         "/api/dashboard.get", params={"today": str(TODAY)}, headers=owner.headers
@@ -49,16 +51,16 @@ async def test_an_owner_sees_their_tasks_and_their_orgs(db_client: AsyncClient) 
     late = body["mine"]["overdue"]["tasks"][0]
     assert late["key"] == "API-1"
     assert late["project"] == {"key": "API", "name": "Public API"}
-    assert late["org"]["id"] == org_id
+    assert late["team"]["id"] == team_id
     assert late["assignee"]["id"] == str(owner.id)
     assert body["mine"]["overdue"]["total"] == 1
     assert body["mine"]["wip"][0]["wip_limit"] == 3
-    assert [o["id"] for o in body["owned"]["orgs"]] == [org_id]
+    assert [o["id"] for o in body["owned"]["teams"]] == [team_id]
     assert body["owned"]["pressing"]["tasks"][0]["key"] == "API-1"
     assert body["owned"]["workload"][0]["overdue"] == 1
 
 
-async def test_someone_in_no_org_has_an_empty_dashboard(db_client: AsyncClient) -> None:
+async def test_someone_in_no_team_has_an_empty_dashboard(db_client: AsyncClient) -> None:
     user = await register_and_login(db_client)
 
     r = await db_client.get(
@@ -70,14 +72,14 @@ async def test_someone_in_no_org_has_an_empty_dashboard(db_client: AsyncClient) 
     assert r.json()["owned"] is None
 
 
-async def test_an_org_the_caller_is_not_in_is_not_found(db_client: AsyncClient) -> None:
+async def test_a_team_the_caller_is_not_in_is_not_found(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _org_with_late_task(db_client, owner)
+    team_id = await _team_with_late_task(db_client, owner)
     stranger = await register_and_login(db_client)
 
     r = await db_client.get(
         "/api/dashboard.get",
-        params={"today": str(TODAY), "org_id": org_id},
+        params={"today": str(TODAY), "team_id": team_id},
         headers=stranger.headers,
     )
 
@@ -86,11 +88,11 @@ async def test_an_org_the_caller_is_not_in_is_not_found(db_client: AsyncClient) 
 
 async def test_a_contributor_gets_no_owner_sections(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _org_with_late_task(db_client, owner)
+    team_id = await _team_with_late_task(db_client, owner)
     member = await register_and_login(db_client)
     r = await db_client.post(
-        "/api/orgs.addMember",
-        json={"org_id": org_id, "user_id": str(member.id), "role": Role.CONTRIBUTOR.value},
+        "/api/teams.addMember",
+        json={"team_id": team_id, "user_id": str(member.id), "role": Role.CONTRIBUTOR.value},
         headers=owner.headers,
     )
     assert r.status_code == 200, r.text

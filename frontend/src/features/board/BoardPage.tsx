@@ -39,7 +39,7 @@ export function BoardPage() {
   return <ProjectGate render={(props) => <Board {...props} />} />
 }
 
-function Board({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps) {
+function Board({ teamId, teamSlug, project, canWrite, isOwner }: ProjectPageProps) {
   useRememberTaskView('board')
   // How many cards each column shows; "Show more" raises one column's limit.
   const [limits, setLimits] = useState(FIRST_PAGE)
@@ -57,9 +57,9 @@ function Board({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps)
   const draggingRef = useRef<Columns | null>(null)
   // The card whose last move the server refused; marked until its error toast is closed.
   const [refusedId, setRefusedId] = useState<string | null>(null)
-  const projectPath = `/orgs/${orgSlug}/projects/${project.key}`
+  const projectPath = `/teams/${teamSlug}/projects/${project.key}`
   const boardPath = `${projectPath}/board`
-  const context: TasksOutletContext = { orgId, listPath: boardPath, canWrite, isOwner }
+  const context: TasksOutletContext = { teamId, listPath: boardPath, canWrite, isOwner }
 
   const cards = data?.tasks ?? []
   const byId = new Map(cards.map((c) => [c.id, c]))
@@ -177,7 +177,7 @@ function Board({ orgId, orgSlug, project, canWrite, isOwner }: ProjectPageProps)
       )}
       <CreateTaskDialog
         open={creating}
-        orgId={orgId}
+        teamId={teamId}
         projectId={project.id}
         onOpenChange={setCreating}
       />

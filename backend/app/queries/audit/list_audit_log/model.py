@@ -10,7 +10,7 @@ from typing import Any, Protocol
 class EntityType(StrEnum):
     """The kinds of things the writing slices audit: what `audit.list` can filter on."""
 
-    ORGANIZATION = "organization"
+    TEAM = "team"
     MEMBERSHIP = "membership"
     PROJECT = "project"
     TASK = "task"
@@ -40,7 +40,7 @@ class AuditItem:
 
 @dataclass(frozen=True)
 class AuditFilter:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     entity_type: EntityType | None = None
     actor_id: uuid.UUID | None = None
 
@@ -49,6 +49,6 @@ class AuditLogQuery(Protocol):
     async def page(
         self, where: AuditFilter, *, limit: int, cursor: str | None
     ) -> tuple[list[AuditItem], str]:
-        """One page of the org's entries matching `where`, newest first (the id breaks ties),
+        """One page of the team's entries matching `where`, newest first (the id breaks ties),
         and an opaque cursor for the next page, `""` on the last."""
         ...

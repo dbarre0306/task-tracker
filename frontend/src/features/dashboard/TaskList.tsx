@@ -14,8 +14,8 @@ interface Props {
   empty: string
   /** Show who each task is assigned to (the owner lists). */
   showAssignee?: boolean
-  /** Show each task's org (when more than one is in view). */
-  showOrg?: boolean
+  /** Show each task's team (when more than one is in view). */
+  showTeam?: boolean
   /** Show each task's status (lists that mix to-do and in-progress). */
   showStatus?: boolean
   /** h3 inside the owner sections, which have their own h2. */
@@ -54,14 +54,14 @@ function TaskRow({
   task,
   today,
   showAssignee,
-  showOrg,
+  showTeam,
   showStatus,
 }: Props & { task: DashboardTaskOut }) {
   const due = duePhrase(task.due_date, today)
   const late = isLate(task.due_date, today)
-  // Opens over the dashboard, keeping its org filter for when the sheet closes.
+  // Opens over the dashboard, keeping its team filter for when the sheet closes.
   const { search } = useLocation()
-  const to = `/tasks/${task.org.slug}/${task.key}${search}`
+  const to = `/tasks/${task.team.slug}/${task.key}${search}`
   return (
     <li className="flex gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-muted/40">
       <KeyStamp projectKey={task.project.key} size="sm" className="mt-px" />
@@ -99,7 +99,7 @@ function TaskRow({
             </span>
           )}
           <span className="truncate">
-            {showOrg ? `${task.project.name}, ${task.org.name}` : task.project.name}
+            {showTeam ? `${task.project.name}, ${task.team.name}` : task.project.name}
           </span>
         </div>
       </div>

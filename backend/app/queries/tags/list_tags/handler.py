@@ -9,7 +9,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class ListTags:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     search: str
     active: ActiveFilter
     sort: TagSort
@@ -24,13 +24,13 @@ class TagPage:
 
 
 async def handle(cmd: ListTags, actor: Actor, uow: ListTagsUnitOfWork) -> TagPage:
-    """The org's first `limit` tags that match the search and state, in order.
+    """The team's first `limit` tags that match the search and state, in order.
 
-    Anyone in the org may list. `has_more` says whether more tags follow.
+    Anyone in the team may list. `has_more` says whether more tags follow.
     """
-    await uow.authorize(actor, Action.ORG_READ, org_id=cmd.org_id)
-    tags, has_more = await uow.tag_list.list_for_org(
-        cmd.org_id,
+    await uow.authorize(actor, Action.TEAM_READ, team_id=cmd.team_id)
+    tags, has_more = await uow.tag_list.list_for_team(
+        cmd.team_id,
         text=cmd.search,
         active=cmd.active,
         sort=cmd.sort,

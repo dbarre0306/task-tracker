@@ -2,11 +2,11 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import {
-  useOrgsChangeMemberRoleMutation,
-  useOrgsListMembersQuery,
-  useOrgsListQuery,
-  useOrgsRemoveMemberMutation,
-  useOrgsSetMemberWipLimitMutation,
+  useTeamsChangeMemberRoleMutation,
+  useTeamsListMembersQuery,
+  useTeamsListQuery,
+  useTeamsRemoveMemberMutation,
+  useTeamsSetMemberWipLimitMutation,
 } from '@/api/enhanced'
 import { DataTable, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -23,47 +23,47 @@ import { ROLES } from './schemas'
 import { WipLimitField } from './WipLimitField'
 
 export function MembersPage() {
-  const { orgSlug } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  if (org) {
-    return org.role === 'owner' ? (
-      <MembersTable orgId={org.id} orgName={org.name} />
+  if (team) {
+    return team.role === 'owner' ? (
+      <MembersTable teamId={team.id} teamName={team.name} />
     ) : (
-      <NotAvailable orgSlug={org.slug} />
+      <NotAvailable teamSlug={team.slug} />
     )
   }
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
   return <NotFoundPage />
 }
 
-function NotAvailable({ orgSlug }: { orgSlug: string }) {
+function NotAvailable({ teamSlug }: { teamSlug: string }) {
   return (
     <section className="space-y-6">
       <PageHeader
         title="Members not available"
-        description="Only organization owners can manage members."
+        description="Only team owners can manage members."
       />
-      <Button variant="outline" render={<Link to={`/orgs/${orgSlug}`} />}>
-        Back to organization
+      <Button variant="outline" render={<Link to={`/teams/${teamSlug}`} />}>
+        Back to team
       </Button>
     </section>
   )
 }
 
-function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
-  const { data, isLoading, isError } = useOrgsListMembersQuery({ orgId })
-  const [changeRole] = useOrgsChangeMemberRoleMutation()
-  const [removeMember] = useOrgsRemoveMemberMutation()
-  const [setWipLimit] = useOrgsSetMemberWipLimitMutation()
+function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }) {
+  const { data, isLoading, isError } = useTeamsListMembersQuery({ teamId })
+  const [changeRole] = useTeamsChangeMemberRoleMutation()
+  const [removeMember] = useTeamsRemoveMemberMutation()
+  const [setWipLimit] = useTeamsSetMemberWipLimitMutation()
   const [actionError, setActionError] = useState<string | null>(null)
   const [pendingRemoval, setPendingRemoval] = useState<MemberOut | null>(null)
 
@@ -71,7 +71,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
     setActionError(null)
     try {
       await changeRole({
-        orgsChangeMemberRoleRequest: { org_id: orgId, user_id: userId, role },
+        teamsChangeMemberRoleRequest: { team_id: teamId, user_id: userId, role },
       }).unwrap()
     } catch (err) {
       setActionError(memberActionMessage(apiError(err).code))
@@ -82,7 +82,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
     setActionError(null)
     try {
       await setWipLimit({
-        orgsSetMemberWipLimitRequest: { org_id: orgId, user_id: userId, wip_limit: wipLimit },
+        teamsSetMemberWipLimitRequest: { team_id: teamId, user_id: userId, wip_limit: wipLimit },
       }).unwrap()
       return true
     } catch (err) {
@@ -97,7 +97,9 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
     setPendingRemoval(null)
     setActionError(null)
     try {
-      await removeMember({ orgsRemoveMemberRequest: { org_id: orgId, user_id: userId } }).unwrap()
+      await removeMember({
+        teamsRemoveMemberRequest: { team_id: teamId, user_id: userId },
+      }).unwrap()
     } catch (err) {
       setActionError(memberActionMessage(apiError(err).code))
     }
@@ -109,8 +111,8 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
     <section className="space-y-6">
       <PageHeader
         title="Members"
-        description={`People in ${orgName}, their roles and their WIP limits.`}
-        actions={<AddMemberDialog orgId={orgId} orgName={orgName} />}
+        description={`People in ${teamName}, their roles and their WIP limits.`}
+        actions={<AddMemberDialog teamId={teamId} teamName={teamName} />}
       />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
@@ -197,7 +199,7 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
       )}
       <RemoveMemberDialog
         memberName={pendingRemoval?.full_name ?? null}
-        orgName={orgName}
+        teamName={teamName}
         onConfirm={() => void confirmRemoval()}
         onCancel={() => setPendingRemoval(null)}
       />
@@ -207,13 +209,13 @@ function MembersTable({ orgId, orgName }: { orgId: string; orgName: string }) {
 
 const SOLE_OWNER_NOTE_ID = 'sole-owner-note'
 
-/** The user id of the org's only owner, or null when there are several (or none). */
+/** The user id of the team's only owner, or null when there are several (or none). */
 function findSoleOwnerId(members: MemberOut[]): string | null {
   const owners = members.filter((m) => m.role === 'owner')
   return owners.length === 1 ? owners[0].user_id : null
 }
 
 function memberActionMessage(code: string | undefined): string {
-  if (code === 'last_owner') return 'An organization needs at least one owner.'
+  if (code === 'last_owner') return 'A team needs at least one owner.'
   return 'Could not update the member. Please try again.'
 }

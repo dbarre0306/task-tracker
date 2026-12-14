@@ -24,7 +24,7 @@ async def audit_list(
     actor: Actor = Depends(current_actor),
 ) -> AuditListResponse:
     cmd = handler.ListAuditLog(
-        params.org_id, params.entity_type, params.actor_id, params.cursor, params.limit
+        params.team_id, params.entity_type, params.actor_id, params.cursor, params.limit
     )
     page = await handler.handle(cmd, actor, uow)
     return AuditListResponse(

@@ -14,40 +14,40 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_project(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_project(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert r.status_code == 200
     return str(r.json()["project"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
 async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, dict[str, Any]]:
-    """An owner, their org's id, and a fresh task ("Fix", version 1) in its project."""
+    """An owner, their team's id, and a fresh task ("Fix", version 1) in its project."""
     owner = await register_and_login(c)
-    org_id = await _create_org(c, owner)
-    project_id = await _create_project(c, owner, org_id)
+    team_id = await _create_team(c, owner)
+    project_id = await _create_project(c, owner, team_id)
     r = await c.post(
         "/api/tasks.create", json={"project_id": project_id, "title": "Fix"}, headers=owner.headers
     )
     assert r.status_code == 200
-    return owner, org_id, r.json()["task"]
+    return owner, team_id, r.json()["task"]
 
 
 async def _update(c: AsyncClient, user: AuthedUser, task_id: str, **args: object) -> Response:
@@ -153,9 +153,9 @@ async def test_null_clears_assignee_and_due_date_but_is_refused_for_the_title(
 
 
 async def test_viewer_is_refused_and_the_task_stays(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
+    owner, team_id, task = await _setup(db_client)
     viewer = await register_and_login(db_client)
-    await _join(org_id, viewer, Role.VIEWER)
+    await _join(team_id, viewer, Role.VIEWER)
 
     r = await _update(db_client, viewer, task["id"], version=1, title="Mine")
 
@@ -165,9 +165,9 @@ async def test_viewer_is_refused_and_the_task_stays(db_client: AsyncClient) -> N
 
 
 async def test_assigning_a_viewer_is_refused(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
+    owner, team_id, task = await _setup(db_client)
     viewer = await register_and_login(db_client)
-    await _join(org_id, viewer, Role.VIEWER)
+    await _join(team_id, viewer, Role.VIEWER)
 
     r = await _update(db_client, owner, task["id"], version=1, assignee_id=str(viewer.id))
 
@@ -216,15 +216,15 @@ async def _deliveries() -> list[tuple[str, dict[str, Any]]]:
         return [(e, p) for e, p in rows]
 
 
-async def _task_audit(org_id: str) -> list[tuple[str, str, dict[str, Any]]]:
-    """The org's task audit entries as (action, actor_id, changes), oldest first."""
+async def _task_audit(team_id: str) -> list[tuple[str, str, dict[str, Any]]]:
+    """The team's task audit entries as (action, actor_id, changes), oldest first."""
     async with get_sessionmaker()() as session:
         rows = await session.execute(
             text(
                 "SELECT action, actor_id, changes FROM audit_log"
-                " WHERE org_id = :o AND entity_type = 'task' ORDER BY created_at, id"
+                " WHERE team_id = :o AND entity_type = 'task' ORDER BY created_at, id"
             ),
-            {"o": org_id},
+            {"o": team_id},
         )
         return [(a, str(actor), changes) for a, actor, changes in rows]
 
@@ -232,16 +232,16 @@ async def _task_audit(org_id: str) -> list[tuple[str, str, dict[str, Any]]]:
 async def test_an_update_is_audited_and_queued_but_a_conflict_leaves_no_trace(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, task = await _setup(db_client)
+    owner, team_id, task = await _setup(db_client)
     async with get_sessionmaker()() as session:
-        await insert_webhook(session, uuid.UUID(org_id), ["task.updated"])
+        await insert_webhook(session, uuid.UUID(team_id), ["task.updated"])
         await commit_session(session)
 
     await _update(db_client, owner, task["id"], version=1, title="Fix login")
     conflict = await _update(db_client, owner, task["id"], version=1, title="Lost")
 
     assert conflict.status_code == 409
-    audit = await _task_audit(org_id)
+    audit = await _task_audit(team_id)
     assert [(a, actor) for a, actor, _ in audit] == [
         ("task.created", str(owner.id)),
         ("task.updated", str(owner.id)),

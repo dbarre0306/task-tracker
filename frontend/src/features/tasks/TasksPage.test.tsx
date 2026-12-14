@@ -15,7 +15,7 @@ const api = {
   id: '00000000-0000-4000-8000-000000000101',
   key: 'API',
   name: 'Public API',
-  org_id: acme.id,
+  team_id: acme.id,
 }
 const ada = {
   user_id: '00000000-0000-4000-8000-000000000001',
@@ -51,17 +51,17 @@ const task = (n: number, over: object = {}) => ({
 const page = (tasks: unknown[], hasMore = false) => ({ ok: true, tasks, has_more: hasMore })
 
 const base = (role = 'owner') => [
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: [{ ...acme, role }], response_metadata: {} }),
   ),
   http.get('/api/projects.get', () => HttpResponse.json({ ok: true, project: api })),
-  http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada, vic] })),
+  http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada, vic] })),
 ]
 
 const reject = (status: number, error: string, details: unknown = null) =>
   HttpResponse.json({ ok: false, error, message: 'x', details }, { status })
 
-const url = '/orgs/acme/projects/API/tasks'
+const url = '/teams/acme/projects/API/tasks'
 
 describe('TasksPage', () => {
   it("shows each task's tags under its title", async () => {
@@ -198,7 +198,7 @@ describe('TasksPage', () => {
       ...base(),
       http.get('/api/tasks.list', () => HttpResponse.json(page([task(1)]))),
     )
-    const { router } = renderApp(['/orgs/acme/projects/API'])
+    const { router } = renderApp(['/teams/acme/projects/API'])
     expect(await screen.findByRole('link', { name: 'API-1' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(url)
   })
@@ -208,7 +208,7 @@ describe('TasksPage', () => {
       http.get('/api/projects.get', () => reject(404, 'not_found')),
       ...base(),
     )
-    renderApp(['/orgs/acme/projects/GONE'])
+    renderApp(['/teams/acme/projects/GONE'])
     expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   })
 
@@ -398,7 +398,7 @@ describe('TasksPage', () => {
       ])
     })
 
-    it('offers every member of the organization as an assignee, viewers too', async () => {
+    it('offers every member of the team as an assignee, viewers too', async () => {
       asked()
       renderApp([url])
       const select = await screen.findByLabelText('Filter by assignee')
@@ -536,16 +536,16 @@ describe('TasksPage', () => {
     const BUG = '00000000-0000-4000-8000-0000000003b1'
     const UI = '00000000-0000-4000-8000-0000000003c1'
     const OLD = '00000000-0000-4000-8000-0000000003d1'
-    const orgTags = [
-      { id: BUG, org_id: acme.id, name: 'Bug', color: 'red', is_active: true },
-      { id: OLD, org_id: acme.id, name: 'Old', color: 'gray', is_active: false },
-      { id: UI, org_id: acme.id, name: 'UI', color: 'blue', is_active: true },
+    const teamTags = [
+      { id: BUG, team_id: acme.id, name: 'Bug', color: 'red', is_active: true },
+      { id: OLD, team_id: acme.id, name: 'Old', color: 'gray', is_active: false },
+      { id: UI, team_id: acme.id, name: 'UI', color: 'blue', is_active: true },
     ]
     const asked = () => {
       const calls: URLSearchParams[] = []
       server.use(
         http.get('/api/tags.list', () =>
-          HttpResponse.json({ ok: true, tags: orgTags, has_more: false }),
+          HttpResponse.json({ ok: true, tags: teamTags, has_more: false }),
         ),
         http.get('/api/tasks.list', ({ request }) => {
           calls.push(new URL(request.url).searchParams)
@@ -557,7 +557,7 @@ describe('TasksPage', () => {
     }
     const tagMenuButton = () => screen.getByRole('button', { name: /^filter by tag/i })
 
-    it("lists the org's tags, inactive ones too, and sends each picked tag", async () => {
+    it("lists the team's tags, inactive ones too, and sends each picked tag", async () => {
       const calls = asked()
       const { router } = renderApp([url])
       const u = userEvent.setup()
@@ -810,7 +810,7 @@ describe('TasksPage', () => {
         http.get('/api/tasks.list', () => HttpResponse.json(page([task(7)]))),
         http.get('/api/tasks.getByKey', ({ request }) => {
           const q = new URL(request.url).searchParams
-          expect(q.get('org_id')).toBe(acme.id)
+          expect(q.get('team_id')).toBe(acme.id)
           expect(q.get('key')).toBe('API-7')
           return HttpResponse.json({
             ok: true,

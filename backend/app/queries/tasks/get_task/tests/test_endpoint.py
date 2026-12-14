@@ -11,27 +11,27 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_project(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_project(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert r.status_code == 200
     return str(r.json()["project"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -56,8 +56,8 @@ async def test_every_member_opens_a_task_with_all_its_details(
     db_client: AsyncClient, role: Role
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    project_id = await _create_project(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    project_id = await _create_project(db_client, owner, team_id)
     task_id = await _create_task(
         db_client,
         owner,
@@ -70,7 +70,7 @@ async def test_every_member_opens_a_task_with_all_its_details(
     member = owner
     if role is not Role.OWNER:
         member = await register_and_login(db_client)
-        await _join(org_id, member, role)
+        await _join(team_id, member, role)
 
     r = await _get(db_client, member, task_id)
 
@@ -97,8 +97,8 @@ async def test_every_member_opens_a_task_with_all_its_details(
 
 async def test_an_unassigned_task_has_no_assignee(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
 
     r = await _get(db_client, owner, task_id)
 
@@ -114,13 +114,13 @@ async def test_unknown_task_is_not_found(db_client: AsyncClient) -> None:
     assert r.json()["error"] == "not_found"
 
 
-async def test_task_of_another_org_is_the_same_not_found_as_an_unknown_one(
+async def test_task_of_another_team_is_the_same_not_found_as_an_unknown_one(
     db_client: AsyncClient,
 ) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
 
     foreign = await _get(db_client, outsider, task_id)
     unknown = await _get(db_client, outsider, str(uuid.uuid4()))
@@ -131,10 +131,10 @@ async def test_task_of_another_org_is_the_same_not_found_as_an_unknown_one(
 
 async def test_task_of_a_deleted_project_is_not_found(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
     deleted = await db_client.post(
-        "/api/projects.delete", json={"org_id": org_id, "key": "API"}, headers=owner.headers
+        "/api/projects.delete", json={"team_id": team_id, "key": "API"}, headers=owner.headers
     )
     assert deleted.status_code == 200
 
@@ -173,8 +173,8 @@ async def test_deleted_task_is_not_found_and_so_is_one_that_never_existed(
     db_client: AsyncClient,
 ) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
     assert (await _get(db_client, owner, task_id)).status_code == 200
     deleted = await db_client.post(
         "/api/tasks.delete", json={"task_id": task_id}, headers=owner.headers
@@ -190,13 +190,13 @@ async def test_deleted_task_is_not_found_and_so_is_one_that_never_existed(
 
 async def test_shows_the_tags_set_on_the_task(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, org_id))
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, await _create_project(db_client, owner, team_id))
     created = [
         (
             await db_client.post(
                 "/api/tags.create",
-                json={"org_id": org_id, "name": name, "color": color},
+                json={"team_id": team_id, "name": name, "color": color},
                 headers=owner.headers,
             )
         ).json()["tag"]

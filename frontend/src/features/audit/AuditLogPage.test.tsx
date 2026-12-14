@@ -6,20 +6,20 @@ import type { AuditEntryOut } from '@/api/generated'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const ada = { user_id: '00000000-0000-4000-8000-0000000000a1', full_name: 'Ada Lovelace' }
 const grace = { user_id: '00000000-0000-4000-8000-0000000000a2', full_name: 'Grace Hopper' }
 
-const orgsAs = (role: string) =>
-  http.get('/api/orgs.list', () =>
+const teamsAs = (role: string) =>
+  http.get('/api/teams.list', () =>
     HttpResponse.json({
       ok: true,
-      orgs: [{ id: orgId, name: 'Acme', slug: 'acme', role }],
+      teams: [{ id: teamId, name: 'Acme', slug: 'acme', role }],
       response_metadata: {},
     }),
   )
 
-const members = http.get('/api/orgs.listMembers', () =>
+const members = http.get('/api/teams.listMembers', () =>
   HttpResponse.json({
     ok: true,
     members: [ada, grace].map((m) => ({ ...m, email: 'x@y.z', role: 'owner', wip_limit: null })),
@@ -58,14 +58,14 @@ function auditList(pages: Record<string, { entries: AuditEntryOut[]; next?: stri
 
 describe('AuditLogPage', () => {
   it('shows a title edit with who made it, and its old and new title when expanded', async () => {
-    server.use(orgsAs('owner'), members)
+    server.use(teamsAs('owner'), members)
     const requests = auditList({ '': { entries: [entry()] } })
-    renderApp(['/orgs/acme/audit-log'])
+    renderApp(['/teams/acme/audit-log'])
 
     const row = within(await screen.findByRole('row', { name: /Edited a task/ }))
     expect(row.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(row.getByText('API-1')).toBeInTheDocument()
-    expect(Object.fromEntries(requests[0])).toEqual({ org_id: orgId, limit: '25', cursor: '' })
+    expect(Object.fromEntries(requests[0])).toEqual({ team_id: teamId, limit: '25', cursor: '' })
 
     const u = userEvent.setup()
     await u.click(row.getByRole('button', { name: 'Show changes: Edited a task API-1' }))
@@ -77,12 +77,12 @@ describe('AuditLogPage', () => {
   })
 
   it('names members and people in changes from the member list', async () => {
-    server.use(orgsAs('owner'), members)
+    server.use(teamsAs('owner'), members)
     auditList({
       '': {
         entries: [
           entry({
-            action: 'org.member_role_changed',
+            action: 'team.member_role_changed',
             entity_type: 'membership',
             changes: {
               user_id: grace.user_id,
@@ -91,7 +91,7 @@ describe('AuditLogPage', () => {
             },
           }),
           entry({
-            action: 'org.member_removed',
+            action: 'team.member_removed',
             entity_type: 'membership',
             changes: { user_id: 'gone', before: { role: 'viewer' } },
           }),
@@ -105,7 +105,7 @@ describe('AuditLogPage', () => {
         ],
       },
     })
-    renderApp(['/orgs/acme/audit-log'])
+    renderApp(['/teams/acme/audit-log'])
 
     expect(
       await screen.findByRole('row', { name: /Changed a member's role Grace Hopper/ }),
@@ -121,12 +121,12 @@ describe('AuditLogPage', () => {
   })
 
   it('loads more entries below the ones already shown', async () => {
-    server.use(orgsAs('owner'), members)
+    server.use(teamsAs('owner'), members)
     const requests = auditList({
       '': { entries: [entry({ changes: { key: 'API-1' } })], next: 'c2' },
       c2: { entries: [entry({ changes: { key: 'API-2' } })] },
     })
-    renderApp(['/orgs/acme/audit-log'])
+    renderApp(['/teams/acme/audit-log'])
 
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: 'Load more' }))
@@ -138,9 +138,9 @@ describe('AuditLogPage', () => {
   })
 
   it('filters by kind and person, starting again from the first page', async () => {
-    server.use(orgsAs('owner'), members)
+    server.use(teamsAs('owner'), members)
     const requests = auditList({ '': { entries: [entry()], next: 'c2' }, c2: { entries: [] } })
-    renderApp(['/orgs/acme/audit-log'])
+    renderApp(['/teams/acme/audit-log'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: 'Load more' }))
     await waitFor(() => expect(requests.at(-1)!.get('cursor')).toBe('c2'))
@@ -153,7 +153,7 @@ describe('AuditLogPage', () => {
 
     await waitFor(() =>
       expect(Object.fromEntries(requests.at(-1)!)).toEqual({
-        org_id: orgId,
+        team_id: teamId,
         limit: '25',
         cursor: '',
         entity_type: 'tag',
@@ -165,17 +165,17 @@ describe('AuditLogPage', () => {
   })
 
   it('says when nothing matches', async () => {
-    server.use(orgsAs('owner'), members)
+    server.use(teamsAs('owner'), members)
     auditList({})
-    renderApp(['/orgs/acme/audit-log?type=webhook'])
+    renderApp(['/teams/acme/audit-log?type=webhook'])
 
     expect(await screen.findByText('Nothing recorded yet for these filters.')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Filter by kind' })).toHaveValue('webhook')
   })
 
   it('is not available to a non-owner', async () => {
-    server.use(orgsAs('contributor'))
-    renderApp(['/orgs/acme/audit-log'])
+    server.use(teamsAs('contributor'))
+    renderApp(['/teams/acme/audit-log'])
 
     expect(
       await screen.findByRole('heading', { name: 'Audit log not available' }),

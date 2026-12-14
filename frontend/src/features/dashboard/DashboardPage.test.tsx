@@ -6,19 +6,19 @@ import type {
   DashboardGetResponse,
   DashboardTaskListOut,
   DashboardTaskOut,
-  OrgOut,
+  TeamOut,
 } from '@/api/generated'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { localToday } from './dashboardModel'
 
-const acme: OrgOut = {
+const acme: TeamOut = {
   id: '00000000-0000-4000-8000-000000000010',
   name: 'Acme',
   slug: 'acme',
   role: 'owner',
 }
-const beta: OrgOut = {
+const beta: TeamOut = {
   id: '00000000-0000-4000-8000-000000000011',
   name: 'Beta',
   slug: 'beta',
@@ -41,7 +41,7 @@ function task(key: string, title: string, extra: Partial<DashboardTaskOut> = {})
     priority: 'medium',
     due_date: null,
     project: { key: key.split('-')[0], name: 'Public API' },
-    org: { id: acme.id, name: acme.name, slug: acme.slug },
+    team: { id: acme.id, name: acme.name, slug: acme.slug },
     assignee: { id: 'me', name: 'Ada Lovelace' },
     ...extra,
   }
@@ -61,7 +61,7 @@ function dashboard(extra: Partial<DashboardGetResponse> = {}): DashboardGetRespo
       due_soon: list(task('API-2', 'Ship docs', { due_date: day(1) })),
       in_progress: { tasks: [task('API-3', 'Refactor', { status: 'in_progress' })], total: 4 },
       up_next: none,
-      wip: [{ org: { id: acme.id, name: 'Acme', slug: 'acme' }, in_progress: 3, wip_limit: 3 }],
+      wip: [{ team: { id: acme.id, name: 'Acme', slug: 'acme' }, in_progress: 3, wip_limit: 3 }],
       due_days: [{ day: day(1), count: 1 }],
     },
     owned: null,
@@ -69,11 +69,13 @@ function dashboard(extra: Partial<DashboardGetResponse> = {}): DashboardGetRespo
   }
 }
 
-/** Serve the orgs and the dashboard, remembering each dashboard request's arguments. */
-function serve(orgs: OrgOut[], body: DashboardGetResponse = dashboard()) {
+/** Serve the teams and the dashboard, remembering each dashboard request's arguments. */
+function serve(teams: TeamOut[], body: DashboardGetResponse = dashboard()) {
   const asked: URLSearchParams[] = []
   server.use(
-    http.get('/api/orgs.list', () => HttpResponse.json({ ok: true, orgs, response_metadata: {} })),
+    http.get('/api/teams.list', () =>
+      HttpResponse.json({ ok: true, teams, response_metadata: {} }),
+    ),
     http.get('/api/dashboard.get', ({ request }) => {
       asked.push(new URL(request.url).searchParams)
       return HttpResponse.json(body)
@@ -105,7 +107,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Nothing waiting to be started.')).toBeInTheDocument()
     expect(screen.getByText('3 of 3')).toBeInTheDocument()
     expect(asked[0].get('today')).toBe(localToday())
-    expect(asked[0].has('org_id')).toBe(false)
+    expect(asked[0].has('team_id')).toBe(false)
   })
 
   it('marks due days on the strip, with what is late before today', async () => {
@@ -124,19 +126,19 @@ describe('DashboardPage', () => {
     expect(await screen.findByText(/Nothing is assigned to you/)).toBeInTheDocument()
   })
 
-  it('narrows to one org, kept in the address', async () => {
+  it('narrows to one team, kept in the address', async () => {
     const asked = serve([acme, beta])
     const { router } = renderApp(['/'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: 'Beta' }))
 
-    await waitFor(() => expect(router.state.location.search).toBe('?org=beta'))
-    await waitFor(() => expect(asked.at(-1)?.get('org_id')).toBe(beta.id))
+    await waitFor(() => expect(router.state.location.search).toBe('?team=beta'))
+    await waitFor(() => expect(asked.at(-1)?.get('team_id')).toBe(beta.id))
     expect(screen.getByRole('button', { name: 'Beta' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('opens a task as a sheet over the dashboard, and closing it keeps the org filter', async () => {
+  it('opens a task as a sheet over the dashboard, and closing it keeps the team filter', async () => {
     serve([acme, beta])
     const getByKey: URLSearchParams[] = []
     server.use(
@@ -147,25 +149,25 @@ describe('DashboardPage', () => {
         return HttpResponse.json({ ok: true, task: { ...t, ...rest, version: 1, tags: [] } })
       }),
     )
-    const { router } = renderApp(['/?org=acme'])
+    const { router } = renderApp(['/?team=acme'])
     const u = userEvent.setup()
 
     const overdue = await screen.findByRole('region', { name: /^Overdue/ })
     const link = within(overdue).getByRole('link', { name: /API-1 Fix login/ })
-    expect(link).toHaveAttribute('href', '/tasks/acme/API-1?org=acme')
+    expect(link).toHaveAttribute('href', '/tasks/acme/API-1?team=acme')
     await u.click(link)
 
     const sheet = await screen.findByRole('dialog', { name: 'Fix login' })
-    expect(getByKey[0].get('org_id')).toBe(acme.id)
+    expect(getByKey[0].get('team_id')).toBe(acme.id)
     expect(
       screen.getByRole('heading', { level: 1, name: 'Dashboard', hidden: true }),
     ).toBeInTheDocument()
     await u.click(within(sheet).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(router.state.location.search).toBe('?org=acme')
+    expect(router.state.location.search).toBe('?team=acme')
   })
 
-  it('opens nothing for a task in an org the user is not in', async () => {
+  it('opens nothing for a task in a team the user is not in', async () => {
     serve([acme])
     renderApp(['/tasks/zeta/ZZ-1'])
     expect(await screen.findByText(/^You have/)).toBeInTheDocument()
@@ -177,12 +179,12 @@ describe('DashboardPage', () => {
       [acme],
       dashboard({
         owned: {
-          orgs: [{ id: acme.id, name: 'Acme', slug: 'acme' }],
+          teams: [{ id: acme.id, name: 'Acme', slug: 'acme' }],
           overdue: list(task('API-7', 'Rotate keys', { due_date: day(-9) })),
           pressing: list(task('API-8', 'Outage', { priority: 'urgent', assignee: null })),
           workload: [
             {
-              org: { id: acme.id, name: 'Acme', slug: 'acme' },
+              team: { id: acme.id, name: 'Acme', slug: 'acme' },
               user: { id: 'u1', name: 'Grace Hopper' },
               open: 5,
               in_progress: 1,
@@ -203,7 +205,7 @@ describe('DashboardPage', () => {
     expect(within(row).getByText('2')).toBeInTheDocument()
   })
 
-  it('has no owner sections for someone who owns no org', async () => {
+  it('has no owner sections for someone who owns no team', async () => {
     serve([beta])
     renderApp(['/'])
     await screen.findByText(/^You have/)

@@ -29,15 +29,15 @@ const task7 = {
   tags: [],
 }
 
-/** The org (with the user in `role`), the project, an empty list and the task behind the sheet. */
+/** The team (with the user in `role`), the project, an empty list and the task behind the sheet. */
 const backend = (role = 'owner') => [
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: [{ ...acme, role }], response_metadata: {} }),
   ),
   http.get('/api/projects.get', () =>
-    HttpResponse.json({ ok: true, project: { ...api, org_id: acme.id } }),
+    HttpResponse.json({ ok: true, project: { ...api, team_id: acme.id } }),
   ),
-  http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
+  http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [ada] })),
   http.get('/api/tasks.list', () => HttpResponse.json({ ok: true, tasks: [], has_more: false })),
   http.get('/api/tasks.getByKey', () => HttpResponse.json({ ok: true, task: task7 })),
 ]
@@ -69,7 +69,7 @@ function acceptComments() {
 async function openComposer(role = 'owner') {
   server.use(...backend(role))
   const u = userEvent.setup()
-  renderApp(['/orgs/acme/projects/API/tasks/API-7'])
+  renderApp(['/teams/acme/projects/API/tasks/API-7'])
   const sheet = within(await screen.findByRole('dialog'))
   const box = await sheet.findByRole('textbox', { name: 'Add a comment' })
   return { u, sheet, box }
@@ -127,7 +127,7 @@ describe('commenting on a task in its sheet', () => {
     server.use(
       http.post('/api/comments.add', () =>
         HttpResponse.json(
-          { ok: false, error: 'not_found', message: 'Organization not found.' },
+          { ok: false, error: 'not_found', message: 'Team not found.' },
           { status: 404 },
         ),
       ),

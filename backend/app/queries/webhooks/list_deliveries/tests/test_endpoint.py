@@ -14,18 +14,18 @@ pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 URL = "https://hooks.example.com/tracker"
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _register(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _register(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     r = await c.post(
         "/api/webhooks.register",
-        json={"org_id": org_id, "url": URL, "events": ["task.created"]},
+        json={"team_id": team_id, "url": URL, "events": ["task.created"]},
         headers=user.headers,
     )
     assert r.status_code == 200
@@ -51,8 +51,8 @@ async def _deliveries(c: AsyncClient, user: AuthedUser, **params: str | int) -> 
 
 async def test_owner_pages_through_deliveries_newest_first(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     await _queue(hook_id, 3)
 
     first = await _deliveries(db_client, owner, webhook_id=hook_id, limit=2)
@@ -80,8 +80,8 @@ async def test_owner_pages_through_deliveries_newest_first(db_client: AsyncClien
 
 async def test_an_invalid_cursor_is_409(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
 
     r = await _deliveries(db_client, owner, webhook_id=hook_id, cursor="garbage")
 
@@ -91,8 +91,8 @@ async def test_an_invalid_cursor_is_409(db_client: AsyncClient) -> None:
 
 async def test_a_deleted_webhooks_history_is_still_readable(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     await _queue(hook_id, 1)
     await db_client.post(
         "/api/webhooks.delete", json={"webhook_id": hook_id}, headers=owner.headers
@@ -105,11 +105,11 @@ async def test_a_deleted_webhooks_history_is_still_readable(db_client: AsyncClie
     assert (delivery["status"], delivery["last_error"]) == ("failed", "webhook deleted")
 
 
-async def test_another_orgs_webhook_is_404(db_client: AsyncClient) -> None:
+async def test_another_teams_webhook_is_404(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
 
     foreign = await _deliveries(db_client, outsider, webhook_id=hook_id)
     unknown = await _deliveries(db_client, outsider, webhook_id=str(uuid.uuid4()))
@@ -121,10 +121,10 @@ async def test_another_orgs_webhook_is_404(db_client: AsyncClient) -> None:
 async def test_a_viewer_is_refused(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     async with get_sessionmaker()() as session:
-        await insert_membership(session, viewer.id, uuid.UUID(org_id), Role.VIEWER)
+        await insert_membership(session, viewer.id, uuid.UUID(team_id), Role.VIEWER)
         await commit_session(session)
 
     r = await _deliveries(db_client, viewer, webhook_id=hook_id)
@@ -134,8 +134,8 @@ async def test_a_viewer_is_refused(db_client: AsyncClient) -> None:
 
 async def test_limit_is_capped_at_100(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
 
     r = await _deliveries(db_client, owner, webhook_id=hook_id, limit=101)
 

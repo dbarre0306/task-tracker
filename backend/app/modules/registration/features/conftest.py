@@ -7,17 +7,17 @@ from sqlalchemy import text
 from app.persistence.session import commit_session, get_sessionmaker
 from tests.helpers.factories import TEST_WORKSPACE_ID
 
-_NEW_ORGS = "SELECT id FROM organizations WHERE workspace_id <> :test"
-_NEW_PROJECTS = f"SELECT id FROM projects WHERE org_id IN ({_NEW_ORGS})"
+_NEW_TEAMS = "SELECT id FROM teams WHERE workspace_id <> :test"
+_NEW_PROJECTS = f"SELECT id FROM projects WHERE team_id IN ({_NEW_TEAMS})"
 _NEW_USERS = "SELECT id FROM users WHERE workspace_id <> :test"
 
 # Children first, so no foreign key is left dangling.
 _PURGE = [
     f"DELETE FROM tasks WHERE project_id IN ({_NEW_PROJECTS})",
-    f"DELETE FROM projects WHERE org_id IN ({_NEW_ORGS})",
-    f"DELETE FROM audit_log WHERE org_id IN ({_NEW_ORGS})",
-    f"DELETE FROM memberships WHERE org_id IN ({_NEW_ORGS})",
-    "DELETE FROM organizations WHERE workspace_id <> :test",
+    f"DELETE FROM projects WHERE team_id IN ({_NEW_TEAMS})",
+    f"DELETE FROM audit_log WHERE team_id IN ({_NEW_TEAMS})",
+    f"DELETE FROM memberships WHERE team_id IN ({_NEW_TEAMS})",
+    "DELETE FROM teams WHERE workspace_id <> :test",
     f"DELETE FROM refresh_tokens WHERE user_id IN ({_NEW_USERS})",
     f"DELETE FROM password_credentials WHERE user_id IN ({_NEW_USERS})",
     "DELETE FROM users WHERE workspace_id <> :test",

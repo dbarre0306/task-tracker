@@ -10,7 +10,7 @@ class WorkspaceRepository(Protocol):
     async def get_by_slug(self, slug: str) -> Workspace | None: ...
 
     async def add(self, workspace: Workspace) -> None:
-        """Persist the workspace so users and orgs that belong to it can follow."""
+        """Persist the workspace so users and teams that belong to it can follow."""
         ...
 
     async def lock(self, workspace_id: uuid.UUID) -> Workspace | None:
@@ -18,6 +18,6 @@ class WorkspaceRepository(Protocol):
 
         For a rule about the workspace as a whole, like the cap on its people: writes that take
         this lock first queue up, so each sees the ones before it. It comes before every other
-        lock (workspace → org → project → membership → tasks).
+        lock (workspace → team → project → membership → tasks).
         """
         ...

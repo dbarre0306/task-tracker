@@ -16,7 +16,7 @@ from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 TASK = TaskDTO(id=uuid.uuid4(), project_id=PROJECT.id, key="API-7")
 COMMENT = CommentItem(
     uuid.uuid4(), TASK.id, Author(ACTOR.user_id, "Ada"), "Hi", datetime(2026, 12, 11, tzinfo=UTC)
@@ -60,7 +60,7 @@ async def test_lists_the_tasks_latest_comments_for_a_reader(
 
     page = await handler.handle(ListComments(TASK.id, 20), ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.ORG_READ, PROJECT.org_id)]
+    assert spy.calls == [(ACTOR, Action.TEAM_READ, PROJECT.team_id)]
     assert comments.asked == [(TASK.id, 20)]
     assert (page.comments, page.has_more) == ([COMMENT], True)
 
@@ -98,7 +98,7 @@ async def test_task_in_a_deleted_project_is_not_found(monkeypatch: pytest.Monkey
 
 
 async def test_an_outsider_reads_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, NotFound("organization"))
+    stub_authorize(monkeypatch, NotFound("team"))
     comments = FakeCommentList()
     uow = fake_uow(
         ListCommentsUnitOfWork,

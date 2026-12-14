@@ -36,14 +36,14 @@ async def handle(cmd: CreateSampleTasks, actor: Actor, uow: CreateSampleTasksUni
 
     Seeds a new workspace's projects with a believable history, so it skips what `tasks.create`
     does for a person's action: no audit entries or webhook events, and no checks on assignees or
-    WIP limits (the caller picked them from the org's members). The actor must still be allowed
-    to write tasks in the project's org. Open tasks are appended to the bottom of their column;
+    WIP limits (the caller picked them from the team's members). The actor must still be allowed
+    to write tasks in the project's team. Open tasks are appended to the bottom of their column;
     done and cancelled ones have no position, as on the board.
     """
     project = await uow.find_project(cmd.project_id)
     if project is None:
         raise NotFound("project")
-    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
+    await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
     next_positions: dict[TaskStatus, int] = {}
     for sample in cmd.tasks:
         position = None

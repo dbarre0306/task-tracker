@@ -19,7 +19,7 @@ class DeleteTag:
 async def record_tag_deleted(uow: DeleteTagUnitOfWork, actor: Actor, tag: Tag) -> None:
     """Audit that the actor deleted the tag, and what it was."""
     await uow.record_entry(
-        org_id=tag.org_id,
+        team_id=tag.team_id,
         actor_id=actor.user_id,
         action="tag.deleted",
         entity_type="tag",
@@ -36,13 +36,13 @@ async def handle(cmd: DeleteTag, actor: Actor, uow: DeleteTagUnitOfWork) -> None
     The database takes it off every task that has it. Those tasks keep their version and get
     no audit entry or `task.updated` of their own: tags aren't in the edit form, so no edit can
     conflict, and one delete stays one write however many tasks had it. Its name and its place
-    under the cap are free again. A missing tag and one in an org the actor is not in give the
+    under the cap are free again. A missing tag and one in a team the actor is not in give the
     same `NotFound`, so ids don't leak existence.
     """
     tag = await uow.tags.get(cmd.tag_id)
     if tag is None:
-        raise NotFound("organization")
-    await uow.authorize(actor, Action.TAG_WRITE, org_id=tag.org_id)
+        raise NotFound("team")
+    await uow.authorize(actor, Action.TAG_WRITE, team_id=tag.team_id)
     await uow.tags.remove(tag)
     await record_tag_deleted(uow, actor, tag)
-    await uow.enqueue_event(tag.org_id, TAG_DELETED, tag_deleted_payload(tag, cmd.deleted_at))
+    await uow.enqueue_event(tag.team_id, TAG_DELETED, tag_deleted_payload(tag, cmd.deleted_at))

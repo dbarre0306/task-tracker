@@ -51,9 +51,7 @@ export function RegisterPage() {
   return (
     <AuthLayout
       title="Create your workspace"
-      description={
-        'Your own copy of two sample organizations, with colleagues and tasks to try things on.'
-      }
+      description={'Your own copy of two sample teams, with colleagues and tasks to try things on.'}
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {formError && (

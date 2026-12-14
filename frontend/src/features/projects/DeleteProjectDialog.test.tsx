@@ -7,10 +7,10 @@ import { makeStore } from '@/app/store'
 import { server } from '@/test/server'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const project = {
   id: '00000000-0000-4000-8000-000000000101',
-  org_id: orgId,
+  team_id: teamId,
   key: 'API',
   name: 'Public API',
 }
@@ -47,7 +47,7 @@ describe('DeleteProjectDialog', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('sends the org and key on confirm, then closes', async () => {
+  it('sends the team and key on confirm, then closes', async () => {
     let body: unknown
     server.use(
       http.post('/api/projects.delete', async ({ request }) => {
@@ -58,7 +58,7 @@ describe('DeleteProjectDialog', () => {
     const { u, onClose } = setup()
     await u.click(await screen.findByRole('button', { name: /^delete$/i }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(body).toEqual({ org_id: orgId, key: 'API' })
+    expect(body).toEqual({ team_id: teamId, key: 'API' })
   })
 
   it('closes on Cancel without calling the API', async () => {

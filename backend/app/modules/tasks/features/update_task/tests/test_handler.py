@@ -5,13 +5,13 @@ from typing import Any
 
 import pytest
 
-from app.modules.orgs.features.lock_membership.local_endpoint import MembershipDTO
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.errors import TaskVersionConflict, WipLimitExceeded
 from app.modules.tasks.domain.task import Priority, Task, TaskEdits, TaskStatus
 from app.modules.tasks.features.update_task import handler
 from app.modules.tasks.features.update_task.handler import UpdateTask
 from app.modules.tasks.features.update_task.unit_of_work import UpdateTaskUnitOfWork
+from app.modules.teams.features.lock_membership.local_endpoint import MembershipDTO
 from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
@@ -19,7 +19,7 @@ from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 BOB = uuid.uuid4()
 NOW = datetime(2027, 3, 1, 12, tzinfo=UTC)
 
@@ -32,7 +32,7 @@ class FakeTasks:
         self.saved: list[uuid.UUID] = []
         self.log: list[str] = []
         self.in_progress: dict[uuid.UUID, int] = {}
-        """Each person's tasks in progress elsewhere in the org."""
+        """Each person's tasks in progress elsewhere in the team."""
 
     async def count_in_progress(
         self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
@@ -51,20 +51,20 @@ class FakeTasks:
         return 4
 
 
-class FakeOrgRoles:
+class FakeTeamRoles:
     def __init__(self, roles: dict[uuid.UUID, Role]) -> None:
         self._roles = roles
 
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Role | None:
-        return self._roles.get(user_id) if org_id == PROJECT.org_id else None
+    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
+        return self._roles.get(user_id) if team_id == PROJECT.team_id else None
 
 
 class Events:
     def __init__(self) -> None:
         self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
 
-    async def __call__(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
-        self.queued.append((org_id, event, payload))
+    async def __call__(self, team_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        self.queued.append((team_id, event, payload))
 
 
 class FakeAudit:
@@ -97,21 +97,21 @@ def _uow(
     async def lock_project(project_id: uuid.UUID) -> None:
         repo.log.append("project")
 
-    async def lock_membership(user_id: uuid.UUID, org_id: uuid.UUID) -> MembershipDTO | None:
+    async def lock_membership(user_id: uuid.UUID, team_id: uuid.UUID) -> MembershipDTO | None:
         repo.log.append("membership")
         if wip_limits is None or user_id not in wip_limits:
             return None
         return MembershipDTO(
-            user_id=user_id, org_id=org_id, role=Role.CONTRIBUTOR, wip_limit=wip_limits[user_id]
+            user_id=user_id, team_id=team_id, role=Role.CONTRIBUTOR, wip_limit=wip_limits[user_id]
         )
 
-    async def list_project_ids(org_id: uuid.UUID) -> list[uuid.UUID]:
+    async def list_project_ids(team_id: uuid.UUID) -> list[uuid.UUID]:
         return [PROJECT.id]
 
     return fake_uow(
         UpdateTaskUnitOfWork,
         tasks=repo,
-        org_roles=FakeOrgRoles(members or {}),
+        team_roles=FakeTeamRoles(members or {}),
         authorize=authorize_as(role),
         find_project=find_project,
         lock_project=lock_project,
@@ -305,7 +305,7 @@ async def test_audits_the_before_and_after_of_the_changed_fields_only() -> None:
 
     assert audit.entries == [
         {
-            "org_id": PROJECT.org_id,
+            "team_id": PROJECT.team_id,
             "actor_id": ACTOR.user_id,
             "action": "task.updated",
             "entity_type": "task",
@@ -324,8 +324,8 @@ async def test_queues_a_task_updated_event_with_the_new_task_and_its_changes() -
 
     await handler.handle(_cmd(task, status=TaskStatus.DONE), ACTOR, _uow(task, events=events))
 
-    [(org_id, event, payload)] = events.queued
-    assert (org_id, event) == (PROJECT.org_id, "task.updated")
+    [(team_id, event, payload)] = events.queued
+    assert (team_id, event) == (PROJECT.team_id, "task.updated")
     assert (payload["key"], payload["status"], payload["version"]) == ("API-7", "done", 2)
     assert payload["changes"] == {"before": {"status": "todo"}, "after": {"status": "done"}}
 

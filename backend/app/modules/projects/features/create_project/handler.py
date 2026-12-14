@@ -9,7 +9,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class CreateProject:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     key: str
 
@@ -19,7 +19,7 @@ async def record_project_created(
 ) -> None:
     """Audit that the actor created the project."""
     await uow.record_entry(
-        org_id=project.org_id,
+        team_id=project.team_id,
         actor_id=actor.user_id,
         action="project.created",
         entity_type="project",
@@ -29,9 +29,9 @@ async def record_project_created(
 
 
 async def handle(cmd: CreateProject, actor: Actor, uow: CreateProjectUnitOfWork) -> Project:
-    """Create the project in the org, audited."""
-    await uow.authorize(actor, Action.PROJECT_WRITE, org_id=cmd.org_id)
-    project = Project(org_id=cmd.org_id, key=cmd.key, name=cmd.name)
+    """Create the project in the team, audited."""
+    await uow.authorize(actor, Action.PROJECT_WRITE, team_id=cmd.team_id)
+    project = Project(team_id=cmd.team_id, key=cmd.key, name=cmd.name)
     await uow.projects.add(project)
     await record_project_created(uow, actor, project)
     return project

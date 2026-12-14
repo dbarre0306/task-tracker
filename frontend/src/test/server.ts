@@ -3,7 +3,7 @@ import { setupServer } from 'msw/node'
 import type {
   ApiTestRequest,
   ApiTestResponse,
-  OrgsListResponse,
+  TeamsListResponse,
   TagsListResponse,
   CommentsListResponse,
   DashboardGetResponse,
@@ -23,7 +23,7 @@ export const handlers = [
     const body: UsersMeResponse = { ok: true, user: testUser, workspace: testWorkspace }
     return HttpResponse.json(body)
   }),
-  // Default: an empty dashboard (the home page of anyone in an org).
+  // Default: an empty dashboard (the home page of anyone in a team).
   http.get('/api/dashboard.get', () => {
     const none = { tasks: [], total: 0 }
     const body: DashboardGetResponse = {
@@ -40,12 +40,12 @@ export const handlers = [
     }
     return HttpResponse.json(body)
   }),
-  // Default: the signed-in user has no organizations. Tests override with server.use(...).
-  http.get('/api/orgs.list', () => {
-    const body: OrgsListResponse = { ok: true, orgs: [], response_metadata: {} }
+  // Default: the signed-in user has no teams. Tests override with server.use(...).
+  http.get('/api/teams.list', () => {
+    const body: TeamsListResponse = { ok: true, teams: [], response_metadata: {} }
     return HttpResponse.json(body)
   }),
-  // Default: the org has no tags (the task filter bar and the tag picker ask).
+  // Default: the team has no tags (the task filter bar and the tag picker ask).
   http.get('/api/tags.list', () => {
     const body: TagsListResponse = { ok: true, tags: [], has_more: false }
     return HttpResponse.json(body)

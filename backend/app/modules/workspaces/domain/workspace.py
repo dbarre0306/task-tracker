@@ -8,7 +8,7 @@ MAX_SLUG_LENGTH = 40
 
 
 class Workspace:
-    """A visitor's own corner of the app: its users and orgs never see another workspace's."""
+    """A visitor's own corner of the app: its users and teams never see another workspace's."""
 
     def __init__(
         self,

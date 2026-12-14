@@ -14,18 +14,18 @@ pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_webhooks"
 URL = "https://hooks.example.com/tracker"
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _register(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _register(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     r = await c.post(
         "/api/webhooks.register",
-        json={"org_id": org_id, "url": URL, "events": ["task.created"]},
+        json={"team_id": team_id, "url": URL, "events": ["task.created"]},
         headers=user.headers,
     )
     assert r.status_code == 200
@@ -61,8 +61,8 @@ async def _disable(webhook_id: str) -> None:
 
 async def test_owner_enables_and_deliveries_are_queued_again(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     await _disable(hook_id)
 
     r = await _enable(db_client, owner, hook_id)
@@ -80,7 +80,7 @@ async def test_owner_enables_and_deliveries_are_queued_again(db_client: AsyncCli
 
     project = await db_client.post(
         "/api/projects.create",
-        json={"org_id": org_id, "key": "API", "name": "API"},
+        json={"team_id": team_id, "key": "API", "name": "API"},
         headers=owner.headers,
     )
     await db_client.post(
@@ -95,8 +95,8 @@ async def test_owner_enables_and_deliveries_are_queued_again(db_client: AsyncCli
 
 async def test_enabling_an_active_webhook_is_ok_and_not_audited(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
 
     r = await _enable(db_client, owner, hook_id)
 
@@ -108,8 +108,8 @@ async def test_enabling_an_active_webhook_is_ok_and_not_audited(db_client: Async
 
 async def test_a_deleted_webhook_is_404(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     await db_client.post(
         "/api/webhooks.delete", json={"webhook_id": hook_id}, headers=owner.headers
     )
@@ -123,11 +123,11 @@ async def test_a_deleted_webhook_is_404(db_client: AsyncClient) -> None:
 async def test_a_contributor_is_refused(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     member = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
     await _disable(hook_id)
     async with get_sessionmaker()() as session:
-        await insert_membership(session, member.id, uuid.UUID(org_id), Role.CONTRIBUTOR)
+        await insert_membership(session, member.id, uuid.UUID(team_id), Role.CONTRIBUTOR)
         await commit_session(session)
 
     r = await _enable(db_client, member, hook_id)
@@ -136,11 +136,11 @@ async def test_a_contributor_is_refused(db_client: AsyncClient) -> None:
     assert await _sql("SELECT is_active FROM webhooks WHERE id = :i", i=hook_id) == [(False,)]
 
 
-async def test_another_orgs_webhook_is_404(db_client: AsyncClient) -> None:
+async def test_another_teams_webhook_is_404(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    hook_id = await _register(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    hook_id = await _register(db_client, owner, team_id)
 
     foreign = await _enable(db_client, outsider, hook_id)
     unknown = await _enable(db_client, outsider, str(uuid.uuid4()))

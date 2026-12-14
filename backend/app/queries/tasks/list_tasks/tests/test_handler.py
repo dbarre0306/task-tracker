@@ -21,7 +21,7 @@ from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 
 
 NO_FILTER = TaskFilter()

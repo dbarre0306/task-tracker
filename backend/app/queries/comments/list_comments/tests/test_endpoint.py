@@ -11,18 +11,18 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_task(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_task(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     project = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert project.status_code == 200
@@ -54,10 +54,10 @@ async def _list(
 async def test_a_viewer_reads_the_thread_oldest_first_with_authors(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     viewer = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, team_id)
     async with get_sessionmaker()() as session:
-        await insert_membership(session, viewer.id, uuid.UUID(org_id), Role.VIEWER)
+        await insert_membership(session, viewer.id, uuid.UUID(team_id), Role.VIEWER)
         await commit_session(session)
     await _comment(db_client, owner, task_id, "first")
     await _comment(db_client, viewer, task_id, "second")
@@ -77,7 +77,7 @@ async def test_a_viewer_reads_the_thread_oldest_first_with_authors(db_client: As
 
 async def test_limit_sends_the_latest_and_says_more_exist(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    task_id = await _create_task(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, await _create_team(db_client, owner))
     for body in ("one", "two", "three"):
         await _comment(db_client, owner, task_id, body)
 
@@ -101,7 +101,7 @@ async def test_unknown_foreign_and_deleted_tasks_are_the_same_not_found(
 ) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    task_id = await _create_task(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, await _create_team(db_client, owner))
 
     unknown = await _list(db_client, owner, str(uuid.uuid4()))
     foreign = await _list(db_client, outsider, task_id)

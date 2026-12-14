@@ -20,7 +20,7 @@ def upgrade() -> None:
     op.create_table(
         "projects",
         sa.Column("id", sa.Uuid(), nullable=False),
-        sa.Column("org_id", sa.Uuid(), nullable=False),
+        sa.Column("team_id", sa.Uuid(), nullable=False),
         sa.Column("key", sa.String(length=6), nullable=False),
         sa.Column("name", sa.String(length=80), nullable=False),
         sa.Column("next_task_number", sa.Integer(), server_default="1", nullable=False),
@@ -37,15 +37,13 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["org_id"], ["organizations.id"], name=op.f("fk_projects_org_id_organizations")
-        ),
+        sa.ForeignKeyConstraint(["team_id"], ["teams.id"], name=op.f("fk_projects_team_id_teams")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_projects")),
-        sa.UniqueConstraint("org_id", "key", name=op.f("uq_projects_org_id_key")),
+        sa.UniqueConstraint("team_id", "key", name=op.f("uq_projects_team_id_key")),
     )
-    op.create_index(op.f("ix_projects_org_id"), "projects", ["org_id"], unique=False)
+    op.create_index(op.f("ix_projects_team_id"), "projects", ["team_id"], unique=False)
 
 
 def downgrade() -> None:
-    op.drop_index(op.f("ix_projects_org_id"), table_name="projects")
+    op.drop_index(op.f("ix_projects_team_id"), table_name="projects")
     op.drop_table("projects")

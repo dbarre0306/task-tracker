@@ -22,5 +22,5 @@ async def projects_get(
     uow: GetProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsGetResponse:
-    project = await handler.handle(handler.GetProject(params.org_id, params.key), actor, uow)
+    project = await handler.handle(handler.GetProject(params.team_id, params.key), actor, uow)
     return ProjectsGetResponse(project=ProjectOut.model_validate(project, from_attributes=True))

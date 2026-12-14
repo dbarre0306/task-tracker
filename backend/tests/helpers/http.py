@@ -21,7 +21,7 @@ async def create_account(
     email: str | None = None, password: str = "s3cretpass", full_name: str = "Al"
 ) -> tuple[uuid.UUID, str]:
     """Commit a user of the test workspace who can sign in with `password`; return their id and
-    email. Unlike `auth.register`, it opens no workspace and adds no sample orgs, so tests start
+    email. Unlike `auth.register`, it opens no workspace and adds no sample teams, so tests start
     from empty tables."""
     email = email or f"{uuid.uuid4().hex}@example.com"
     async with get_sessionmaker()() as session:

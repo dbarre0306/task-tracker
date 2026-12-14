@@ -22,5 +22,5 @@ async def tasks_get_by_key(
     uow: GetTaskByKeyUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> TasksGetByKeyResponse:
-    task = await handler.handle(handler.GetTaskByKey(params.org_id, params.key), actor, uow)
+    task = await handler.handle(handler.GetTaskByKey(params.team_id, params.key), actor, uow)
     return TasksGetByKeyResponse(task=TaskDetailOut.model_validate(task, from_attributes=True))

@@ -6,15 +6,15 @@ import type { WebhookListItemOut, WebhooksRegisterRequest } from '@/api/generate
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const URL_A = 'https://hooks.example.com/tracker'
 const SECRET = 'xKq3-very-secret-value-0123456789abcdefghijk'
 
-const orgsAs = (role: string) =>
-  http.get('/api/orgs.list', () =>
+const teamsAs = (role: string) =>
+  http.get('/api/teams.list', () =>
     HttpResponse.json({
       ok: true,
-      orgs: [{ id: orgId, name: 'Acme', slug: 'acme', role }],
+      teams: [{ id: teamId, name: 'Acme', slug: 'acme', role }],
       response_metadata: {},
     }),
   )
@@ -56,7 +56,7 @@ async function openRegister() {
 
 describe('WebhooksPage', () => {
   it('lists each webhook with its URL, event names and status', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     const requests = webhooksList([
       hook({ events: ['task.created', 'comment.created'] }),
       hook({
@@ -66,7 +66,7 @@ describe('WebhooksPage', () => {
         disabled_reason: '3 deliveries in a row failed',
       }),
     ])
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
 
     const rows = await screen.findAllByRole('row')
     expect(rows).toHaveLength(3)
@@ -76,21 +76,21 @@ describe('WebhooksPage', () => {
     expect(within(rows[1]).getByText('Active')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Disabled')).toBeInTheDocument()
     expect(within(rows[2]).getByText('3 deliveries in a row failed')).toBeInTheDocument()
-    expect(Object.fromEntries(requests.at(-1)!)).toEqual({ org_id: orgId, limit: '50' })
+    expect(Object.fromEntries(requests.at(-1)!)).toEqual({ team_id: teamId, limit: '50' })
   })
 
   it('says when there are no webhooks yet', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([])
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
 
     expect(await screen.findByText('No webhooks yet.')).toBeInTheDocument()
   })
 
   it.each(['contributor', 'viewer'])('tells a %s the page is for owners', async (role) => {
-    server.use(orgsAs(role))
+    server.use(teamsAs(role))
     const requests = webhooksList([hook()])
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
 
     expect(
       await screen.findByRole('heading', { name: 'Webhooks not available' }),
@@ -99,28 +99,28 @@ describe('WebhooksPage', () => {
   })
 
   it('links owners to the page from the sidebar', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([])
-    renderApp(['/orgs/acme/tags'])
+    renderApp(['/teams/acme/tags'])
 
     const link = await screen.findByRole('link', { name: 'Webhooks' })
-    expect(link).toHaveAttribute('href', '/orgs/acme/webhooks')
+    expect(link).toHaveAttribute('href', '/teams/acme/webhooks')
   })
 
   it.each(['contributor', 'viewer'])('hides the sidebar link from a %s', async (role) => {
-    server.use(orgsAs(role))
-    renderApp(['/orgs/acme/tags'])
+    server.use(teamsAs(role))
+    renderApp(['/teams/acme/tags'])
 
     await screen.findByRole('link', { name: 'Tags' })
     expect(screen.queryByRole('link', { name: 'Webhooks' })).not.toBeInTheDocument()
   })
 
   it('register: needs a URL and at least one event', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([])
     let calls = 0
     server.use(http.post('/api/webhooks.register', () => void calls++))
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const { u, dialog } = await openRegister()
 
     await u.click(within(dialog).getByRole('button', { name: 'Register' }))
@@ -131,11 +131,11 @@ describe('WebhooksPage', () => {
   })
 
   it('register: Cancel closes without calling the API', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([])
     let calls = 0
     server.use(http.post('/api/webhooks.register', () => void calls++))
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const { u, dialog } = await openRegister()
 
     await u.type(within(dialog).getByLabelText('URL'), URL_A)
@@ -146,7 +146,7 @@ describe('WebhooksPage', () => {
   })
 
   it('register: sends the URL and events, then shows the secret once', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     const hooks: WebhookListItemOut[] = []
     webhooksList(hooks)
     let sent: WebhooksRegisterRequest | undefined
@@ -157,12 +157,12 @@ describe('WebhooksPage', () => {
         hooks.push(created)
         return HttpResponse.json({
           ok: true,
-          webhook: { ...created, org_id: orgId },
+          webhook: { ...created, team_id: teamId },
           secret: SECRET,
         })
       }),
     )
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const { u, dialog } = await openRegister()
 
     await u.type(within(dialog).getByLabelText('URL'), `  ${URL_A}  `)
@@ -171,7 +171,7 @@ describe('WebhooksPage', () => {
     await u.click(within(dialog).getByRole('button', { name: 'Register' }))
 
     const secretDialog = await screen.findByRole('dialog', { name: 'Webhook signing secret' })
-    expect(sent).toEqual({ org_id: orgId, url: URL_A, events: ['task.created', 'task.deleted'] })
+    expect(sent).toEqual({ team_id: teamId, url: URL_A, events: ['task.created', 'task.deleted'] })
     expect(within(secretDialog).getByText(SECRET)).toBeInTheDocument()
     expect(within(secretDialog).getByText(/You won’t see this secret again/)).toBeInTheDocument()
 
@@ -185,7 +185,7 @@ describe('WebhooksPage', () => {
   })
 
   it('register: shows the server’s reason for a URL it refuses', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([])
     server.use(
       rejection(
@@ -195,7 +195,7 @@ describe('WebhooksPage', () => {
         'URL must not point to a private or reserved address.',
       ),
     )
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const { u, dialog } = await openRegister()
 
     await u.type(within(dialog).getByLabelText('URL'), 'https://10.0.0.1/hook')
@@ -209,7 +209,7 @@ describe('WebhooksPage', () => {
   })
 
   it('delete: confirms with the URL, then calls webhooks.delete', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     const target = hook()
     const hooks = [target]
     webhooksList(hooks)
@@ -221,7 +221,7 @@ describe('WebhooksPage', () => {
         return HttpResponse.json({ ok: true })
       }),
     )
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: `Delete ${URL_A}` }))
@@ -234,11 +234,11 @@ describe('WebhooksPage', () => {
   })
 
   it('delete: Cancel sends nothing', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([hook()])
     let calls = 0
     server.use(http.post('/api/webhooks.delete', () => void calls++))
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: `Delete ${URL_A}` }))
@@ -250,10 +250,10 @@ describe('WebhooksPage', () => {
   })
 
   it('delete: says so when the webhook is already gone', async () => {
-    server.use(orgsAs('owner'))
+    server.use(teamsAs('owner'))
     webhooksList([hook()])
     server.use(rejection('/api/webhooks.delete', 404, 'not_found'))
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
     const u = userEvent.setup()
 
     await u.click(await screen.findByRole('button', { name: `Delete ${URL_A}` }))

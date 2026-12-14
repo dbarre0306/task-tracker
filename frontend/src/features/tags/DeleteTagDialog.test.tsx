@@ -10,7 +10,7 @@ import { DeleteTagDialog } from './DeleteTagDialog'
 
 const tag = (task_count: number): TagListItemOut => ({
   id: '00000000-0000-4000-8000-000000000201',
-  org_id: '00000000-0000-4000-8000-000000000010',
+  team_id: '00000000-0000-4000-8000-000000000010',
   name: 'Bug',
   color: 'red',
   is_active: true,

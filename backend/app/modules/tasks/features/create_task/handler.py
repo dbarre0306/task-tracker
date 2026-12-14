@@ -24,17 +24,17 @@ class CreateTask:
 async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Task:
     """Create a task in the project, reported by the actor.
 
-    The actor must be allowed to write tasks in the project's org. A missing project gets the same
-    `NotFound` as one in an org the actor is not in, so ids don't leak existence.
-    The creation is audited and a "task created" event is queued for the org's webhooks, all in the
+    The actor must be allowed to write tasks in the project's team. A missing project gets the same
+    `NotFound` as one in a team the actor is not in, so ids don't leak existence.
+    The creation is audited and a "task created" event is queued for the team's webhooks, all in the
     same transaction.
     The task starts as a to-do at the bottom of the board's to-do column; priority defaults to
     medium. An assignee must belong to the
-    project's org with a role that can write tasks (not a viewer), otherwise nothing is created.
+    project's team with a role that can write tasks (not a viewer), otherwise nothing is created.
     """
     project = await find_project(uow, cmd.project_id)
-    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
-    await validate_assignee(uow, cmd.assignee_id, project.org_id)
+    await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
+    await validate_assignee(uow, cmd.assignee_id, project.team_id)
     # Allocating the number locks the project, so no one else adds to the column meanwhile.
     number = await uow.allocate_task_number(project.id)
     position = await uow.tasks.next_position(project.id, TaskStatus.TODO)
@@ -51,17 +51,17 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
         position=position,
     )
     await uow.tasks.add(task)
-    await record_task_created(uow, actor, project.org_id, task)
-    await uow.enqueue_event(project.org_id, TASK_CREATED, task_created_payload(task))
+    await record_task_created(uow, actor, project.team_id, task)
+    await uow.enqueue_event(project.team_id, TASK_CREATED, task_created_payload(task))
     return task
 
 
 async def record_task_created(
-    uow: CreateTaskUnitOfWork, actor: Actor, org_id: uuid.UUID, task: Task
+    uow: CreateTaskUnitOfWork, actor: Actor, team_id: uuid.UUID, task: Task
 ) -> None:
     """Audit that the actor created the task."""
     await uow.record_entry(
-        org_id=org_id,
+        team_id=team_id,
         actor_id=actor.user_id,
         action="task.created",
         entity_type="task",
@@ -71,31 +71,31 @@ async def record_task_created(
 
 
 async def find_project(uow: CreateTaskUnitOfWork, project_id: uuid.UUID) -> ProjectDTO:
-    """The project, or the same `NotFound` as for an org the actor is not in (no id leaks)."""
+    """The project, or the same `NotFound` as for a team the actor is not in (no id leaks)."""
     project = await uow.find_project(project_id)
     if project is None:
-        raise NotFound("organization")
+        raise NotFound("team")
     return project
 
 
 async def validate_assignee(
-    uow: CreateTaskUnitOfWork, user_id: uuid.UUID | None, org_id: uuid.UUID
+    uow: CreateTaskUnitOfWork, user_id: uuid.UUID | None, team_id: uuid.UUID
 ) -> None:
-    """Refuse an assignee who is not a contributor or owner of the org, so nothing is created."""
-    if await is_unassignable(uow, user_id, org_id):
+    """Refuse an assignee who is not a contributor or owner of the team, so nothing is created."""
+    if await is_unassignable(uow, user_id, team_id):
         raise DomainValidationError(
-            "invalid_assignee", "The assignee must be a contributor or owner of this organization."
+            "invalid_assignee", "The assignee must be a contributor or owner of this team."
         )
 
 
 async def is_unassignable(
-    uow: CreateTaskUnitOfWork, user_id: uuid.UUID | None, org_id: uuid.UUID
+    uow: CreateTaskUnitOfWork, user_id: uuid.UUID | None, team_id: uuid.UUID
 ) -> bool:
-    """True when a user is named who is not in the org or whose role can't work on tasks.
+    """True when a user is named who is not in the team or whose role can't work on tasks.
 
     Naming no user is fine: the task is simply unassigned.
     """
     if user_id is None:
         return False
-    role = await uow.org_roles.get(user_id, org_id)
+    role = await uow.team_roles.get(user_id, team_id)
     return role is None or not role.can(Action.TASK_WRITE)

@@ -10,7 +10,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class CreateTag:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     color: TagColor
 
@@ -18,7 +18,7 @@ class CreateTag:
 async def record_tag_created(uow: CreateTagUnitOfWork, actor: Actor, tag: Tag) -> None:
     """Audit that the actor created the tag."""
     await uow.record_entry(
-        org_id=tag.org_id,
+        team_id=tag.team_id,
         actor_id=actor.user_id,
         action="tag.created",
         entity_type="tag",
@@ -28,16 +28,16 @@ async def record_tag_created(uow: CreateTagUnitOfWork, actor: Actor, tag: Tag) -
 
 
 async def handle(cmd: CreateTag, actor: Actor, uow: CreateTagUnitOfWork) -> Tag:
-    """Create the tag in the org, audited, unless the org has all the tags it may.
+    """Create the tag in the team, audited, unless the team has all the tags it may.
 
-    The org is locked before its tags are counted, so two creates at the last free place queue
+    The team is locked before its tags are counted, so two creates at the last free place queue
     up and the second sees the first (`tag_limit_reached`).
     """
-    await uow.authorize(actor, Action.TAG_WRITE, org_id=cmd.org_id)
-    await uow.lock_org(cmd.org_id)
-    if is_at_tag_limit(await uow.tags.count_in_org(cmd.org_id)):
+    await uow.authorize(actor, Action.TAG_WRITE, team_id=cmd.team_id)
+    await uow.lock_team(cmd.team_id)
+    if is_at_tag_limit(await uow.tags.count_in_team(cmd.team_id)):
         raise TagLimitReached
-    tag = Tag(org_id=cmd.org_id, name=cmd.name, color=cmd.color)
+    tag = Tag(team_id=cmd.team_id, name=cmd.name, color=cmd.color)
     await uow.tags.add(tag)
     await record_tag_created(uow, actor, tag)
     return tag

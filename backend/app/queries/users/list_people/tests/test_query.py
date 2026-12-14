@@ -4,12 +4,12 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.users.domain.user import User
-from app.queries.users.list_people.model import Person, PersonOrg
+from app.queries.users.list_people.model import Person, PersonTeam
 from app.queries.users.list_people.query import SqlPeopleQuery
 from app.shared.domain.permissions import Role
 from tests.helpers.db import (
     insert_membership,
-    insert_organization,
+    insert_team,
     insert_user,
     insert_workspace,
 )
@@ -23,14 +23,14 @@ async def _people(
     return await SqlPeopleQuery(session).list_for_workspace_of(of.id, text=text, limit=limit)
 
 
-async def test_lists_the_workspace_by_name_each_with_their_orgs(db_session: AsyncSession) -> None:
+async def test_lists_the_workspace_by_name_each_with_their_teams(db_session: AsyncSession) -> None:
     ws = (await insert_workspace(db_session)).id
     zoe = await insert_user(db_session, full_name="zoe", workspace_id=ws)
     ann = await insert_user(db_session, full_name="Ann", workspace_id=ws)
     await insert_user(db_session, full_name="Gone", workspace_id=ws, is_active=False)
     await insert_user(db_session, full_name="Elsewhere")  # the "Test" workspace
-    fern = await insert_organization(db_session, name="Fernwood", workspace_id=ws)
-    aurora = await insert_organization(db_session, name="aurora", workspace_id=ws)
+    fern = await insert_team(db_session, name="Fernwood", workspace_id=ws)
+    aurora = await insert_team(db_session, name="aurora", workspace_id=ws)
     await insert_membership(db_session, ann.id, fern.id, Role.VIEWER)
     await insert_membership(db_session, ann.id, aurora.id, Role.OWNER)
 
@@ -42,8 +42,8 @@ async def test_lists_the_workspace_by_name_each_with_their_orgs(db_session: Asyn
             ann.email,
             "Ann",
             [
-                PersonOrg(aurora.id, "aurora", aurora.slug, Role.OWNER),
-                PersonOrg(fern.id, "Fernwood", fern.slug, Role.VIEWER),
+                PersonTeam(aurora.id, "aurora", aurora.slug, Role.OWNER),
+                PersonTeam(fern.id, "Fernwood", fern.slug, Role.VIEWER),
             ],
         ),
         Person(zoe.id, zoe.email, "zoe", []),

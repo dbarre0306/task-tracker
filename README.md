@@ -33,18 +33,18 @@ and a password:
   `dbarre@blueharbor.test`). `.test` is reserved, so no address can be a real company's.
 - **Unique names.** Workspace names are compared with spaces, case and accents ignored, so
   "Blue Harbor" and "blueharbor" clash (`workspace_taken`); at least three letters or digits.
-- **Sample orgs.** The workspace starts with its own Aurora Orbital and Fernwood Coffee Roasters,
+- **Sample teams.** The workspace starts with its own Aurora Orbital and Fernwood Coffee Roasters,
   owned by the visitor, each with three contributors and a viewer and three projects of 25 tasks.
   The colleagues are fictional, sign in with the visitor's password (so the visitor can try the
   contributor and viewer views) and have the same kind of address; one whose address would be the
   visitor's own is swapped for a spare.
-- **The wall.** Every user and org belongs to one workspace. Org slugs are unique per workspace,
-  and `orgs.addMember` only finds people of the org's workspace (anyone else is the same
+- **The wall.** Every user and team belongs to one workspace. Team slugs are unique per workspace,
+  and `teams.addMember` only finds people of the team's workspace (anyone else is the same
   `user_not_found` as an unknown user id).
-- **People.** The People page (`users.list`) shows everyone in the workspace with the orgs they
-  are in. Anyone who owns an org can create a person by name (`users.create`): their address is
+- **People.** The People page (`users.list`) shows everyone in the workspace with the teams they
+  are in. Anyone who owns a team can create a person by name (`users.create`): their address is
   made the same way (numbered when taken, `jsmith2@...`), they sign in with the creator's
-  password, and they start in no org until an owner adds them. A workspace holds at most 50
+  password, and they start in no team until an owner adds them. A workspace holds at most 50
   people (`people_limit_reached`).
 
 ## Auth
@@ -70,33 +70,33 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
   `COOKIE_SECURE=true` adds the
   `Secure` flag to the refresh cookie; set it in production (HTTPS). Also set a real `JWT_SECRET`.
 
-## Organizations and members
+## Teams and members
 
-Users belong to organizations (`orgs.create`, `orgs.list`, `orgs.info`) with one role per
+Users belong to teams (`teams.create`, `teams.list`, `teams.info`) with one role per
 membership: `owner`, `contributor` or `viewer`. Owners manage the team:
 
-- **Methods.** `orgs.listMembers` and `orgs.listCandidates` (`GET`s; the second lists the
-  workspace's people not in the org yet, searchable by name or email, for the Add member picker),
-  `orgs.addMember` (by `user_id`, for someone of the workspace, with the role to give),
-  `orgs.changeMemberRole`, `orgs.setMemberWipLimit` and `orgs.removeMember`.
+- **Methods.** `teams.listMembers` and `teams.listCandidates` (`GET`s; the second lists the
+  workspace's people not in the team yet, searchable by name or email, for the Add member picker),
+  `teams.addMember` (by `user_id`, for someone of the workspace, with the role to give),
+  `teams.changeMemberRole`, `teams.setMemberWipLimit` and `teams.removeMember`.
 - **Owners only.** Contributors and viewers get `permission_denied` from all six.
 - **Clear errors.** Adding an unknown user fails with `user_not_found`, and adding someone who is
   already a member with `already_member`. Demoting or removing the only owner fails with
-  `last_owner`, so an organization always keeps at least one owner.
-- **Audit trail.** Each change records who did what to whom (`org.member_added`,
-  `org.member_role_changed`, `org.member_wip_limit_changed`, `org.member_removed`), including the
+  `last_owner`, so a team always keeps at least one owner.
+- **Audit trail.** Each change records who did what to whom (`team.member_added`,
+  `team.member_role_changed`, `team.member_wip_limit_changed`, `team.member_removed`), including the
   role or limit before and after for a change.
-- **WIP limits.** Each member has a work-in-progress limit in the organization (3 by default, 1 to
+- **WIP limits.** Each member has a work-in-progress limit in the team (3 by default, 1 to
   99, or `null` for none): the most tasks assigned to them that may be in progress at once,
-  across all of the organization's live projects. Putting a task in progress for someone at their
+  across all of the team's live projects. Putting a task in progress for someone at their
   limit (moving it on the board, or editing its status or assignee) fails with 409
   `wip_limit_exceeded`, with `wip_limit` and `in_progress` in `details`. Lowering a limit leaves
   tasks already in progress alone. Concurrent requests can't slip past the limit: each locks the
   assignee's membership row before counting (lock order project → membership → tasks), so a
   test of five simultaneous moves for someone with limit 3 and 2 in progress lets exactly one
   through.
-- **Members page.** Owners get a Members button on the organization page, which opens
-  `/orgs/<slug>/members`: a table of name, email, role and WIP limit, with a form to add a person,
+- **Members page.** Owners get a Members button on the team page, which opens
+  `/teams/<slug>/members`: a table of name, email, role and WIP limit, with a form to add a person,
   a role dropdown and a WIP-limit field (saved on Enter or leaving the field, empty for no limit)
   on each row, and a Remove button that asks for confirmation. Controls for the only owner
   are disabled with an explanation. Contributors and viewers see no button, and visiting the URL shows
@@ -104,13 +104,13 @@ membership: `owner`, `contributor` or `viewer`. Owners manage the team:
 
 ## Projects
 
-Each organization has projects, identified within it by a short key such as `API`.
+Each team has projects, identified within it by a short key such as `API`.
 
 - **Methods.** `projects.create`, `projects.rename` and `projects.delete` (all `POST`), and
   `projects.list` and `projects.get` (both `GET`; `get` looks a project up by its key).
 - **Who can do what.** Every member can list and view projects. Contributors and owners can create
   and rename them. Only owners can delete them. Anyone else gets `permission_denied`.
-- **Keys.** A key is two to six capital letters, is unique within an organization (the same key may
+- **Keys.** A key is two to six capital letters, is unique within a team (the same key may
   exist in another one) and never changes when the project is renamed. A badly formed key is
   rejected with a message saying what a valid key looks like, and a key already in use fails with
   `key_taken` and changes nothing.
@@ -118,18 +118,18 @@ Each organization has projects, identified within it by a short key such as `API
   100). The response carries `response_metadata.next_cursor` while there are more, which is passed
   back as `cursor` to get the next page.
 - **Deleting hides.** A deleted project is soft-deleted: it disappears from the list and `get`
-  reports it as `not_found` (as it does for a project in another organization), but the row is kept
+  reports it as `not_found` (as it does for a project in another team), but the row is kept
   so it can be recovered.
 - **Audit trail.** Each change records who did what to which project (`project.created`,
   `project.renamed`, `project.deleted`). A rename records the name before and after, and is skipped
   when the name does not actually change.
-- **Projects page.** The organization page has a Projects button that opens
-  `/orgs/<slug>/projects`: a table of key and name, with a Load more button when there are more
+- **Projects page.** The team page has a Projects button that opens
+  `/teams/<slug>/projects`: a table of key and name, with a Load more button when there are more
   pages. Contributors and owners get a Create project dialog (the key is capitalised as it is typed
   and checked before sending, and a taken key is reported next to the key field) and a pencil icon
   on each row to rename. Owners also get a trash icon that asks for confirmation before deleting.
   Viewers see the list without any of those controls. Each key links to
-  `/orgs/<slug>/projects/<KEY>`, which shows the project, or a "not found" page for a deleted or
+  `/teams/<slug>/projects/<KEY>`, which shows the project, or a "not found" page for a deleted or
   unknown one.
 
 ## Tasks
@@ -137,13 +137,13 @@ Each organization has projects, identified within it by a short key such as `API
 Each project holds tasks, each with a sequential key built from the project's key, such as `API-7`.
 
 - **Methods.** `tasks.create` and `tasks.delete` (both `POST`), and `tasks.get` (by id),
-  `tasks.getByKey` (by key within an organization) and `tasks.list` (a project's tasks), all `GET`.
+  `tasks.getByKey` (by key within a team) and `tasks.list` (a project's tasks), all `GET`.
 - **Who can do what.** Every member can list and open tasks. Contributors and owners can create
   and delete them. Viewers get `permission_denied`. A project that is missing, deleted or in
-  another organization is reported as `not_found`.
+  another team is reported as `not_found`.
 - **Creating.** A task needs a title (not empty, at most 200 characters). It may also have a
   description (empty by default), a priority of `low`, `medium` (default), `high` or `urgent`, an
-  assignee and a due date. The assignee must be a contributor or owner of the organization,
+  assignee and a due date. The assignee must be a contributor or owner of the team,
   otherwise the request fails with `invalid_assignee` and nothing is created. New tasks start as
   to do. Choosing another starting status is not supported yet.
 - **Keys.** Numbers run 1, 2, 3, ... per project, so two projects can both have a task 1. The
@@ -154,18 +154,18 @@ Each project holds tasks, each with a sequential key built from the project's ke
 - **Deleting hides.** A deleted task is soft-deleted: it leaves the list, and `get` and `getByKey`
   report it as `not_found`, but the row is kept so it can be recovered.
 - **Events and audit trail.** Creating and deleting a task each queue a `task.created` or
-  `task.deleted` event for the organization's webhooks, and record who did what to which task.
+  `task.deleted` event for the team's webhooks, and record who did what to which task.
 - **Tasks page.** Each project page has a Tasks button that opens
-  `/orgs/<slug>/projects/<KEY>/tasks`: a table of key and title with a Load more button. Contributors
+  `/teams/<slug>/projects/<KEY>/tasks`: a table of key and title with a Load more button. Contributors
   and owners get a Create task dialog (title, description, priority, assignee and due date, with
   problems shown next to the field) and a trash icon on each row that asks for confirmation.
   Viewers see the list without those controls. Each key links to
-  `/orgs/<slug>/projects/<KEY>/tasks/<KEY>-<n>`, which opens a read-only detail sheet over the
+  `/teams/<slug>/projects/<KEY>/tasks/<KEY>-<n>`, which opens a read-only detail sheet over the
   list, or says "Task not found" for a deleted or unknown task.
 
 ## Webhooks
 
-Organization owners register HTTPS endpoints on the org's **Webhooks** page and pick the events
+Team owners register HTTPS endpoints on the team's **Webhooks** page and pick the events
 they want (task created, updated or deleted, tag deleted, comment added). The signing secret is
 shown once, at registration.
 
@@ -193,7 +193,7 @@ cp .env.example .env                       # allows the receiver's address, retr
 docker compose --profile demo up -d --build
 ```
 
-1. Open `http://localhost:5173`, go to an org's Webhooks page and register
+1. Open `http://localhost:5173`, go to a team's Webhooks page and register
    `http://webhook-receiver:8080/hook` for "Task created". Paste the secret it shows into `.env`
    as `WEBHOOK_RECEIVER_SECRET`, then `docker compose --profile demo up -d webhook-receiver`.
 2. Create a task. `docker compose logs -f webhook-receiver` shows
@@ -207,7 +207,7 @@ docker compose --profile demo up -d --build
 
 ## Layout
 
-- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `orgs`, `projects`, `tasks`, `audit`, `webhooks`,
+- `backend/` — uv-managed Python project. Modules under `app/modules/` (`users`, `auth`, `registration`, `teams`, `projects`, `tasks`, `audit`, `webhooks`,
   `health`),
   each with `domain/`, `features/` (one folder per use case) and `persistence/`; shared persistence plumbing in `app/persistence/`.
 - `frontend/` — Vite app; API client generated from the backend OpenAPI schema (`make api-types`).

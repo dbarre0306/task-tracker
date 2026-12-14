@@ -35,7 +35,7 @@ class TagsUpdateRequest(RpcRequest):
 
 class TagOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     color: TagColor
     is_active: bool

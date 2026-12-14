@@ -11,10 +11,10 @@ from app.modules.tasks.persistence.tables import tasks
 from app.queries.tasks.get_task.model import Assignee, TaskDetail, TaskTag
 from app.queries.tasks.get_task.query import SqlTaskDetailQuery
 from tests.helpers.db import (
-    insert_organization,
     insert_project,
     insert_tag,
     insert_task,
+    insert_team,
     insert_user,
     tag_task,
 )
@@ -23,9 +23,9 @@ pytestmark = pytest.mark.db
 
 
 async def _project_and_reporter(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
-    org = await insert_organization(session)
+    team = await insert_team(session)
     reporter = await insert_user(session)
-    return (await insert_project(session, org.id)).id, reporter.id
+    return (await insert_project(session, team.id)).id, reporter.id
 
 
 async def test_returns_all_the_task_columns_with_its_assignee(db_session: AsyncSession) -> None:
@@ -86,11 +86,11 @@ async def test_a_deleted_task_is_none(db_session: AsyncSession) -> None:
 
 
 async def test_the_task_has_its_tags_by_name(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
     reporter = await insert_user(db_session)
-    project = await insert_project(db_session, org.id)
-    ui = await insert_tag(db_session, org.id, "UI")
-    old = await insert_tag(db_session, org.id, "old", TagColor.GRAY, is_active=False)
+    project = await insert_project(db_session, team.id)
+    ui = await insert_tag(db_session, team.id, "UI")
+    old = await insert_tag(db_session, team.id, "old", TagColor.GRAY, is_active=False)
     task = await insert_task(db_session, project.id, reporter.id, 1)
     await tag_task(db_session, task.id, ui.id, old.id)
 

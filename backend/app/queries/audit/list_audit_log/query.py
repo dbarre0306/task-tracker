@@ -1,7 +1,7 @@
-"""Read side of an org's audit log, each entry joined to its actor.
+"""Read side of a team's audit log, each entry joined to its actor.
 
 `audit_log` and `users` have no `deleted_at`: entries are never hidden, and an actor who has
-since left the org still has a name.
+since left the team still has a name.
 """
 
 import uuid
@@ -27,8 +27,8 @@ def _parse(cursor: str) -> tuple[datetime, uuid.UUID]:
 
 
 def _matching(where: AuditFilter) -> list[ColumnElement[bool]]:
-    """The WHERE clauses for the org and whichever optional filters are set."""
-    clauses = [audit_log.c.org_id == where.org_id]
+    """The WHERE clauses for the team and whichever optional filters are set."""
+    clauses = [audit_log.c.team_id == where.team_id]
     if where.entity_type is not None:
         clauses.append(audit_log.c.entity_type == where.entity_type.value)
     if where.actor_id is not None:

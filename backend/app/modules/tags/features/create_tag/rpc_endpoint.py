@@ -20,12 +20,12 @@ async def tags_create(
     uow: CreateTagUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> TagsCreateResponse:
-    cmd = handler.CreateTag(body.org_id, body.name, body.color)
+    cmd = handler.CreateTag(body.team_id, body.name, body.color)
     tag = await handler.handle(cmd, actor, uow)
     return TagsCreateResponse(
         tag=TagOut(
             id=tag.id,
-            org_id=tag.org_id,
+            team_id=tag.team_id,
             name=tag.name,
             color=tag.color,
             is_active=tag.is_active,

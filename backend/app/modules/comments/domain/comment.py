@@ -5,7 +5,7 @@ from app.shared.domain.permissions import Action
 
 
 class Comment:
-    """A remark someone left on a task. It belongs to the task's org through the task; hidden
+    """A remark someone left on a task. It belongs to the task's team through the task; hidden
     rather than removed when deleted, like tasks."""
 
     def __init__(

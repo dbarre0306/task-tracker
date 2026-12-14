@@ -10,7 +10,7 @@ class TaskVersionConflict(VersionConflict):
 
 class WipLimitExceeded(DomainValidationError):
     """Putting the task in progress would give its assignee more work in progress than their
-    limit in the org allows."""
+    limit in the team allows."""
 
     def __init__(self, wip_limit: int, in_progress: int) -> None:
         tasks = "task" if in_progress == 1 else "tasks"
@@ -23,12 +23,12 @@ class WipLimitExceeded(DomainValidationError):
 
 
 class UnknownTags(DomainValidationError):
-    """Some of the tags are not tags of the task's org (or don't exist at all)."""
+    """Some of the tags are not tags of the task's team (or don't exist at all)."""
 
     def __init__(self, tag_ids: list[str]) -> None:
         super().__init__(
             "unknown_tag",
-            "Some of these tags are not in this organization.",
+            "Some of these tags are not in this team.",
             details={"tag_ids": tag_ids},
         )
 

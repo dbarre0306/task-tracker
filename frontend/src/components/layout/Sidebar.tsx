@@ -13,23 +13,23 @@ import { NavLink, useLocation } from 'react-router'
 import { useWorkspace } from '@/auth/useWorkspace'
 import { tintFor } from '@/components/keyTint'
 import { cn } from '@/lib/utils'
-import { OrgSwitcher } from './OrgSwitcher'
+import { TeamSwitcher } from './TeamSwitcher'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
-import { useCurrentPlace, useRailOrg } from './useCurrentPlace'
+import { useCurrentPlace, useRailTeam } from './useCurrentPlace'
 
 /**
- * The navigation rail, widest scope first: the workspace (its name and its people), then the org
- * switcher and the org's pages, the open project, and the user.
+ * The navigation rail, widest scope first: the workspace (its name and its people), then the team
+ * switcher and the team's pages, the open project, and the user.
  */
 export function Sidebar() {
   const { project } = useCurrentPlace()
-  const org = useRailOrg()
-  const orgPath = org ? `/orgs/${org.slug}` : ''
+  const team = useRailTeam()
+  const teamPath = team ? `/teams/${team.slug}` : ''
 
   return (
     <div className="flex h-full flex-col gap-6 bg-sidebar px-3 py-4 text-sidebar-foreground">
-      {/* The workspace holds every org, so it heads the rail and its pages come first. */}
+      {/* The workspace holds every team, so it heads the rail and its pages come first. */}
       <div className="space-y-3">
         <WorkspaceHeader />
         <nav aria-label="Workspace">
@@ -44,26 +44,26 @@ export function Sidebar() {
         </nav>
       </div>
       <div className="-mt-1 border-t border-sidebar-border pt-5">
-        <OrgSwitcher />
+        <TeamSwitcher />
       </div>
-      {org && (
-        <nav aria-label="Organization" className="-mt-2">
+      {team && (
+        <nav aria-label="Team" className="-mt-2">
           <ul className="space-y-0.5">
-            <RailLink to={`${orgPath}/projects`} icon={FolderKanban}>
+            <RailLink to={`${teamPath}/projects`} icon={FolderKanban}>
               Projects
             </RailLink>
-            <RailLink to={`${orgPath}/tags`} icon={Tags}>
+            <RailLink to={`${teamPath}/tags`} icon={Tags}>
               Tags
             </RailLink>
-            {org.role === 'owner' && (
+            {team.role === 'owner' && (
               <>
-                <RailLink to={`${orgPath}/members`} icon={Users}>
+                <RailLink to={`${teamPath}/members`} icon={Users}>
                   Members
                 </RailLink>
-                <RailLink to={`${orgPath}/webhooks`} icon={Webhook}>
+                <RailLink to={`${teamPath}/webhooks`} icon={Webhook}>
                   Webhooks
                 </RailLink>
-                <RailLink to={`${orgPath}/audit-log`} icon={ScrollText}>
+                <RailLink to={`${teamPath}/audit-log`} icon={ScrollText}>
                   Audit log
                 </RailLink>
               </>
@@ -74,7 +74,7 @@ export function Sidebar() {
       {project && (
         <nav aria-label="Project" className="border-t border-sidebar-border pt-5">
           <ul>
-            <RailLink to={`${orgPath}/projects/${project.key}/tasks`} partial>
+            <RailLink to={`${teamPath}/projects/${project.key}/tasks`} partial>
               <span
                 aria-hidden
                 className={cn('size-2.5 shrink-0 rounded-[3px]', tintFor(project.key))}

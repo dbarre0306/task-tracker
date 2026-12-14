@@ -74,7 +74,7 @@ export function LoginPage() {
             </p>
             <p className="mt-1 text-muted-foreground">
               Your colleagues sign in with the same password, so you can try the app as a
-              contributor or a viewer. Their emails are on each organization&apos;s Members page.
+              contributor or a viewer. Their emails are on each team&apos;s Members page.
             </p>
           </div>
         )}

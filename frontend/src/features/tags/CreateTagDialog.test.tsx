@@ -7,10 +7,10 @@ import { makeStore } from '@/app/store'
 import { server } from '@/test/server'
 import { CreateTagDialog } from './CreateTagDialog'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const tag = {
   id: '00000000-0000-4000-8000-000000000201',
-  org_id: orgId,
+  team_id: teamId,
   name: 'Bug',
   color: 'red',
   is_active: true,
@@ -19,7 +19,7 @@ const tag = {
 function setup(onOpenChange = vi.fn()) {
   render(
     <Provider store={makeStore()}>
-      <CreateTagDialog open orgId={orgId} onOpenChange={onOpenChange} />
+      <CreateTagDialog open teamId={teamId} onOpenChange={onOpenChange} />
     </Provider>,
   )
   return { onOpenChange, u: userEvent.setup() }
@@ -48,7 +48,7 @@ describe('CreateTagDialog', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(10)
   })
 
-  it('sends the org, trimmed name and picked color, then closes', async () => {
+  it('sends the team, trimmed name and picked color, then closes', async () => {
     let body: unknown
     server.use(
       http.post('/api/tags.create', async ({ request }) => {
@@ -61,7 +61,7 @@ describe('CreateTagDialog', () => {
     await u.click(screen.getByRole('radio', { name: 'Red' }))
     await u.click(screen.getByRole('button', { name: /^create$/i }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(body).toEqual({ org_id: orgId, name: 'Bug', color: 'red' })
+    expect(body).toEqual({ team_id: teamId, name: 'Bug', color: 'red' })
   })
 
   it('previews the chip as the name is typed', async () => {
@@ -94,7 +94,7 @@ describe('CreateTagDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
-  it('explains when the org already has all its tags', async () => {
+  it('explains when the team already has all its tags', async () => {
     server.use(reject(409, 'tag_limit_reached'))
     const { u, onOpenChange } = setup()
     await u.type(await screen.findByLabelText('Name'), 'Bug')

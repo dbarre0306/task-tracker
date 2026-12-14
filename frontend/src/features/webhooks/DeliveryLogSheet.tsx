@@ -25,7 +25,7 @@ const LIMIT_MAX = 100
 const POLL_MS = 5000
 
 export interface WebhooksOutletContext {
-  orgId: string
+  teamId: string
 }
 
 function formatTime(iso: string): string {
@@ -35,11 +35,11 @@ function formatTime(iso: string): string {
 /** A webhook's delivery log beside the list, opened by its address; closing returns to the list. */
 export function DeliveryLogSheet() {
   const { webhookId = '' } = useParams()
-  const { orgId } = useOutletContext<WebhooksOutletContext>()
+  const { teamId } = useOutletContext<WebhooksOutletContext>()
   const navigate = useNavigate()
   const [limit, setLimit] = useState(PAGE)
   // Polled too, so a webhook the worker disables while the log is open shows it.
-  const { data: list } = useWebhooksListQuery({ orgId, limit: 50 }, { pollingInterval: POLL_MS })
+  const { data: list } = useWebhooksListQuery({ teamId, limit: 50 }, { pollingInterval: POLL_MS })
   const { data, isLoading, isFetching, error } = useWebhooksDeliveriesQuery(
     { webhookId, limit },
     { pollingInterval: POLL_MS },

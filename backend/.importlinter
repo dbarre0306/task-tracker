@@ -10,7 +10,7 @@ source_modules =
     app.modules.users.domain
     app.modules.workspaces.domain
     app.modules.auth.domain
-    app.modules.orgs.domain
+    app.modules.teams.domain
     app.modules.audit.domain
     app.modules.webhooks.domain
     app.modules.projects.domain
@@ -31,7 +31,7 @@ forbidden_modules =
     app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
-    app.modules.orgs.persistence
+    app.modules.teams.persistence
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
@@ -44,7 +44,7 @@ forbidden_modules =
     app.modules.registration.features
     app.modules.health.features
     app.modules.webhooks.features
-    app.modules.orgs.features
+    app.modules.teams.features
     app.modules.projects.features
     app.modules.tags.features
     app.modules.tasks.features
@@ -72,7 +72,7 @@ source_modules =
     app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
-    app.modules.orgs.persistence
+    app.modules.teams.persistence
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
@@ -87,7 +87,7 @@ forbidden_modules =
     app.modules.health.features
     app.modules.audit.features
     app.modules.webhooks.features
-    app.modules.orgs.features
+    app.modules.teams.features
     app.modules.projects.features
     app.modules.tags.features
     app.modules.tasks.features
@@ -123,7 +123,7 @@ forbidden_modules =
     app.modules.workspaces.persistence
     app.modules.auth.persistence
     app.modules.health.persistence
-    app.modules.orgs.persistence
+    app.modules.teams.persistence
     app.modules.audit.persistence
     app.modules.webhooks.persistence
     app.modules.projects.persistence
@@ -159,13 +159,13 @@ forbidden_modules =
     app.shared.http
 
 [importlinter:contract:module-layers]
-name = Modules depend only downward: registration | comments -> tasks -> projects | tags -> orgs -> webhooks -> auth | audit -> users -> workspaces
+name = Modules depend only downward: registration | comments -> tasks -> projects | tags -> teams -> webhooks -> auth | audit -> users -> workspaces
 type = layers
 layers =
     app.modules.registration | app.modules.comments
     app.modules.tasks
     app.modules.projects | app.modules.tags
-    app.modules.orgs
+    app.modules.teams
     app.modules.webhooks
     app.modules.auth | app.modules.audit
     app.modules.users
@@ -181,7 +181,7 @@ forbidden_modules =
     app.modules.workspaces
     app.modules.auth
     app.modules.registration
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -197,7 +197,7 @@ source_modules =
     app.modules.workspaces
     app.modules.auth
     app.modules.registration
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -215,7 +215,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -241,7 +241,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -265,7 +265,7 @@ source_modules =
     app.modules.users
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -289,7 +289,7 @@ source_modules =
     app.modules.users
     app.modules.auth
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -312,7 +312,7 @@ source_modules =
     app.modules.users
     app.modules.auth
     app.modules.registration
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -328,8 +328,8 @@ ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint
 
-[importlinter:contract:orgs-internals-private]
-name = Other modules may import only orgs's local endpoints
+[importlinter:contract:teams-internals-private]
+name = Other modules may import only teams's local endpoints
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -345,10 +345,10 @@ source_modules =
     app.modules.comments
     app.modules.workspaces
 forbidden_modules =
-    app.modules.orgs.domain
-    app.modules.orgs.features
-    app.modules.orgs.persistence
-    app.modules.orgs.shared
+    app.modules.teams.domain
+    app.modules.teams.features
+    app.modules.teams.persistence
+    app.modules.teams.shared
 ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint
@@ -362,7 +362,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.webhooks
     app.modules.projects
     app.modules.tags
@@ -386,7 +386,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.projects
     app.modules.tags
@@ -401,11 +401,11 @@ ignore_imports =
     # A module's only public surface is the local_endpoint.py of its features.
     app.modules.** -> app.modules.*.features.*.local_endpoint
 
-[importlinter:contract:orgs-independent-of-auth-and-registration]
-name = Orgs depends only on users, audit and webhooks (via their local endpoints)
+[importlinter:contract:teams-independent-of-auth-and-registration]
+name = Teams depends only on users, audit and webhooks (via their local endpoints)
 type = forbidden
 source_modules =
-    app.modules.orgs
+    app.modules.teams
 forbidden_modules =
     app.modules.auth
     app.modules.registration
@@ -419,7 +419,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.tags
@@ -444,7 +444,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -508,7 +508,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects
@@ -533,7 +533,7 @@ source_modules =
     app.modules.auth
     app.modules.registration
     app.modules.health
-    app.modules.orgs
+    app.modules.teams
     app.modules.audit
     app.modules.webhooks
     app.modules.projects

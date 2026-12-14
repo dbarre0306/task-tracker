@@ -54,12 +54,12 @@ async def test_owner_enables_a_disabled_webhook(monkeypatch: pytest.MonkeyPatch)
 
     await handler.handle(EnableWebhook(hook.id), actor, uow)
 
-    assert spy.calls == [(actor, Action.ORG_MANAGE, hook.org_id)]
+    assert spy.calls == [(actor, Action.TEAM_MANAGE, hook.team_id)]
     assert hook.is_active
     assert (hook.disabled_at, hook.disabled_reason, hook.consecutive_failures) == (None, None, 0)
     assert audit.entries == [
         {
-            "org_id": hook.org_id,
+            "team_id": hook.team_id,
             "actor_id": actor.user_id,
             "action": "webhook.enabled",
             "entity_type": "webhook",
@@ -84,13 +84,13 @@ async def test_an_active_webhook_is_left_alone_and_not_audited(
     assert audit.entries == []
 
 
-async def test_missing_webhook_is_not_found_organization() -> None:
+async def test_missing_webhook_is_not_found_team() -> None:
     uow = fake_uow(EnableWebhookUnitOfWork, webhooks=FakeWebhooks(None))
 
     with pytest.raises(NotFound) as caught:
         await handler.handle(EnableWebhook(uuid.uuid4()), Actor(uuid.uuid4()), uow)
 
-    assert caught.value.message == NotFound("organization").message
+    assert caught.value.message == NotFound("team").message
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])

@@ -14,7 +14,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class RegisterWebhook:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     url: str
     events: tuple[str, ...]
     allowed_hosts: tuple[str, ...]
@@ -31,7 +31,7 @@ async def record_webhook_created(
 ) -> None:
     """Audit that the actor registered the webhook; the secret is never written to the log."""
     await uow.record_entry(
-        org_id=hook.org_id,
+        team_id=hook.team_id,
         actor_id=actor.user_id,
         action="webhook.created",
         entity_type="webhook",
@@ -41,18 +41,18 @@ async def record_webhook_created(
 
 
 async def handle(cmd: RegisterWebhook, actor: Actor, uow: RegisterWebhookUnitOfWork) -> Webhook:
-    """Register a webhook for the org's chosen events, audited; only owners may.
+    """Register a webhook for the team's chosen events, audited; only owners may.
 
     The URL must pass the URL policy (https, port 443, not a private address, ...), else
     `invalid_webhook_url` says why. The returned webhook carries its new secret, which the
     caller shows once: no other method returns it.
     """
-    await uow.authorize(actor, Action.ORG_MANAGE, org_id=cmd.org_id)
+    await uow.authorize(actor, Action.TEAM_MANAGE, team_id=cmd.team_id)
     reason = check_url(cmd.url, cmd.allowed_hosts)
     if reason is not None:
         raise DomainValidationError("invalid_webhook_url", reason)
     events = list(dict.fromkeys(cmd.events))  # duplicates dropped, order kept
-    hook = Webhook(org_id=cmd.org_id, url=cmd.url, secret=new_secret(), events=events)
+    hook = Webhook(team_id=cmd.team_id, url=cmd.url, secret=new_secret(), events=events)
     await uow.webhooks.add(hook)
     await record_webhook_created(uow, actor, hook)
     return hook

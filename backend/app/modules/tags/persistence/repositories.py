@@ -16,8 +16,8 @@ class SqlTagRepository:
         self._session.add(tag)
         await self._session.flush()
 
-    async def count_in_org(self, org_id: uuid.UUID) -> int:
-        stmt = select(func.count()).select_from(tags).where(tags.c.org_id == org_id)
+    async def count_in_team(self, team_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(tags).where(tags.c.team_id == team_id)
         return (await self._session.execute(stmt)).scalar_one()
 
     async def get(self, tag_id: uuid.UUID) -> Tag | None:
@@ -31,12 +31,12 @@ class SqlTagRepository:
         await self._session.delete(tag)
         await self._session.flush()
 
-    async def in_org(self, org_id: uuid.UUID, tag_ids: Collection[uuid.UUID]) -> list[Tag]:
+    async def in_team(self, team_id: uuid.UUID, tag_ids: Collection[uuid.UUID]) -> list[Tag]:
         if not tag_ids:
             return []
         stmt = (
             select(Tag)
-            .where(tags.c.org_id == org_id, tags.c.id.in_(tag_ids))
+            .where(tags.c.team_id == team_id, tags.c.id.in_(tag_ids))
             .with_for_update(read=True)
         )
         return list((await self._session.execute(stmt)).scalars())

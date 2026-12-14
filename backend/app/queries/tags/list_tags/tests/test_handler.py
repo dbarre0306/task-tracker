@@ -22,9 +22,9 @@ class FakeTagList:
         self.has_more = has_more
         self.calls: list[tuple[uuid.UUID, str, ActiveFilter, TagSort, SortDirection, int]] = []
 
-    async def list_for_org(
+    async def list_for_team(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         *,
         text: str,
         active: ActiveFilter,
@@ -32,7 +32,7 @@ class FakeTagList:
         direction: SortDirection,
         limit: int,
     ) -> tuple[list[TagListItem], bool]:
-        self.calls.append((org_id, text, active, sort, direction, limit))
+        self.calls.append((team_id, text, active, sort, direction, limit))
         return self.page, self.has_more
 
 
@@ -40,23 +40,23 @@ async def test_passes_search_state_sort_and_limit_and_returns_the_page(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     spy = stub_authorize(monkeypatch)
-    org_id = uuid.uuid4()
-    page = [TagListItem(uuid.uuid4(), org_id, "Bug", TagColor.RED, True)]
+    team_id = uuid.uuid4()
+    page = [TagListItem(uuid.uuid4(), team_id, "Bug", TagColor.RED, True)]
     tags = FakeTagList(page, True)
     uow = fake_uow(ListTagsUnitOfWork, tag_list=tags)
-    cmd = ListTags(org_id, "bug", ActiveFilter.ACTIVE, TagSort.ACTIVE, SortDirection.DESC, 7)
+    cmd = ListTags(team_id, "bug", ActiveFilter.ACTIVE, TagSort.ACTIVE, SortDirection.DESC, 7)
 
     result = await handler.handle(cmd, ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.ORG_READ, org_id)]
+    assert spy.calls == [(ACTOR, Action.TEAM_READ, team_id)]
     assert tags.calls == [
-        (org_id, "bug", ActiveFilter.ACTIVE, TagSort.ACTIVE, SortDirection.DESC, 7)
+        (team_id, "bug", ActiveFilter.ACTIVE, TagSort.ACTIVE, SortDirection.DESC, 7)
     ]
     assert (result.tags, result.has_more) == (page, True)
 
 
 async def test_a_non_member_is_refused_before_the_query(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, NotFound("organization"))
+    stub_authorize(monkeypatch, NotFound("team"))
     uow = fake_uow(ListTagsUnitOfWork)  # no fakes: any query access would fail
     cmd = ListTags(uuid.uuid4(), "", ActiveFilter.ALL, TagSort.NAME, SortDirection.ASC, 25)
 

@@ -15,15 +15,15 @@ pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
 async def _setup(c: AsyncClient, count: int) -> tuple[AuthedUser, str, list[dict[str, Any]]]:
-    """An owner, their org's id, and `count` new tasks (API-1, API-2, ...) all in to-do."""
+    """An owner, their team's id, and `count` new tasks (API-1, API-2, ...) all in to-do."""
     owner = await register_and_login(c)
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
     )
-    org_id = str(r.json()["org"]["id"])
+    team_id = str(r.json()["team"]["id"])
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=owner.headers,
     )
     project_id = r.json()["project"]["id"]
@@ -36,7 +36,7 @@ async def _setup(c: AsyncClient, count: int) -> tuple[AuthedUser, str, list[dict
         )
         assert r.status_code == 200
         created.append(r.json()["task"])
-    return owner, org_id, created
+    return owner, team_id, created
 
 
 async def _move(
@@ -173,10 +173,10 @@ async def test_concurrent_moves_into_one_empty_column_never_share_a_place(
 
 
 async def test_viewer_is_refused_and_the_board_stays(db_client: AsyncClient) -> None:
-    owner, org_id, (t1, _) = await _setup(db_client, 2)
+    owner, team_id, (t1, _) = await _setup(db_client, 2)
     viewer = await register_and_login(db_client)
     async with get_sessionmaker()() as session:
-        await insert_membership(session, viewer.id, uuid.UUID(org_id), Role.VIEWER)
+        await insert_membership(session, viewer.id, uuid.UUID(team_id), Role.VIEWER)
         await commit_session(session)
 
     r = await _move(db_client, viewer, t1["id"], "done", 0)
@@ -219,9 +219,9 @@ async def test_validates_the_arguments_and_requires_auth_and_post(db_client: Asy
 
 
 async def test_a_move_is_audited_and_queued(db_client: AsyncClient) -> None:
-    owner, org_id, (_, t2) = await _setup(db_client, 2)
+    owner, team_id, (_, t2) = await _setup(db_client, 2)
     async with get_sessionmaker()() as session:
-        await insert_webhook(session, uuid.UUID(org_id), ["task.updated"])
+        await insert_webhook(session, uuid.UUID(team_id), ["task.updated"])
         await commit_session(session)
 
     await _move(db_client, owner, t2["id"], "done", 0)
@@ -247,12 +247,12 @@ async def test_a_move_is_audited_and_queued(db_client: AsyncClient) -> None:
 
 
 async def _assigned_tasks(
-    c: AsyncClient, owner: AuthedUser, org_id: str, key: str, count: int
+    c: AsyncClient, owner: AuthedUser, team_id: str, key: str, count: int
 ) -> list[dict[str, Any]]:
-    """A new project `key` in the org with `count` to-do tasks, all assigned to the owner."""
+    """A new project `key` in the team with `count` to-do tasks, all assigned to the owner."""
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": f"Project {key}", "key": key},
+        json={"team_id": team_id, "name": f"Project {key}", "key": key},
         headers=owner.headers,
     )
     project_id = r.json()["project"]["id"]
@@ -267,10 +267,10 @@ async def _assigned_tasks(
     return created
 
 
-async def _set_wip_limit(c: AsyncClient, owner: AuthedUser, org_id: str, limit: int) -> None:
+async def _set_wip_limit(c: AsyncClient, owner: AuthedUser, team_id: str, limit: int) -> None:
     r = await c.post(
-        "/api/orgs.setMemberWipLimit",
-        json={"org_id": org_id, "user_id": str(owner.id), "wip_limit": limit},
+        "/api/teams.setMemberWipLimit",
+        json={"team_id": team_id, "user_id": str(owner.id), "wip_limit": limit},
         headers=owner.headers,
     )
     assert r.status_code == 200
@@ -290,9 +290,9 @@ async def _in_progress_count() -> int:
 async def test_five_concurrent_moves_with_limit_3_and_2_in_progress_only_one_wins(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, _ = await _setup(db_client, 0)
-    tasks = await _assigned_tasks(db_client, owner, org_id, "WEB", 7)
-    await _set_wip_limit(db_client, owner, org_id, 3)
+    owner, team_id, _ = await _setup(db_client, 0)
+    tasks = await _assigned_tasks(db_client, owner, team_id, "WEB", 7)
+    await _set_wip_limit(db_client, owner, team_id, 3)
     for t in tasks[:2]:
         assert (await _move(db_client, owner, t["id"], "in_progress", 0)).status_code == 200
 
@@ -308,13 +308,13 @@ async def test_five_concurrent_moves_with_limit_3_and_2_in_progress_only_one_win
     assert await _in_progress_count() == 3
 
 
-async def test_the_limit_holds_across_the_orgs_projects_under_concurrent_moves(
+async def test_the_limit_holds_across_the_teams_projects_under_concurrent_moves(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, _ = await _setup(db_client, 0)
-    web = await _assigned_tasks(db_client, owner, org_id, "WEB", 3)
-    app = await _assigned_tasks(db_client, owner, org_id, "APP", 3)
-    await _set_wip_limit(db_client, owner, org_id, 3)
+    owner, team_id, _ = await _setup(db_client, 0)
+    web = await _assigned_tasks(db_client, owner, team_id, "WEB", 3)
+    app = await _assigned_tasks(db_client, owner, team_id, "APP", 3)
+    await _set_wip_limit(db_client, owner, team_id, 3)
 
     results = await asyncio.gather(
         *(_move(db_client, owner, t["id"], "in_progress", 0) for t in web + app)
@@ -325,9 +325,9 @@ async def test_the_limit_holds_across_the_orgs_projects_under_concurrent_moves(
 
 
 async def test_a_refused_move_leaves_the_board_as_it_was(db_client: AsyncClient) -> None:
-    owner, org_id, _ = await _setup(db_client, 0)
-    t1, t2 = await _assigned_tasks(db_client, owner, org_id, "WEB", 2)
-    await _set_wip_limit(db_client, owner, org_id, 1)
+    owner, team_id, _ = await _setup(db_client, 0)
+    t1, t2 = await _assigned_tasks(db_client, owner, team_id, "WEB", 2)
+    await _set_wip_limit(db_client, owner, team_id, 1)
     await _move(db_client, owner, t1["id"], "in_progress", 0)
     before = await _columns()
 
@@ -343,13 +343,13 @@ async def test_a_refused_move_leaves_the_board_as_it_was(db_client: AsyncClient)
 async def test_tasks_in_progress_in_a_deleted_project_no_longer_count(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, _ = await _setup(db_client, 0)
-    (old,) = await _assigned_tasks(db_client, owner, org_id, "OLD", 1)
-    (new,) = await _assigned_tasks(db_client, owner, org_id, "WEB", 1)
-    await _set_wip_limit(db_client, owner, org_id, 1)
+    owner, team_id, _ = await _setup(db_client, 0)
+    (old,) = await _assigned_tasks(db_client, owner, team_id, "OLD", 1)
+    (new,) = await _assigned_tasks(db_client, owner, team_id, "WEB", 1)
+    await _set_wip_limit(db_client, owner, team_id, 1)
     await _move(db_client, owner, old["id"], "in_progress", 0)
     await db_client.post(
-        "/api/projects.delete", json={"org_id": org_id, "key": "OLD"}, headers=owner.headers
+        "/api/projects.delete", json={"team_id": team_id, "key": "OLD"}, headers=owner.headers
     )
 
     r = await _move(db_client, owner, new["id"], "in_progress", 0)
@@ -360,9 +360,9 @@ async def test_tasks_in_progress_in_a_deleted_project_no_longer_count(
 async def test_editing_a_task_into_progress_at_the_limit_is_refused(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, _ = await _setup(db_client, 0)
-    t1, t2 = await _assigned_tasks(db_client, owner, org_id, "WEB", 2)
-    await _set_wip_limit(db_client, owner, org_id, 1)
+    owner, team_id, _ = await _setup(db_client, 0)
+    t1, t2 = await _assigned_tasks(db_client, owner, team_id, "WEB", 2)
+    await _set_wip_limit(db_client, owner, team_id, 1)
     await _move(db_client, owner, t1["id"], "in_progress", 0)
 
     r = await db_client.post(

@@ -17,7 +17,7 @@ from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 NOW = datetime(2027, 3, 15, 12, tzinfo=UTC)
 LIMITS = {s: 50 for s in TaskStatus} | {TaskStatus.DONE: 100}
 

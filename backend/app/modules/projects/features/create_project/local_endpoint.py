@@ -7,10 +7,10 @@ from app.shared.actor import Actor
 
 
 async def create_project(
-    uow: UnitOfWork, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str
+    uow: UnitOfWork, actor_id: uuid.UUID, team_id: uuid.UUID, name: str, key: str
 ) -> uuid.UUID:
-    """Create the project in the org, as `projects.create` does for the actor, in the caller's
+    """Create the project in the team, as `projects.create` does for the actor, in the caller's
     transaction; return its id. Never commits."""
-    cmd = CreateProject(org_id, name, key)
+    cmd = CreateProject(team_id, name, key)
     project = await handle(cmd, Actor(actor_id), uow.derive(CreateProjectUnitOfWork))
     return project.id

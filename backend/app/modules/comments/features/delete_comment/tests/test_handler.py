@@ -18,7 +18,7 @@ from tests.helpers.uow import fake_uow
 
 AUTHOR, OTHER = Actor(uuid.uuid4()), Actor(uuid.uuid4())
 WHEN = datetime(2026, 12, 11, 9, 30, tzinfo=UTC)
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 TASK = TaskDTO(id=uuid.uuid4(), project_id=PROJECT.id, key="API-7")
 
 
@@ -73,7 +73,7 @@ async def test_anyone_deletes_their_own_comment_which_is_hidden_and_audited(role
     assert comment.deleted_at == WHEN
     assert audit.calls == [
         {
-            "org_id": PROJECT.org_id,
+            "team_id": PROJECT.team_id,
             "actor_id": AUTHOR.user_id,
             "action": "comment.deleted",
             "entity_type": "comment",

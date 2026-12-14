@@ -16,7 +16,7 @@ export function ProjectHome() {
 }
 
 interface Props {
-  /** The project's address, e.g. `/orgs/acme/projects/API`. */
+  /** The project's address, e.g. `/teams/acme/projects/API`. */
   projectPath: string
   current: TaskView
 }

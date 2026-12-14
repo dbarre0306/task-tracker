@@ -10,10 +10,10 @@ from app.shared.http.rpc import OkResponse
 
 
 class AuditListRequest(PagedRequest):
-    """The org, optional `entity_type` and `actor_id` filters, `cursor`, and `limit` (1-100,
+    """The team, optional `entity_type` and `actor_id` filters, `cursor`, and `limit` (1-100,
     default 25)."""
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     entity_type: EntityType | None = None
     actor_id: uuid.UUID | None = None
 
@@ -26,11 +26,11 @@ class AuditActorOut(BaseModel):
 class AuditEntryOut(BaseModel):
     id: uuid.UUID
     action: str
-    """What happened, e.g. `task.updated` or `org.member_role_changed`."""
+    """What happened, e.g. `task.updated` or `team.member_role_changed`."""
     entity_type: str
     entity_id: uuid.UUID
     actor: AuditActorOut
-    """Who did it, still named after they leave the org."""
+    """Who did it, still named after they leave the team."""
     changes: dict[str, Any]
     """What changed: `before` and/or `after` objects of the changed fields, plus what names the
     thing (a task's `key`, a membership's `user_id`)."""

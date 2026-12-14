@@ -42,7 +42,7 @@ After any change to a backend `rpc_endpoint.py`/`schemas.py`: `make api-types` a
 
 **RPC, Slack-style API.** Every method is `/api/<family>.<method>` and has exactly one HTTP verb, enforced strictly (the other verb is a 405, not an alias): read methods are `GET` with arguments (if any) in the query string, and **never a request body** (per the Slack Web API: "Don't send a request body with GET"); write methods are `POST` with all arguments in a JSON body. `GET` arguments are scalars or lists of at most 50 items (enforced in the request model, so overflow is a normal validation error rather than a proxy 4xx), the full URL stays under about 2,000 characters, and pagination cursors are opaque and short (under ~200 chars). A read that needs more is a `POST` and must be listed here as an exception (none yet). Responses are `{"ok": true, ...}` or `{"ok": false, "error", "message", "details"}` with real HTTP statuses. Only `/healthz` and `/readyz` are plain `GET`s. Register methods only via `rpc_get(router, "tasks.list", response_model=...)` (reads) or `rpc_post(router, "tasks.create", response_model=...)` (writes) from `app/shared/http/rpc.py` (never raw `@router.post/get`); request models extend `RpcRequest` (forbids unknown fields), responses extend `OkResponse`. `operationId` is the method name lowerCamel without the dot (`tasksCreate`) — the frontend hooks derive from it. Errors are raised as domain exceptions (`app/shared/domain/errors.py`, stable `code`) and mapped to the envelope in `app/shared/http/errors.py`. The catch-all `/api/{path}` router (404 `unknown_method` / 405) must be included last in `main.py`. Note: FastAPI 0.162 wraps included routers in `_IncludedRouter`, so `app.routes` can't be scanned for `APIRoute`s — use `app.openapi()` or the `REGISTERED_METHODS` set.
 
-**Modules, vertical slices, hexagonal DB access only.** The backend is `app/modules/<module>/{domain,features,persistence}` (empty folders omitted). Modules, lowest first: `workspaces` < `users` < `auth`, `audit` < `webhooks` < `orgs` < `projects`, `tags` < `tasks` < `comments`, `registration`, plus an independent `health` (see the `module-layers` contract in `.importlinter`). Modules are strictly encapsulated: another module may import **only** a feature's `local_endpoint.py` (never its `domain`, `persistence`, or any other file in `features`), and only from a *lower* module (e.g. `registration -> tasks -> projects`, or `projects -> orgs -> audit`; `orgs` uses only `users`, `audit` and `webhooks`, never `auth` or `registration`; `webhooks`
+**Modules, vertical slices, hexagonal DB access only.** The backend is `app/modules/<module>/{domain,features,persistence}` (empty folders omitted). Modules, lowest first: `workspaces` < `users` < `auth`, `audit` < `webhooks` < `teams` < `projects`, `tags` < `tasks` < `comments`, `registration`, plus an independent `health` (see the `module-layers` contract in `.importlinter`). Modules are strictly encapsulated: another module may import **only** a feature's `local_endpoint.py` (never its `domain`, `persistence`, or any other file in `features`), and only from a *lower* module (e.g. `registration -> tasks -> projects`, or `projects -> teams -> audit`; `teams` uses only `users`, `audit` and `webhooks`, never `auth` or `registration`; `webhooks`
 sits above `audit` because its management slices are audited); `.importlinter` (`layers` + per-module `forbidden` contracts) and `tests/architecture/test_architecture.py` enforce it. One RPC method = one slice folder `app/modules/<module>/features/<slice>/` with `rpc_endpoint.py`, `schemas.py`, `handler.py`, `local_endpoint.py` (only if other modules call it), `events.py` (if it writes), `tests/`. RPC names don't follow module names (`me` lives in `users`, `register` in `registration`, both still `auth.*`). Rules enforced by `.importlinter` and `tests/architecture/test_architecture.py`:
 
 - Handlers are framework-free and persistence-free: they import no FastAPI, SQLAlchemy, Pydantic or `persistence` package. Each module declares one repository **protocol per repository** in `domain/repositories.py` (`UserRepository`, `PasswordCredentialRepository`, ...), implemented by `Sql*` classes in `persistence/` whose constructors take only `session`. Each feature has its own `features/<slice>/unit_of_work.py`: a subclass of the shared `UnitOfWork` (`app/persistence/unit_of_work.py`) exposing the repositories it needs as properties typed with the protocols (`return self.repo(SqlUserRepository)`), plus, only for slices with an `rpc_endpoint.py`, `get_uow = uow_dependency(<Feature>UnitOfWork)` (local-endpoint-only slices, called with the caller's unit of work via `uow.derive`, omit it). That file is the only place in a slice that names `Sql*` classes. `UnitOfWork` hides the session (only `flush()`), builds repositories lazily into its own cache, and has no commit/rollback; a handler is a module-level `async def handle(cmd, [actor,] uow)`, never a class (enforced by
@@ -56,36 +56,36 @@ sits above `audit` because its management slices are audited); `.importlinter` (
 - New slice checklist: add its router to its module's `routers.py` (explicit list, no autodiscovery;
   only modules with HTTP slices have one). `app/routers.py` just concatenates the modules' lists, so
   it changes only for a new module; `tests/architecture/test_wiring.py` fails if a slice is unlisted.
-- **Authorization lives in the handler, never the endpoint.** An org-scoped slice's unit of work
+- **Authorization lives in the handler, never the endpoint.** A team-scoped slice's unit of work
   extends `AuthUnitOfWork` and its handler's first step is
-  `await uow.authorize(actor, Action.X, org_id=...)`, so the permission check sits with the rest of
-  the rule and is testable with fakes. When the org id comes from a resource rather than the
-  request, the handler looks the resource up first and raises the same `NotFound("organization")`
-  for a missing one as for one in an org the caller is not in, so ids don't leak existence (see
+  `await uow.authorize(actor, Action.X, team_id=...)`, so the permission check sits with the rest of
+  the rule and is testable with fakes. When the team id comes from a resource rather than the
+  request, the handler looks the resource up first and raises the same `NotFound("team")`
+  for a missing one as for one in a team the caller is not in, so ids don't leak existence (see
   `tasks.create`). All of authorization is one file, `app/persistence/authorization.py`:
-  `SqlOrgRoles` reads the caller's role from the orgs `memberships` table by name in raw SQL (the
-  one exception to modules owning their tables, so `app/persistence` never imports `orgs`; a DB
+  `SqlTeamRoles` reads the caller's role from the teams `memberships` table by name in raw SQL (the
+  one exception to modules owning their tables, so `app/persistence` never imports `teams`; a DB
   test guards the names), `check_role` is the rule, and `AuthUnitOfWork.authorize` joins them.
   Handler tests replace it via `tests/helpers/authz.py`: `stub_authorize(monkeypatch)` (a spy) or
   `fake_uow(..., authorize=authorize_as(role))` (the real rule for a given role).
 - **Workspaces** (the tenant wall; `workspaces` module, lowest layer, no RPC methods): every user
-  and org has a `workspace_id`. `auth.register` (`registration`, top layer so it can call every
+  and team has a `workspace_id`. `auth.register` (`registration`, top layer so it can call every
   module's local endpoints) opens one per sign-up: `workspaces`' `create_workspace` local
   endpoint (name compared by `workspace_slug`, i.e.
   spaces, case and accents ignored), the visitor's email made by `registration/domain/
-  login_email.py` (`dbarre@blueharbor.test`), and the sample orgs of `registration/domain/
+  login_email.py` (`dbarre@blueharbor.test`), and the sample teams of `registration/domain/
   sample_workspace.py` (fictional colleagues sharing the visitor's password, one hash via
   `create_password_credentials`; tasks via `tasks`' `create_sample_tasks`, which sets status and
-  history but writes no audit or webhook), all in the one request transaction. `orgs.create` puts
-  the org in the actor's workspace (slugs unique per workspace); `orgs.addMember` finds only users
-  of the org's workspace. `users.create` (`registration`'s `create_person`) adds a person to the
-  actor's workspace: only someone who owns an org may (`orgs`' `owns_an_org`); it locks the
+  history but writes no audit or webhook), all in the one request transaction. `teams.create` puts
+  the team in the actor's workspace (slugs unique per workspace); `teams.addMember` finds only users
+  of the team's workspace. `users.create` (`registration`'s `create_person`) adds a person to the
+  actor's workspace: only someone who owns a team may (`teams`' `owns_a_team`); it locks the
   workspace (`lock_workspace`, first in the lock order), caps it at 50 people
   (`people_limit_reached`), numbers a taken address (`jsmith2@...`) and copies the creator's
-  password hash (`auth`' `copy_password_credential`); the person starts in no org; not audited
-  (the audit log is per org). Pre-workspace rows and the test helpers' users and orgs are in the
+  password hash (`auth`' `copy_password_credential`); the person starts in no team; not audited
+  (the audit log is per team). Pre-workspace rows and the test helpers' users and teams are in the
   migration's "Test" workspace (`TEST_WORKSPACE_ID`). DB tests create accounts with
-  `tests/helpers/http.py::create_account`, never `auth.register`, which would add sample orgs.
+  `tests/helpers/http.py::create_account`, never `auth.register`, which would add sample teams.
 - **Board positions** (`tasks.position`, per project and status column): `tasks.move` locks the
   project (via `projects`' `lock_project` local endpoint; a column's row locks can't hold back a
   task about to join it), then the task, then the two columns (`lock_columns`, `FOR UPDATE OF
@@ -100,10 +100,10 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   (`tasks/domain/board.py`); older finished tasks are only in the list, so what `tasks.board`
   shows and what a move locks stay bounded. `tasks.board` sends each column's top
   `limit_<status>` cards (default 50, max 500) with per-column `total` and `older` counts.
-- **WIP limits** (`memberships.wip_limit`, set by `orgs.setMemberWipLimit`): a write that puts a
+- **WIP limits** (`memberships.wip_limit`, set by `teams.setMemberWipLimit`): a write that puts a
   task in progress for someone (`tasks.move`, or `tasks.update` changing status/assignee; the rule
-  is `tasks/domain/wip.py`) locks their membership (`orgs`' `lock_membership` local endpoint)
-  after the project and before the task, then counts their in-progress tasks across the org's
+  is `tasks/domain/wip.py`) locks their membership (`teams`' `lock_membership` local endpoint)
+  after the project and before the task, then counts their in-progress tasks across the team's
   live projects (`projects`' `list_project_ids`, `tasks.count_in_progress`) and raises
   `WipLimitExceeded` (409 `wip_limit_exceeded`) at the limit. So a move's re-read of the task
   stays true, every status or assignee change takes the project lock, `tasks.update` included.
@@ -112,24 +112,24 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   (`is_active`) to stop new use while staying on their tasks with their name taken, or deleted
   for good by `tags.delete`: the `task_tags.tag_id` cascade takes the tag off every task in one
   statement, and those tasks get no version bump, audit entry or `task.updated` (one
-  `tag.deleted` audit entry and webhook instead). An org has at most 10 (`MAX_TAGS_PER_ORG`),
-  inactive ones included: `tags.create` locks the org (`orgs`' `lock_org` local endpoint) and
+  `tag.deleted` audit entry and webhook instead). A team has at most 10 (`MAX_TAGS_PER_TEAM`),
+  inactive ones included: `tags.create` locks the team (`teams`' `lock_team` local endpoint) and
   counts before inserting, past it `tag_limit_reached`. A task's tags are `task_tags` rows owned
   by `tasks`; `tasks.setTags` replaces the whole set under the task's lock, checks the ids
   through `tags`' `find_tags` local endpoint, which share-locks them (`FOR SHARE`) so a
-  concurrent delete can't leave a dangling link (other org's, unknown or just-deleted ids are
+  concurrent delete can't leave a dangling link (other team's, unknown or just-deleted ids are
   `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps the
   task's version via `Task.touch`. `tags.list` gives each tag's `task_count` (live tasks in
   live projects).
 - **Comments** (`comments` module, above `tasks`): every member may comment, viewers included
   (`COMMENT_WRITE` is in every role). `comments.add` finds the task through `tasks`' `find_task`
-  local endpoint and its org through `projects`' `find_project`, so a missing or deleted task, one
-  in a deleted project and one in another org are the same `NotFound`; it audits
+  local endpoint and its team through `projects`' `find_project`, so a missing or deleted task, one
+  in a deleted project and one in another team are the same `NotFound`; it audits
   `comment.created` and sends the `comment.created` webhook. `comments.list` (read side) sends a
   task's latest `limit` comments (default 20, max 500) oldest first, with `has_more`.
   `comments.delete` hides a comment (`deleted_at`): anyone may delete their own (`COMMENT_WRITE`),
   only owners someone else's (`COMMENT_DELETE_ANY`, `action_to_delete`); audited, no webhook.
-- **Webhooks** (`webhooks` module; owners register, list and delete them, `ORG_MANAGE`): a
+- **Webhooks** (`webhooks` module; owners register, list and delete them, `TEAM_MANAGE`): a
   writing slice queues a `webhook_deliveries` row per active webhook in its own transaction (the
   outbox), and the `worker` service (`python -m app.modules.webhooks.features.deliver_webhooks`,
   `worker.py`) sends them. The worker is **the one exception to "never commit"**: it has no
@@ -149,21 +149,21 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   each send, where the host is also resolved, every address must be public, and the request is
   pinned to the checked IP (`Host` header plus `sni_hostname`); redirects are never followed.
   `WEBHOOK_ALLOWED_HOSTS` (exact `host:port`, demo only) skips the address rules for a host.
-- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: workspace → org → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
+- Writing slices record their own audit entry and enqueue their own webhook events through the UoW (committed by `get_session`; do not call `commit()`). Lock order everywhere: workspace → team → project → membership → tasks. Optimistic locking via `version_id_col`; pessimistic via `with_for_update` inside repository methods only.
 
 **Read side: `app/queries/<area>/<slice>/`.** Reads that need joins across modules live here, one
 folder per RPC read (`rpc_endpoint.py`, `schemas.py`, `handler.py`, `query.py`, `model.py`,
 `unit_of_work.py`, `tests/`), listed in `app/queries/routers.py`. Today: `tasks.list`, `tasks.get`,
-`tasks.getByKey`, `tasks.board`, `orgs.listMembers`, `orgs.listCandidates` (the workspace's
-people not in the org, for the Add member picker), `orgs.list`, `orgs.info`, `projects.list`,
+`tasks.getByKey`, `tasks.board`, `teams.listMembers`, `teams.listCandidates` (the workspace's
+people not in the team, for the Add member picker), `teams.list`, `teams.info`, `projects.list`,
 `projects.get`, `tags.list`, `comments.list`, `users.list` (the people of the caller's
-workspace, each with their orgs and roles; anyone signed in), `webhooks.list`, `webhooks.deliveries` and
+workspace, each with their teams and roles; anyone signed in), `webhooks.list`, `webhooks.deliveries` and
 `audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
-to its actor's name), and `dashboard.get` (the caller's open tasks across the orgs they are in, in
-lists that don't overlap, their WIP per org and a 14-day due count; plus, for the orgs they own
-(`ORG_MANAGE`), everyone's overdue and urgent/high tasks and each member's load; `today` is the
-browser's date, so "overdue" follows the user's calendar; `org_id` narrows to one org).
-The handler authorizes first when the read is scoped to an org (as in the modules) and calls the
+to its actor's name), and `dashboard.get` (the caller's open tasks across the teams they are in, in
+lists that don't overlap, their WIP per team and a 14-day due count; plus, for the teams they own
+(`TEAM_MANAGE`), everyone's overdue and urgent/high tasks and each member's load; `today` is the
+browser's date, so "overdue" follows the user's calendar; `team_id` narrows to one team).
+The handler authorizes first when the read is scoped to a team (as in the modules) and calls the
 query through a protocol, so it is tested with fakes; `query.py` holds the SQL and is tested against
 Postgres. `app/queries` may import every module's `persistence/tables.py`, its `domain` value types
 and the `local_endpoint.py` of its features, but never repositories, mappers or other features. It
@@ -185,20 +185,20 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
 ## Frontend notes
 
 - Layout: `src/features/<name>` is one screen or capability (`home`: `/`, the `dashboard` once
-  the user is in an org, else a welcome; `dashboard`: due-date strip, the user's lists and the
-  owner sections, org filter in the address; a task opens as the `TaskSheet` over it at
-  `/tasks/:taskOrgSlug/:taskKey`; an org has no page of its own, `/orgs/:slug`
-  redirects to its projects; `login`, `register`, `orgs`,
-  `members` (with each member's WIP-limit field; Add member picks from `orgs.listCandidates`),
-  `people`: the workspace's People page at `/people` (linked above the org switcher; search in the
-  address; org owners get Create person; "N of 50 people" from `users.list`'s `people_count` and
+  the user is in a team, else a welcome; `dashboard`: due-date strip, the user's lists and the
+  owner sections, team filter in the address; a task opens as the `TaskSheet` over it at
+  `/tasks/:taskTeamSlug/:taskKey`; a team has no page of its own, `/teams/:slug`
+  redirects to its projects; `login`, `register`, `teams`,
+  `members` (with each member's WIP-limit field; Add member picks from `teams.listCandidates`),
+  `people`: the workspace's People page at `/people` (linked above the team switcher; search in the
+  address; team owners get Create person; "N of 50 people" from `users.list`'s `people_count` and
   `people_limit`), `projects`: the project list with search, sort, create, rename and delete (a
   project's own address redirects to its tasks); `tasks`: a project's task list with create and delete, and the detail sheet with its edit form
   and version-conflict dialog, and its tag picker (`TaskTags`: ticks are kept until Save sends
   them in one `tasks.setTags`, so an inactive tag unticked by mistake can be ticked again; Edit
   waits for the task to reload with its new version); `board`: the kanban board, dnd-kit (`@dnd-kit/react`) cards dragged
   by a grip handle, `tasksMove` patched optimistically in `enhanced.ts`; a project's address opens
-  the list or board last used, remembered in the `ui` slice); `tags`: the org's Tags page (search,
+  the list or board last used, remembered in the `ui` slice); `tags`: the team's Tags page (search,
   All/Active/Inactive switch, sortable Name and Active columns, a Tasks count), its create, edit
   and delete dialogs (owners only; delete says how many tasks lose the tag; palette swatches in
   `ColorPicker`; chip colors are `--tag-<color>` tokens, `TagChip`); `comments`: the thread
@@ -226,8 +226,8 @@ No SQLite anywhere (`with_for_update` is ignored by it). SQLAlchemy 2.0 `select(
   since plain `URLSearchParams` would send `tags=a,b`.
 - **Sheet or dialog.** Something you open to read and stay in gets a side `Sheet` with its own
   address, keeping the list or board beside it (the task: `TaskSheet` at
-  `/projects/:projectKey/tasks/:taskKey`, or `/tasks/:taskOrgSlug/:taskKey` over the dashboard). A quick edit of a few fields, a create form, or a
-  confirmation gets a `Dialog` with no address (tags, projects, orgs, members, deletes, and
+  `/projects/:projectKey/tasks/:taskKey`, or `/tasks/:taskTeamSlug/:taskKey` over the dashboard). A quick edit of a few fields, a create form, or a
+  confirmation gets a `Dialog` with no address (tags, projects, teams, members, deletes, and
   creating a task, which has nothing to read until it exists).
 - Every dialog has a visible **Cancel** button (`<Button type="button" variant="outline">`, first in the `DialogFooter`) that closes it without calling the API, in addition to the corner close icon and Escape. Confirmation dialogs (e.g. `RemoveMemberDialog`) follow the same rule.
 - shadcn style is `base-nova` (Base UI, not Radix): triggers use the `render` prop (e.g. `<Button render={<Link … />}>`), not `asChild`. Add components with `pnpm dlx shadcn@latest add <name>`.

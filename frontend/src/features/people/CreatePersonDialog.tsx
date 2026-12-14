@@ -31,7 +31,7 @@ export function CreatePersonDialog({ open, onOpenChange }: Props) {
           <DialogTitle>Create person</DialogTitle>
           <DialogDescription>
             Their sign-in email is made from their name, and they sign in with your password. Add
-            them to an organization from its Members page.
+            them to a team from its Members page.
           </DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
@@ -94,7 +94,7 @@ function createPersonMessage({ status, code }: { status?: number; code?: string 
   if (code === 'people_limit_reached') {
     return `A workspace can have at most ${MAX_PEOPLE_PER_WORKSPACE} people.`
   }
-  if (code === 'permission_denied') return 'Only organization owners can create people.'
+  if (code === 'permission_denied') return 'Only team owners can create people.'
   if (status === 429 || code === 'ratelimited') return 'Too many attempts. Try again in a minute.'
   return 'Something went wrong. Please try again.'
 }

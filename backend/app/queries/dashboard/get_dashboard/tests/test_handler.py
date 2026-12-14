@@ -7,10 +7,10 @@ from app.queries.dashboard.get_dashboard import handler
 from app.queries.dashboard.get_dashboard.handler import Dashboard, GetDashboard
 from app.queries.dashboard.get_dashboard.model import (
     MyWork,
-    OrgRef,
-    OwnedOrgs,
+    OwnedTeams,
     Scope,
     TaskList,
+    TeamRef,
     roles_that_can,
 )
 from app.queries.dashboard.get_dashboard.unit_of_work import GetDashboardUnitOfWork
@@ -24,11 +24,11 @@ ACTOR = Actor(uuid.uuid4())
 TODAY = date(2027, 3, 15)
 EMPTY = TaskList([], 0)
 MINE = MyWork(EMPTY, EMPTY, EMPTY, EMPTY, [], [])
-OWNED = OwnedOrgs([OrgRef(uuid.uuid4(), "Acme", "acme")], EMPTY, EMPTY, [])
+OWNED = OwnedTeams([TeamRef(uuid.uuid4(), "Acme", "acme")], EMPTY, EMPTY, [])
 
 
 class FakeDashboard:
-    def __init__(self, owned: OwnedOrgs | None = OWNED) -> None:
+    def __init__(self, owned: OwnedTeams | None = OWNED) -> None:
         self._owned = owned
         self.asked: list[tuple[object, ...]] = []
 
@@ -36,9 +36,9 @@ class FakeDashboard:
         self.asked.append(("mine", user_id, scope))
         return MINE
 
-    async def owned_orgs(
+    async def owned_teams(
         self, user_id: uuid.UUID, scope: Scope, roles: frozenset[Role]
-    ) -> OwnedOrgs | None:
+    ) -> OwnedTeams | None:
         self.asked.append(("owned", user_id, scope, roles))
         return self._owned
 
@@ -47,11 +47,11 @@ def _uow(fake: FakeDashboard) -> GetDashboardUnitOfWork:
     return fake_uow(GetDashboardUnitOfWork, dashboard=fake)
 
 
-def test_the_owner_sections_are_for_the_roles_that_manage_an_org() -> None:
-    assert roles_that_can(Action.ORG_MANAGE) == {Role.OWNER}
+def test_the_owner_sections_are_for_the_roles_that_manage_a_team() -> None:
+    assert roles_that_can(Action.TEAM_MANAGE) == {Role.OWNER}
 
 
-async def test_every_org_of_the_actor_needs_no_authorization(
+async def test_every_team_of_the_actor_needs_no_authorization(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     spy = stub_authorize(monkeypatch)
@@ -68,17 +68,17 @@ async def test_every_org_of_the_actor_needs_no_authorization(
     ]
 
 
-async def test_one_org_must_be_the_actors(monkeypatch: pytest.MonkeyPatch) -> None:
-    org_id = uuid.uuid4()
+async def test_one_team_must_be_the_actors(monkeypatch: pytest.MonkeyPatch) -> None:
+    team_id = uuid.uuid4()
     spy = stub_authorize(monkeypatch)
 
-    await handler.handle(GetDashboard(TODAY, org_id, 10), ACTOR, _uow(FakeDashboard()))
+    await handler.handle(GetDashboard(TODAY, team_id, 10), ACTOR, _uow(FakeDashboard()))
 
-    assert spy.calls == [(ACTOR, Action.ORG_READ, org_id)]
+    assert spy.calls == [(ACTOR, Action.TEAM_READ, team_id)]
 
 
-async def test_an_org_that_isnt_the_actors_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, NotFound("organization"))
+async def test_a_team_that_isnt_the_actors_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub_authorize(monkeypatch, NotFound("team"))
     fake = FakeDashboard()
 
     with pytest.raises(NotFound):
@@ -86,7 +86,7 @@ async def test_an_org_that_isnt_the_actors_is_not_found(monkeypatch: pytest.Monk
     assert fake.asked == []
 
 
-async def test_no_owner_sections_without_an_owned_org(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_no_owner_sections_without_an_owned_team(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_authorize(monkeypatch)
 
     result = await handler.handle(

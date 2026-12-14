@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 
-from app.modules.orgs.features.lock_membership.local_endpoint import MembershipDTO
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO
 from app.modules.tasks.domain.board import Slot
 from app.modules.tasks.domain.errors import WipLimitExceeded
@@ -13,6 +12,7 @@ from app.modules.tasks.domain.task import Task, TaskStatus
 from app.modules.tasks.features.move_task import handler
 from app.modules.tasks.features.move_task.handler import MoveTask
 from app.modules.tasks.features.move_task.unit_of_work import MoveTaskUnitOfWork
+from app.modules.teams.features.lock_membership.local_endpoint import MembershipDTO
 from app.shared.actor import Actor
 from app.shared.domain.errors import NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
@@ -20,7 +20,7 @@ from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 OTHER_PROJECT_ID = uuid.uuid4()
 TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
 CANCELLED = TaskStatus.CANCELLED
@@ -111,7 +111,7 @@ ANN = uuid.uuid4()
 
 def _member(wip_limit: int | None) -> MembershipDTO:
     return MembershipDTO(
-        user_id=ANN, org_id=PROJECT.org_id, role=Role.CONTRIBUTOR, wip_limit=wip_limit
+        user_id=ANN, team_id=PROJECT.team_id, role=Role.CONTRIBUTOR, wip_limit=wip_limit
     )
 
 
@@ -130,12 +130,12 @@ def _uow(
     async def lock_project(project_id: uuid.UUID) -> None:
         repo.log.append("project")
 
-    async def lock_membership(user_id: uuid.UUID, org_id: uuid.UUID) -> MembershipDTO | None:
+    async def lock_membership(user_id: uuid.UUID, team_id: uuid.UUID) -> MembershipDTO | None:
         repo.log.append("membership")
         return member if member is not None and member.user_id == user_id else None
 
-    async def list_project_ids(org_id: uuid.UUID) -> list[uuid.UUID]:
-        return [PROJECT.id, OTHER_PROJECT_ID] if org_id == PROJECT.org_id else []
+    async def list_project_ids(team_id: uuid.UUID) -> list[uuid.UUID]:
+        return [PROJECT.id, OTHER_PROJECT_ID] if team_id == PROJECT.team_id else []
 
     return fake_uow(
         MoveTaskUnitOfWork,
@@ -317,7 +317,7 @@ async def test_audits_and_queues_the_status_and_position_change() -> None:
     }
     assert audit.calls == [
         {
-            "org_id": PROJECT.org_id,
+            "team_id": PROJECT.team_id,
             "actor_id": ACTOR.user_id,
             "action": "task.moved",
             "entity_type": "task",
@@ -325,8 +325,8 @@ async def test_audits_and_queues_the_status_and_position_change() -> None:
             "changes": {"key": "API-2", **changes},
         }
     ]
-    [(org_id, event, payload)] = events.calls
-    assert (org_id, event) == (PROJECT.org_id, "task.updated")
+    [(team_id, event, payload)] = events.calls
+    assert (team_id, event) == (PROJECT.team_id, "task.updated")
     assert (payload["key"], payload["status"], payload["position"]) == ("API-2", "done", None)
     assert (payload["version"], payload["changes"]) == (2, changes)
 
@@ -406,7 +406,7 @@ async def test_moves_that_start_no_ones_work_skip_the_check(
     assert "membership" not in repo.log
 
 
-@pytest.mark.parametrize("member", [_member(None), None], ids=["no limit", "left the org"])
+@pytest.mark.parametrize("member", [_member(None), None], ids=["no limit", "left the team"])
 async def test_no_limit_or_no_membership_lets_the_task_start(member: MembershipDTO | None) -> None:
     doing = [_task(n, DOING, position=n, assignee_id=ANN) for n in (1, 2, 3)]
     t4 = _task(4, assignee_id=ANN, position=0)

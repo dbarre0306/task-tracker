@@ -5,26 +5,26 @@ import { isAtWipLimit } from './dashboardModel'
 
 interface Props {
   workload: MemberLoadOut[]
-  /** Name each org's table (when more than one org is in view). */
-  showOrg: boolean
+  /** Name each team's table (when more than one team is in view). */
+  showTeam: boolean
 }
 
-/** Each member's open tasks per org, against their WIP limit: who is full and who has room. */
-export function Workload({ workload, showOrg }: Props) {
-  const byOrg = groupByOrg(workload)
+/** Each member's open tasks per team, against their WIP limit: who is full and who has room. */
+export function Workload({ workload, showTeam }: Props) {
+  const byTeam = groupByTeam(workload)
   return (
     <section aria-labelledby="workload" className="space-y-2">
       <h3 id="workload" className="font-heading text-lg font-semibold">
         Workload
       </h3>
       <div className="space-y-4">
-        {byOrg.map((members) => (
-          <div key={members[0].org.id} className="space-y-1.5">
-            {showOrg && (
-              <h4 className="text-sm font-medium text-muted-foreground">{members[0].org.name}</h4>
+        {byTeam.map((members) => (
+          <div key={members[0].team.id} className="space-y-1.5">
+            {showTeam && (
+              <h4 className="text-sm font-medium text-muted-foreground">{members[0].team.name}</h4>
             )}
             <DataTable>
-              {/* The same widths in every org's table, so their columns line up. */}
+              {/* The same widths in every team's table, so their columns line up. */}
               <colgroup>
                 <col className="w-[38%]" />
                 <col className="w-[32%]" />
@@ -94,13 +94,13 @@ export function WipMeter({ inProgress, limit }: { inProgress: number; limit: num
   )
 }
 
-/** The members of each org together, orgs in the order they came (by name). */
-function groupByOrg(workload: MemberLoadOut[]): MemberLoadOut[][] {
+/** The members of each team together, teams in the order they came (by name). */
+function groupByTeam(workload: MemberLoadOut[]): MemberLoadOut[][] {
   const groups = new Map<string, MemberLoadOut[]>()
   for (const m of workload) {
-    const list = groups.get(m.org.id) ?? []
+    const list = groups.get(m.team.id) ?? []
     list.push(m)
-    groups.set(m.org.id, list)
+    groups.set(m.team.id, list)
   }
   return [...groups.values()]
 }

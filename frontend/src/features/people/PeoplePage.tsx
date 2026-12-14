@@ -1,8 +1,8 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { useOrgsListQuery, useUsersListQuery } from '@/api/enhanced'
-import type { OrgOut, PersonOut, UsersListResponse } from '@/api/generated'
+import { useTeamsListQuery, useUsersListQuery } from '@/api/enhanced'
+import type { TeamOut, PersonOut, UsersListResponse } from '@/api/generated'
 import { useWorkspace } from '@/auth/useWorkspace'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -13,12 +13,12 @@ import { cn } from '@/lib/utils'
 import { CreatePersonDialog } from './CreatePersonDialog'
 import { PEOPLE_SEARCH_MAX } from './schemas'
 
-/** Everyone in the workspace, the orgs each is in, and (for org owners) a way to add people. */
+/** Everyone in the workspace, the teams each is in, and (for team owners) a way to add people. */
 export function PeoplePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
-  const { data: orgs } = useOrgsListQuery({})
-  const canCreate = ownsAnOrg(orgs?.orgs ?? [])
+  const { data: teams } = useTeamsListQuery({})
+  const canCreate = ownsATeam(teams?.teams ?? [])
   // An empty search is left out of the request rather than sent empty.
   const { data, isLoading, isError } = useUsersListQuery({ search: search || undefined })
   const [creating, setCreating] = useState(false)
@@ -32,7 +32,7 @@ export function PeoplePage() {
       <PageHeader
         title={workspace ? `People in ${workspace.name}` : 'People'}
         description={
-          'Everyone in this workspace, across all its organizations. ' +
+          'Everyone in this workspace, across all its teams. ' +
           'They all sign in with the same password as you.'
         }
         actions={
@@ -71,12 +71,12 @@ export function PeoplePage() {
             <tr>
               <th className={TH}>Name</th>
               <th className={TH}>Sign-in email</th>
-              <th className={TH}>Organizations</th>
+              <th className={TH}>Teams</th>
             </tr>
           </thead>
           <tbody>
             {data.people.map((person) => (
-              <PersonRow key={person.user_id} person={person} myOrgs={orgs?.orgs ?? []} />
+              <PersonRow key={person.user_id} person={person} myTeams={teams?.teams ?? []} />
             ))}
           </tbody>
         </DataTable>
@@ -93,30 +93,30 @@ export function PeoplePage() {
 
 interface RowProps {
   person: PersonOut
-  /** The viewer's own orgs: only those link, as the others would be "not found" for them. */
-  myOrgs: OrgOut[]
+  /** The viewer's own teams: only those link, as the others would be "not found" for them. */
+  myTeams: TeamOut[]
 }
 
-function PersonRow({ person, myOrgs }: RowProps) {
+function PersonRow({ person, myTeams }: RowProps) {
   return (
     <tr className={TR}>
       <td className={cn(TD, 'font-medium whitespace-nowrap')}>{person.full_name}</td>
       <td className={cn(TD, 'text-muted-foreground')}>{person.email}</td>
       <td className={TD}>
-        {person.orgs.length === 0 ? (
-          <span className="text-muted-foreground">Not in an organization yet</span>
+        {person.teams.length === 0 ? (
+          <span className="text-muted-foreground">Not in a team yet</span>
         ) : (
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            {person.orgs.map((org) => (
-              <li key={org.org_id} className="whitespace-nowrap">
-                {isOneOf(org.org_id, myOrgs) ? (
-                  <Link to={`/orgs/${org.slug}`} className="underline-offset-4 hover:underline">
-                    {org.name}
+            {person.teams.map((team) => (
+              <li key={team.team_id} className="whitespace-nowrap">
+                {isOneOf(team.team_id, myTeams) ? (
+                  <Link to={`/teams/${team.slug}`} className="underline-offset-4 hover:underline">
+                    {team.name}
                   </Link>
                 ) : (
-                  org.name
+                  team.name
                 )}{' '}
-                <span className="text-muted-foreground">· {org.role}</span>
+                <span className="text-muted-foreground">· {team.role}</span>
               </li>
             ))}
           </ul>
@@ -142,11 +142,11 @@ function isWorkspaceFull(count: number, limit: number): boolean {
   return count >= limit
 }
 
-/** Only owners of an org may create people (users.create checks the same rule). */
-function ownsAnOrg(orgs: OrgOut[]): boolean {
-  return orgs.some((org) => org.role === 'owner')
+/** Only owners of a team may create people (users.create checks the same rule). */
+function ownsATeam(teams: TeamOut[]): boolean {
+  return teams.some((team) => team.role === 'owner')
 }
 
-function isOneOf(orgId: string, orgs: OrgOut[]): boolean {
-  return orgs.some((org) => org.id === orgId)
+function isOneOf(teamId: string, teams: TeamOut[]): boolean {
+  return teams.some((team) => team.id === teamId)
 }

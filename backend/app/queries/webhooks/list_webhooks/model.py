@@ -21,9 +21,9 @@ class WebhookListItem:
 
 
 class WebhookListQuery(Protocol):
-    async def list_for_org(
-        self, org_id: uuid.UUID, *, limit: int
+    async def list_for_team(
+        self, team_id: uuid.UUID, *, limit: int
     ) -> tuple[list[WebhookListItem], bool]:
-        """The org's first `limit` webhooks that aren't deleted, oldest first (the id breaks
+        """The team's first `limit` webhooks that aren't deleted, oldest first (the id breaks
         ties), and whether more follow."""
         ...

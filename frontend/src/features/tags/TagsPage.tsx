@@ -2,7 +2,7 @@ import { Check, Minus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { TagListItemOut, TagSort } from '@/api/generated'
-import { useOrgsListQuery, useTagsListQuery } from '@/api/enhanced'
+import { useTeamsListQuery, useTagsListQuery } from '@/api/enhanced'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { CreateTagDialog } from './CreateTagDialog'
 import { DeleteTagDialog } from './DeleteTagDialog'
 import { EditTagDialog } from './EditTagDialog'
-import { MAX_TAGS_PER_ORG } from './schemas'
+import { MAX_TAGS_PER_TEAM } from './schemas'
 import { StateFilter } from './StateFilter'
 import {
   MAX_ROWS,
@@ -30,21 +30,21 @@ import {
   type TableView,
 } from './tableView'
 
-/** The most tags.list sends at once; an org has fewer than this (MAX_TAGS_PER_ORG). */
+/** The most tags.list sends at once; a team has fewer than this (MAX_TAGS_PER_TEAM). */
 const COUNT_LIMIT = 100
 
 export function TagsPage() {
-  const { orgSlug } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  // Owners curate the org's tags; everyone else reads them.
-  if (org) return <Tags orgId={org.id} orgName={org.name} canManage={org.role === 'owner'} />
+  // Owners curate the team's tags; everyone else reads them.
+  if (team) return <Tags teamId={team.id} teamName={team.name} canManage={team.role === 'owner'} />
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
@@ -52,22 +52,22 @@ export function TagsPage() {
 }
 
 interface TagsProps {
-  orgId: string
-  orgName: string
+  teamId: string
+  teamName: string
   /** Owners may create and edit tags. */
   canManage: boolean
 }
 
-function Tags({ orgId, orgName, canManage }: TagsProps) {
+function Tags({ teamId, teamName, canManage }: TagsProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = parseTableView(searchParams)
-  // All the org's tags whatever the table shows, for the owner's count: the cap keeps it well
+  // All the team's tags whatever the table shows, for the owner's count: the cap keeps it well
   // under one page. Asked first, so the table's own request is the last one sent.
-  const { data: everyTag } = useTagsListQuery({ orgId, limit: COUNT_LIMIT }, { skip: !canManage })
+  const { data: everyTag } = useTagsListQuery({ teamId, limit: COUNT_LIMIT }, { skip: !canManage })
   const tagCount = everyTag?.tags.length
   const atLimit = tagCount !== undefined && isAtTagLimit(tagCount)
   const { data, isLoading, isError } = useTagsListQuery({
-    orgId,
+    teamId,
     // An empty search is left out of the request rather than sent empty.
     search: view.search || undefined,
     active: view.state,
@@ -92,11 +92,11 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
         title="Tags"
         description={
           <>
-            Shared by every project in {orgName}.
+            Shared by every project in {teamName}.
             {canManage && tagCount !== undefined && (
               <>
                 {' '}
-                {tagCount} of {MAX_TAGS_PER_ORG} tags used.
+                {tagCount} of {MAX_TAGS_PER_TEAM} tags used.
               </>
             )}
           </>
@@ -117,7 +117,7 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
       />
       {canManage && atLimit && (
         <p id="tag-limit-note" className="text-sm text-muted-foreground">
-          {orgName} has all {MAX_TAGS_PER_ORG} of its tags, inactive ones included. Delete one to
+          {teamName} has all {MAX_TAGS_PER_TEAM} of its tags, inactive ones included. Delete one to
           make room for another.
         </p>
       )}
@@ -170,7 +170,7 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
       )}
       {canManage && (
         <>
-          <CreateTagDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
+          <CreateTagDialog open={creating} teamId={teamId} onOpenChange={setCreating} />
           <EditTagDialog tag={editing} onClose={() => setEditing(null)} />
           <DeleteTagDialog tag={deleting} onClose={() => setDeleting(null)} />
         </>
@@ -179,9 +179,9 @@ function Tags({ orgId, orgName, canManage }: TagsProps) {
   )
 }
 
-/** The org has every tag it may, so another can't be created. */
+/** The team has every tag it may, so another can't be created. */
 function isAtTagLimit(tagCount: number): boolean {
-  return tagCount >= MAX_TAGS_PER_ORG
+  return tagCount >= MAX_TAGS_PER_TEAM
 }
 
 /** Why the table is empty: nothing created yet, or nothing left after the search or state. */

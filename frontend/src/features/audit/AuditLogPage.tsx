@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { useAuditListQuery, useOrgsListMembersQuery, useOrgsListQuery } from '@/api/enhanced'
+import { useAuditListQuery, useTeamsListMembersQuery, useTeamsListQuery } from '@/api/enhanced'
 import type { AuditEntryOut, EntityType } from '@/api/generated'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { ErrorNote } from '@/components/ErrorNote'
@@ -27,37 +27,37 @@ const selectClass =
   'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 export function AuditLogPage() {
-  const { orgSlug } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  if (org) {
-    return org.role === 'owner' ? (
-      <AuditLog orgId={org.id} orgName={org.name} />
+  if (team) {
+    return team.role === 'owner' ? (
+      <AuditLog teamId={team.id} teamName={team.name} />
     ) : (
-      <NotAvailable orgSlug={org.slug} />
+      <NotAvailable teamSlug={team.slug} />
     )
   }
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
   return <NotFoundPage />
 }
 
-function NotAvailable({ orgSlug }: { orgSlug: string }) {
+function NotAvailable({ teamSlug }: { teamSlug: string }) {
   return (
     <section className="space-y-6">
       <PageHeader
         title="Audit log not available"
-        description="Only organization owners can review the audit log."
+        description="Only team owners can review the audit log."
       />
-      <Button variant="outline" render={<Link to={`/orgs/${orgSlug}`} />}>
-        Back to organization
+      <Button variant="outline" render={<Link to={`/teams/${teamSlug}`} />}>
+        Back to team
       </Button>
     </section>
   )
@@ -87,9 +87,9 @@ function useFilters(): [Filters, (filters: Filters) => void] {
   return [filters, setFilters]
 }
 
-function AuditLog({ orgId, orgName }: { orgId: string; orgName: string }) {
+function AuditLog({ teamId, teamName }: { teamId: string; teamName: string }) {
   const [filters, setFilters] = useFilters()
-  const { data: members } = useOrgsListMembersQuery({ orgId })
+  const { data: members } = useTeamsListMembersQuery({ teamId })
   const people = [...(members?.members ?? [])].sort((a, b) =>
     a.full_name.localeCompare(b.full_name),
   )
@@ -97,7 +97,7 @@ function AuditLog({ orgId, orgName }: { orgId: string; orgName: string }) {
 
   return (
     <section className="space-y-6">
-      <PageHeader title="Audit log" description={`Who changed what in ${orgName}, and when.`} />
+      <PageHeader title="Audit log" description={`Who changed what in ${teamName}, and when.`} />
       <div role="search" className="flex flex-wrap items-center gap-2">
         <select
           aria-label="Filter by kind"
@@ -136,7 +136,7 @@ function AuditLog({ orgId, orgName }: { orgId: string; orgName: string }) {
       {/* A new filter starts again from the first page. */}
       <Entries
         key={`${filters.entityType ?? ''}|${filters.actorId ?? ''}`}
-        orgId={orgId}
+        teamId={teamId}
         filters={filters}
         memberName={memberName}
       />
@@ -145,15 +145,15 @@ function AuditLog({ orgId, orgName }: { orgId: string; orgName: string }) {
 }
 
 interface EntriesProps {
-  orgId: string
+  teamId: string
   filters: Filters
   memberName: (userId: string) => string | undefined
 }
 
-function Entries({ orgId, filters, memberName }: EntriesProps) {
+function Entries({ teamId, filters, memberName }: EntriesProps) {
   const [cursor, setCursor] = useState('')
   const { data, isLoading, isFetching, error } = useAuditListQuery({
-    orgId,
+    teamId,
     entityType: filters.entityType,
     actorId: filters.actorId,
     limit: PAGE,

@@ -1,4 +1,4 @@
-"""Read side of the org's tag list, with how many tasks have each tag.
+"""Read side of the team's tag list, with how many tasks have each tag.
 
 Tags have no `deleted_at` (a deleted tag is gone), but tasks and projects do, so the count
 filters them by hand.
@@ -44,10 +44,10 @@ def task_count() -> Any:
 
 
 def filter_conditions(
-    org_id: uuid.UUID, text: str, active: ActiveFilter
+    team_id: uuid.UUID, text: str, active: ActiveFilter
 ) -> list[ColumnElement[bool]]:
-    """The org's tags, narrowed to `active`'s state and to names holding `text`."""
-    conditions = [tags.c.org_id == org_id]
+    """The team's tags, narrowed to `active`'s state and to names holding `text`."""
+    conditions = [tags.c.team_id == team_id]
     if active is not ActiveFilter.ALL:
         conditions.append(tags.c.is_active.is_(active is ActiveFilter.ACTIVE))
     if text:
@@ -68,9 +68,9 @@ class SqlTagListQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def list_for_org(
+    async def list_for_team(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         *,
         text: str,
         active: ActiveFilter,
@@ -81,13 +81,13 @@ class SqlTagListQuery:
         stmt = (
             select(
                 tags.c.id,
-                tags.c.org_id,
+                tags.c.team_id,
                 tags.c.name,
                 tags.c.color,
                 tags.c.is_active,
                 task_count(),
             )
-            .where(*filter_conditions(org_id, text, active))
+            .where(*filter_conditions(team_id, text, active))
             .order_by(*order_by(sort, direction))
             .limit(limit + 1)
         )

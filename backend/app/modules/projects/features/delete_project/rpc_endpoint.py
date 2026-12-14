@@ -26,6 +26,6 @@ async def projects_delete(
     actor: Actor = Depends(current_actor),
     deleted_at: datetime = Depends(now),
 ) -> ProjectsDeleteResponse:
-    cmd = handler.DeleteProject(body.org_id, body.key, deleted_at)
+    cmd = handler.DeleteProject(body.team_id, body.key, deleted_at)
     await handler.handle(cmd, actor, uow)
     return ProjectsDeleteResponse()

@@ -23,8 +23,10 @@ async def projects_create(
     uow: CreateProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsCreateResponse:
-    cmd = handler.CreateProject(body.org_id, body.name, body.key)
+    cmd = handler.CreateProject(body.team_id, body.name, body.key)
     project = await handler.handle(cmd, actor, uow)
     return ProjectsCreateResponse(
-        project=ProjectOut(id=project.id, org_id=project.org_id, key=project.key, name=project.name)
+        project=ProjectOut(
+            id=project.id, team_id=project.team_id, key=project.key, name=project.name
+        )
     )

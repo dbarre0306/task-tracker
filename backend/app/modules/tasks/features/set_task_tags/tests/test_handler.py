@@ -19,7 +19,7 @@ from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
-ORG = uuid.uuid4()
+TEAM = uuid.uuid4()
 
 
 class FakeTasks:
@@ -59,7 +59,7 @@ def _task() -> Task:
 
 
 def _tag(*, active: bool = True) -> TagDTO:
-    return TagDTO(id=uuid.uuid4(), org_id=ORG, name="t", is_active=active)
+    return TagDTO(id=uuid.uuid4(), team_id=TEAM, name="t", is_active=active)
 
 
 def _uow(
@@ -68,10 +68,10 @@ def _uow(
     tasks, audit, events = FakeTasks(task, current), Recorder(), Recorder()
 
     async def find_project(project_id: uuid.UUID) -> ProjectDTO:
-        return ProjectDTO(id=project_id, org_id=ORG, key="API", name="Public API")
+        return ProjectDTO(id=project_id, team_id=TEAM, key="API", name="Public API")
 
-    async def find_tags(org_id: uuid.UUID, tag_ids: frozenset[uuid.UUID]) -> list[TagDTO]:
-        assert org_id == ORG
+    async def find_tags(team_id: uuid.UUID, tag_ids: frozenset[uuid.UUID]) -> list[TagDTO]:
+        assert team_id == TEAM
         return [t for t in tags if t.id in tag_ids]
 
     uow = fake_uow(
@@ -96,7 +96,7 @@ async def test_replaces_the_tags_bumps_the_task_and_audits_and_queues_the_change
         SetTaskTags(task.id, frozenset({keep.id, add.id}), NOW), ACTOR, uow
     )
 
-    assert spy.calls == [(ACTOR, Action.TASK_WRITE, ORG)]
+    assert spy.calls == [(ACTOR, Action.TASK_WRITE, TEAM)]
     assert tasks.locked == [task.id]
     assert tasks.tags == result.tag_ids == {keep.id, add.id}
     assert (tasks.saved, task.updated_at) == ([task], NOW)
@@ -107,8 +107,8 @@ async def test_replaces_the_tags_bumps_the_task_and_audits_and_queues_the_change
         "before": {"tag_ids": sorted(str(i) for i in (keep.id, drop.id))},
         "after": {"tag_ids": sorted(str(i) for i in (keep.id, add.id))},
     }
-    [(org_id, event, payload)] = events.calls
-    assert (org_id, event) == (ORG, "task.updated")
+    [(team_id, event, payload)] = events.calls
+    assert (team_id, event) == (TEAM, "task.updated")
     assert payload["tag_ids"] == sorted(str(i) for i in (keep.id, add.id))
     assert payload["changes"] == {k: v for k, v in entry["changes"].items() if k != "key"}
 
@@ -124,7 +124,7 @@ async def test_the_same_set_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> 
     assert (tasks.saved, audit.calls, events.calls) == ([], [], [])
 
 
-async def test_a_tag_outside_the_org_refuses_the_whole_call(
+async def test_a_tag_outside_the_team_refuses_the_whole_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     stub_authorize(monkeypatch)

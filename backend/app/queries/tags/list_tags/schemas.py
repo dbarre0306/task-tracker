@@ -13,14 +13,14 @@ SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=
 
 
 class TagsListRequest(RpcRequest):
-    """The org, a search, a state, the sort (default: by name, A to Z) and `limit` (1-100,
+    """The team, a search, a state, the sort (default: by name, A to Z) and `limit` (1-100,
     default 25).
 
     `search` is matched, ignoring case, against the name; left out, every tag shows. `active`
     keeps all tags (default), only active or only inactive ones.
     """
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     search: SearchText = ""
     active: ActiveFilter = ActiveFilter.ALL
     sort: TagSort = TagSort.NAME
@@ -30,7 +30,7 @@ class TagsListRequest(RpcRequest):
 
 class TagListItemOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     color: TagColor
     is_active: bool

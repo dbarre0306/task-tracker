@@ -20,7 +20,7 @@ from tests.helpers.authz import stub_authorize
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="GSN", name="Ground")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="GSN", name="Ground")
 FINISHED = datetime(2026, 12, 1, tzinfo=UTC)
 
 
@@ -99,7 +99,7 @@ async def test_actor_must_be_allowed_to_write_tasks(monkeypatch: pytest.MonkeyPa
             CreateSampleTasks(PROJECT.id, [_sample("a", TaskStatus.TODO)]), ACTOR, _uow(tasks)
         )
 
-    assert spy.calls == [(ACTOR, Action.TASK_WRITE, PROJECT.org_id)]
+    assert spy.calls == [(ACTOR, Action.TASK_WRITE, PROJECT.team_id)]
     assert tasks.added == []
 
 

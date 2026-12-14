@@ -8,7 +8,7 @@ from app.modules.audit.features.record_entry.unit_of_work import RecordEntryUnit
 
 @dataclass(frozen=True)
 class RecordEntry:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     actor_id: uuid.UUID
     action: str
     entity_type: str
@@ -19,6 +19,6 @@ class RecordEntry:
 async def handle(cmd: RecordEntry, uow: RecordEntryUnitOfWork) -> None:
     await uow.entries.add(
         AuditEntry(
-            cmd.org_id, cmd.actor_id, cmd.action, cmd.entity_type, cmd.entity_id, cmd.changes
+            cmd.team_id, cmd.actor_id, cmd.action, cmd.entity_type, cmd.entity_id, cmd.changes
         )
     )

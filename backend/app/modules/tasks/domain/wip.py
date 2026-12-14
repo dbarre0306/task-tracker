@@ -1,4 +1,4 @@
-"""Work-in-progress limits: how many tasks a member may have in progress in an org at once."""
+"""Work-in-progress limits: how many tasks a member may have in progress in a team at once."""
 
 import uuid
 

@@ -2,7 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import type { ProjectOut, ProjectSort } from '@/api/generated'
-import { useOrgsListQuery, useProjectsListQuery } from '@/api/enhanced'
+import { useTeamsListQuery, useProjectsListQuery } from '@/api/enhanced'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { KeyStamp } from '@/components/KeyStamp'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -28,24 +28,24 @@ import {
 } from './tableView'
 
 export function ProjectsPage() {
-  const { orgSlug } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  if (org)
+  if (team)
     return (
       <ProjectsList
-        orgId={org.id}
-        orgName={org.name}
-        canCreate={org.role !== 'viewer'}
-        canDelete={org.role === 'owner'}
+        teamId={team.id}
+        teamName={team.name}
+        canCreate={team.role !== 'viewer'}
+        canDelete={team.role === 'owner'}
       />
     )
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
@@ -53,17 +53,17 @@ export function ProjectsPage() {
 }
 
 interface ListProps {
-  orgId: string
-  orgName: string
+  teamId: string
+  teamName: string
   canCreate: boolean
   canDelete: boolean
 }
 
-function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
+function ProjectsList({ teamId, teamName, canCreate, canDelete }: ListProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = parseTableView(searchParams)
   const { data, isLoading, isError } = useProjectsListQuery({
-    orgId,
+    teamId,
     // An empty search is left out of the request rather than sent empty.
     search: view.search || undefined,
     sort: view.sort,
@@ -86,7 +86,7 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
     <section className="space-y-6">
       <PageHeader
         title="Projects"
-        description={`Every project in ${orgName}.`}
+        description={`Every project in ${teamName}.`}
         actions={
           canCreate && (
             <Button size="lg" onClick={() => setCreating(true)}>
@@ -145,7 +145,7 @@ function ProjectsList({ orgId, orgName, canCreate, canDelete }: ListProps) {
           Showing the first {MAX_ROWS} projects. Search to narrow the list.
         </p>
       )}
-      <CreateProjectDialog open={creating} orgId={orgId} onOpenChange={setCreating} />
+      <CreateProjectDialog open={creating} teamId={teamId} onOpenChange={setCreating} />
       <RenameProjectDialog project={renaming} onClose={() => setRenaming(null)} />
       <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />
     </section>

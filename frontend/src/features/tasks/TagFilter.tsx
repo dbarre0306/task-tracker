@@ -14,11 +14,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-/** The most tags the menu lists; an org past it is far beyond what a menu suits. */
+/** The most tags the menu lists; a team past it is far beyond what a menu suits. */
 const MENU_LIMIT = 100
 
 interface Props {
-  orgId: string
+  teamId: string
   /** The picked tag ids; empty lets every task through. */
   value: string[]
   onChange: (tags: string[]) => void
@@ -32,10 +32,10 @@ function summary(picked: string[], tags: TagOut[]): string {
   return tags.find((t) => t.id === picked[0])?.name ?? '1 tag'
 }
 
-/** A menu of the org's tags (inactive ones too, to find the tasks still carrying them) that
+/** A menu of the team's tags (inactive ones too, to find the tasks still carrying them) that
  * keeps tasks with any of the ticked tags. */
-export function TagFilter({ orgId, value, onChange, className }: Props) {
-  const { data } = useTagsListQuery({ orgId, limit: MENU_LIMIT })
+export function TagFilter({ teamId, value, onChange, className }: Props) {
+  const { data } = useTagsListQuery({ teamId, limit: MENU_LIMIT })
   const tags = data?.tags ?? []
   const picked = new Set(value)
   const toggle = (id: string, checked: boolean) =>
@@ -54,7 +54,7 @@ export function TagFilter({ orgId, value, onChange, className }: Props) {
         <DropdownMenuGroup>
           <DropdownMenuLabel>Tasks with any of</DropdownMenuLabel>
           {tags.length === 0 && (
-            <DropdownMenuItem disabled>This organization has no tags yet.</DropdownMenuItem>
+            <DropdownMenuItem disabled>This team has no tags yet.</DropdownMenuItem>
           )}
           {tags.map((t) => (
             <DropdownMenuCheckboxItem

@@ -15,7 +15,7 @@ from tests.helpers.authz import authorize_as, stub_authorize
 from tests.helpers.uow import fake_uow
 
 T0 = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
-ORG_ID = uuid.uuid4()
+TEAM_ID = uuid.uuid4()
 WEBHOOK_ID = uuid.uuid4()
 ITEM = DeliveryItem(
     id=uuid.uuid4(),
@@ -30,12 +30,12 @@ ITEM = DeliveryItem(
 
 
 class FakeDeliveries:
-    def __init__(self, org_id: uuid.UUID | None) -> None:
-        self.org_id = org_id
+    def __init__(self, team_id: uuid.UUID | None) -> None:
+        self.team_id = team_id
         self.asked: list[tuple[uuid.UUID, int, str | None]] = []
 
-    async def webhook_org(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
-        return self.org_id if webhook_id == WEBHOOK_ID else None
+    async def webhook_team(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
+        return self.team_id if webhook_id == WEBHOOK_ID else None
 
     async def list_for_webhook(
         self, webhook_id: uuid.UUID, *, limit: int, cursor: str | None
@@ -46,28 +46,28 @@ class FakeDeliveries:
 
 async def test_owner_gets_a_page(monkeypatch: pytest.MonkeyPatch) -> None:
     spy = stub_authorize(monkeypatch)
-    actor, deliveries = Actor(uuid.uuid4()), FakeDeliveries(ORG_ID)
+    actor, deliveries = Actor(uuid.uuid4()), FakeDeliveries(TEAM_ID)
     uow = fake_uow(ListDeliveriesUnitOfWork, deliveries=deliveries)
 
     page = await handler.handle(ListDeliveries(WEBHOOK_ID, "", 20), actor, uow)
 
-    assert spy.calls == [(actor, Action.ORG_MANAGE, ORG_ID)]
+    assert spy.calls == [(actor, Action.TEAM_MANAGE, TEAM_ID)]
     assert (page.deliveries, page.next_cursor) == ([ITEM], "next")
     assert deliveries.asked == [(WEBHOOK_ID, 20, None)]
 
 
-async def test_an_unknown_webhook_is_not_found_organization() -> None:
-    uow = fake_uow(ListDeliveriesUnitOfWork, deliveries=FakeDeliveries(ORG_ID))
+async def test_an_unknown_webhook_is_not_found_team() -> None:
+    uow = fake_uow(ListDeliveriesUnitOfWork, deliveries=FakeDeliveries(TEAM_ID))
 
     with pytest.raises(NotFound) as caught:
         await handler.handle(ListDeliveries(uuid.uuid4(), "", 20), Actor(uuid.uuid4()), uow)
 
-    assert caught.value.message == NotFound("organization").message
+    assert caught.value.message == NotFound("team").message
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_only_owners_may_read_deliveries(role: Role) -> None:
-    deliveries = FakeDeliveries(ORG_ID)
+    deliveries = FakeDeliveries(TEAM_ID)
     uow = fake_uow(ListDeliveriesUnitOfWork, deliveries=deliveries, authorize=authorize_as(role))
 
     with pytest.raises(PermissionDenied):

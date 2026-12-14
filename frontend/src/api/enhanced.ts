@@ -5,21 +5,21 @@ import { generatedApi } from './generated'
 // stories add endpoints.
 export const api = generatedApi.enhanceEndpoints({
   endpoints: {
-    orgsList: { providesTags: ['Orgs'] },
-    // Tasks, WIP limits (Members), deleted projects and orgs all change what it shows.
-    dashboardGet: { providesTags: ['Tasks', 'Members', 'Projects', 'Orgs'] },
-    orgsInfo: { providesTags: ['Orgs'] },
-    orgsCreate: { invalidatesTags: ['Orgs', 'People'] },
-    orgsListMembers: { providesTags: ['Members'] },
+    teamsList: { providesTags: ['Teams'] },
+    // Tasks, WIP limits (Members), deleted projects and teams all change what it shows.
+    dashboardGet: { providesTags: ['Tasks', 'Members', 'Projects', 'Teams'] },
+    teamsInfo: { providesTags: ['Teams'] },
+    teamsCreate: { invalidatesTags: ['Teams', 'People'] },
+    teamsListMembers: { providesTags: ['Members'] },
     // Adding or removing a member, or creating a person, changes who can still be added.
-    orgsListCandidates: { providesTags: ['Members', 'People'] },
-    // Membership changes show on the People page as each person's orgs and roles.
-    orgsAddMember: { invalidatesTags: ['Members', 'People'] },
-    orgsChangeMemberRole: { invalidatesTags: ['Members', 'People'] },
-    orgsRemoveMember: { invalidatesTags: ['Members', 'People'] },
+    teamsListCandidates: { providesTags: ['Members', 'People'] },
+    // Membership changes show on the People page as each person's teams and roles.
+    teamsAddMember: { invalidatesTags: ['Members', 'People'] },
+    teamsChangeMemberRole: { invalidatesTags: ['Members', 'People'] },
+    teamsRemoveMember: { invalidatesTags: ['Members', 'People'] },
     usersList: { providesTags: ['People'] },
     usersCreate: { invalidatesTags: ['People'] },
-    orgsSetMemberWipLimit: { invalidatesTags: ['Members'] },
+    teamsSetMemberWipLimit: { invalidatesTags: ['Members'] },
     projectsList: { providesTags: ['Projects'] },
     projectsGet: { providesTags: ['Projects'] },
     projectsCreate: { invalidatesTags: ['Projects'] },
@@ -42,8 +42,8 @@ export const api = generatedApi.enhanceEndpoints({
     // "Load more" pages accumulate in one cache entry per filter: the cursor is left out of the
     // key, a first page (no cursor) replaces what is there, and each later page is appended.
     auditList: {
-      serializeQueryArgs: ({ queryArgs: { orgId, entityType, actorId, limit } }) => ({
-        orgId,
+      serializeQueryArgs: ({ queryArgs: { teamId, entityType, actorId, limit } }) => ({
+        teamId,
         entityType,
         actorId,
         limit,
@@ -95,15 +95,15 @@ export const {
   useUsersMeQuery,
   useUsersListQuery,
   useUsersCreateMutation,
-  useOrgsListQuery,
-  useOrgsInfoQuery,
-  useOrgsCreateMutation,
-  useOrgsListMembersQuery,
-  useOrgsListCandidatesQuery,
-  useOrgsAddMemberMutation,
-  useOrgsChangeMemberRoleMutation,
-  useOrgsRemoveMemberMutation,
-  useOrgsSetMemberWipLimitMutation,
+  useTeamsListQuery,
+  useTeamsInfoQuery,
+  useTeamsCreateMutation,
+  useTeamsListMembersQuery,
+  useTeamsListCandidatesQuery,
+  useTeamsAddMemberMutation,
+  useTeamsChangeMemberRoleMutation,
+  useTeamsRemoveMemberMutation,
+  useTeamsSetMemberWipLimitMutation,
   useProjectsListQuery,
   useProjectsGetQuery,
   useProjectsCreateMutation,

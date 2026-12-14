@@ -11,6 +11,6 @@ class ProjectDTO(BaseModel):
     model_config = ConfigDict(frozen=True, from_attributes=True)
 
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
     name: str

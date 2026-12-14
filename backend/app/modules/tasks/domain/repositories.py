@@ -85,7 +85,7 @@ class TaskRepository(Protocol):
         ...
 
 
-class OrgRoles(Protocol):
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Role | None:
-        """The user's role in the org, or None if they are not a member."""
+class TeamRoles(Protocol):
+    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
+        """The user's role in the team, or None if they are not a member."""
         ...

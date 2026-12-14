@@ -27,24 +27,24 @@ class FakeTasks:
         return sum(1 for t in self.added if t.status == status)
 
 
-class FakeOrgRoles:
+class FakeTeamRoles:
     def __init__(self, role: Role | None, others: dict[uuid.UUID, Role | None] | None = None):
         """`role` is everyone's role unless `others` gives a user their own (None: not a member)."""
         self._role = role
         self._others = others or {}
 
-    async def get(self, user_id: uuid.UUID, org_id: uuid.UUID) -> Role | None:
+    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
         return self._others.get(user_id, self._role)
 
 
 class Events:
-    """Records the webhook events a handler queues: (org id, event name, payload)."""
+    """Records the webhook events a handler queues: (team id, event name, payload)."""
 
     def __init__(self) -> None:
         self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
 
-    async def __call__(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
-        self.queued.append((org_id, event, payload))
+    async def __call__(self, team_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        self.queued.append((team_id, event, payload))
 
 
 class FakeAudit:
@@ -56,7 +56,7 @@ class FakeAudit:
 
 
 def _project(project_id: uuid.UUID) -> ProjectDTO:
-    return ProjectDTO(id=project_id, org_id=uuid.uuid4(), key="API", name="Public API")
+    return ProjectDTO(id=project_id, team_id=uuid.uuid4(), key="API", name="Public API")
 
 
 def _uow(
@@ -78,7 +78,7 @@ def _uow(
         CreateTaskUnitOfWork,
         tasks=tasks,
         authorize=authorize_as(role),
-        org_roles=FakeOrgRoles(role, others),
+        team_roles=FakeTeamRoles(role, others),
         find_project=find_project,
         allocate_task_number=allocate_task_number,
         enqueue_event=events or Events(),
@@ -194,7 +194,7 @@ async def test_viewer_cannot_create() -> None:
     assert tasks.added == []
 
 
-async def test_queues_a_task_created_event_for_the_projects_org() -> None:
+async def test_queues_a_task_created_event_for_the_projects_team() -> None:
     project_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     project, events = _project(project_id), Events()
     uow = _uow(FakeTasks(), project, Role.CONTRIBUTOR, number=7, events=events)
@@ -205,7 +205,7 @@ async def test_queues_a_task_created_event_for_the_projects_org() -> None:
 
     assert events.queued == [
         (
-            project.org_id,
+            project.team_id,
             "task.created",
             {
                 "id": str(task.id),
@@ -242,7 +242,7 @@ async def test_records_who_created_which_task_with_its_details() -> None:
 
     [entry] = audit.entries
     assert {k: v for k, v in entry.items() if k != "changes"} == {
-        "org_id": project.org_id,
+        "team_id": project.team_id,
         "actor_id": actor.user_id,
         "action": "task.created",
         "entity_type": "task",

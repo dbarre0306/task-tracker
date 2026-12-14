@@ -57,11 +57,11 @@ def _uow(
 
 
 def _project(project_id: uuid.UUID) -> ProjectDTO:
-    return ProjectDTO(id=project_id, org_id=uuid.uuid4(), key="API", name="Public API")
+    return ProjectDTO(id=project_id, team_id=uuid.uuid4(), key="API", name="Public API")
 
 
 @pytest.mark.parametrize("role", [Role.VIEWER, Role.CONTRIBUTOR, Role.OWNER])
-async def test_every_member_of_the_org_gets_the_task(role: Role) -> None:
+async def test_every_member_of_the_team_gets_the_task(role: Role) -> None:
     project_id = uuid.uuid4()
     task = _task(project_id)
     uow = _uow(task, _project(project_id), role)
@@ -94,7 +94,7 @@ async def test_task_of_a_deleted_project_is_not_found() -> None:
         await handler.handle(GetTask(task.id), ACTOR, uow)
 
 
-async def test_task_of_another_org_gets_the_same_not_found_as_an_unknown_one() -> None:
+async def test_task_of_another_team_gets_the_same_not_found_as_an_unknown_one() -> None:
     project_id = uuid.uuid4()
     task = _task(project_id)
     missing = _uow(None, None, None)

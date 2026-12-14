@@ -35,16 +35,16 @@ async def test_register_returns_the_made_up_email(db_client: AsyncClient) -> Non
     assert "password" not in r.text
 
 
-async def test_new_workspace_has_the_sample_orgs_owned_by_the_visitor(
+async def test_new_workspace_has_the_sample_teams_owned_by_the_visitor(
     db_client: AsyncClient,
 ) -> None:
     await db_client.post("/api/auth.register", json=_body())
     headers = await _login(db_client, "dbarre@blueharbor.test")
 
-    r = await db_client.get("/api/orgs.list", headers=headers)
+    r = await db_client.get("/api/teams.list", headers=headers)
 
-    orgs = r.json()["orgs"]
-    assert sorted((o["name"], o["role"]) for o in orgs) == [
+    teams = r.json()["teams"]
+    assert sorted((o["name"], o["role"]) for o in teams) == [
         ("Aurora Orbital", "owner"),
         ("Fernwood Coffee Roasters", "owner"),
     ]
@@ -55,8 +55,8 @@ async def test_colleagues_sign_in_with_the_visitors_password(db_client: AsyncCli
 
     headers = await _login(db_client, "oadeyemi@blueharbor.test", "  my pass  ")
 
-    r = await db_client.get("/api/orgs.list", headers=headers)
-    assert [(o["name"], o["role"]) for o in r.json()["orgs"]] == [("Aurora Orbital", "viewer")]
+    r = await db_client.get("/api/teams.list", headers=headers)
+    assert [(o["name"], o["role"]) for o in r.json()["teams"]] == [("Aurora Orbital", "viewer")]
 
 
 async def test_workspace_names_that_read_the_same_are_taken(db_client: AsyncClient) -> None:
@@ -86,7 +86,7 @@ async def test_workspaces_cannot_reach_each_other(db_client: AsyncClient) -> Non
     headers = await _login(db_client, "dbarre@blueharbor.test")
     [aurora] = [
         o
-        for o in (await db_client.get("/api/orgs.list", headers=headers)).json()["orgs"]
+        for o in (await db_client.get("/api/teams.list", headers=headers)).json()["teams"]
         if o["slug"] == "aurora-orbital"
     ]
 
@@ -96,8 +96,8 @@ async def test_workspaces_cannot_reach_each_other(db_client: AsyncClient) -> Non
         )
 
     r = await db_client.post(
-        "/api/orgs.addMember",
-        json={"org_id": aurora["id"], "user_id": str(stranger_id), "role": "viewer"},
+        "/api/teams.addMember",
+        json={"team_id": aurora["id"], "user_id": str(stranger_id), "role": "viewer"},
         headers=headers,
     )
 
@@ -113,7 +113,7 @@ async def test_sample_tasks_fill_the_projects(db_client: AsyncClient) -> None:
             await session.execute(
                 text(
                     "SELECT p.key, count(*) FROM tasks t JOIN projects p ON p.id = t.project_id"
-                    " JOIN organizations o ON o.id = p.org_id"
+                    " JOIN teams o ON o.id = p.team_id"
                     " JOIN workspaces w ON w.id = o.workspace_id"
                     " WHERE w.slug = 'blueharbor' GROUP BY p.key"
                 )

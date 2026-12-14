@@ -21,13 +21,13 @@ class TagColor(StrEnum):
     PINK = "pink"
 
 
-MAX_TAGS_PER_ORG = 10
+MAX_TAGS_PER_TEAM = 10
 """One tag per palette color, on average. Inactive tags count too: deleting one frees its place."""
 
 
 def is_at_tag_limit(tag_count: int) -> bool:
-    """The org has as many tags as it may, so it can't create another."""
-    return tag_count >= MAX_TAGS_PER_ORG
+    """The team has as many tags as it may, so it can't create another."""
+    return tag_count >= MAX_TAGS_PER_TEAM
 
 
 @dataclass(frozen=True)
@@ -40,12 +40,12 @@ class TagEdits:
 
 
 class Tag:
-    """A named, colored label shared by every project in an org. Names are unique per org,
+    """A named, colored label shared by every project in a team. Names are unique per team,
     ignoring case, inactive tags included. A tag starts active."""
 
     def __init__(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         name: str,
         color: TagColor,
         id: uuid.UUID | None = None,
@@ -53,7 +53,7 @@ class Tag:
         updated_at: datetime | None = None,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
-        self.org_id = org_id
+        self.team_id = team_id
         self.name = name
         self.color = color
         self.created_at = created_at

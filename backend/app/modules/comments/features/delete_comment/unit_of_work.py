@@ -24,7 +24,7 @@ class DeleteCommentUnitOfWork(AuthUnitOfWork):
     async def record_entry(
         self,
         *,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         actor_id: uuid.UUID,
         action: str,
         entity_type: str,
@@ -33,7 +33,7 @@ class DeleteCommentUnitOfWork(AuthUnitOfWork):
     ) -> None:
         await record_entry(
             self,
-            org_id=org_id,
+            team_id=team_id,
             actor_id=actor_id,
             action=action,
             entity_type=entity_type,

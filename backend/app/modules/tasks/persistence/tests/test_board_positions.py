@@ -10,7 +10,7 @@ from app.modules.tasks.domain.board import Slot
 from app.modules.tasks.domain.task import Task, TaskStatus
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
 from app.modules.tasks.persistence.tables import tasks
-from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
+from tests.helpers.db import insert_project, insert_task, insert_team, insert_user
 
 pytestmark = pytest.mark.db
 
@@ -18,9 +18,9 @@ TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
 
 
 async def _project(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
-    org = await insert_organization(session)
+    team = await insert_team(session)
     reporter = await insert_user(session)
-    return (await insert_project(session, org.id)).id, reporter.id
+    return (await insert_project(session, team.id)).id, reporter.id
 
 
 async def test_lock_columns_returns_each_column_in_board_order(db_session: AsyncSession) -> None:

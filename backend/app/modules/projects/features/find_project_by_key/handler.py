@@ -9,10 +9,10 @@ from app.modules.projects.features.find_project_by_key.unit_of_work import (
 
 @dataclass(frozen=True)
 class FindProjectByKey:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
 
 
 async def handle(cmd: FindProjectByKey, uow: FindProjectByKeyUnitOfWork) -> Project | None:
-    """The org's project with this key, or `None` if it has none (or it was deleted)."""
-    return await uow.projects.get_by_key(cmd.org_id, cmd.key)
+    """The team's project with this key, or `None` if it has none (or it was deleted)."""
+    return await uow.projects.get_by_key(cmd.team_id, cmd.key)

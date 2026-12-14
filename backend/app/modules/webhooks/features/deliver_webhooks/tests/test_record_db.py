@@ -14,7 +14,7 @@ from app.modules.webhooks.features.deliver_webhooks.unit_of_work import (
 )
 from app.modules.webhooks.persistence.repositories import SqlWebhookRepository
 from app.persistence.session import commit_session, get_sessionmaker
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_deliveries")]
 
@@ -24,8 +24,8 @@ DELAYS = [timedelta(seconds=30), timedelta(minutes=2)]
 
 async def _seed_webhook(**hook: Any) -> uuid.UUID:
     async with get_sessionmaker()() as session:
-        org = await insert_organization(session)
-        webhook = await insert_webhook(session, org.id, ["task.created"], **hook)
+        team = await insert_team(session)
+        webhook = await insert_webhook(session, team.id, ["task.created"], **hook)
         await commit_session(session)
         return webhook.id
 

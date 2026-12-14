@@ -6,7 +6,7 @@ import type { DeliveryOut, WebhookListItemOut } from '@/api/generated'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const hookId = '00000000-0000-4000-8000-000000000020'
 const URL_A = 'https://hooks.example.com/tracker'
 const REASON = '3 deliveries in a row failed'
@@ -36,14 +36,14 @@ const delivery = (overrides: Partial<DeliveryOut> = {}): DeliveryOut => ({
   ...overrides,
 })
 
-/** Serves the org, its webhooks (mutable) and the webhook's deliveries; records the requests. */
+/** Serves the team, its webhooks (mutable) and the webhook's deliveries; records the requests. */
 function serve(hooks: WebhookListItemOut[], deliveries: DeliveryOut[], nextCursor = '') {
   const requests: URLSearchParams[] = []
   server.use(
-    http.get('/api/orgs.list', () =>
+    http.get('/api/teams.list', () =>
       HttpResponse.json({
         ok: true,
-        orgs: [{ id: orgId, name: 'Acme', slug: 'acme', role: 'owner' }],
+        teams: [{ id: teamId, name: 'Acme', slug: 'acme', role: 'owner' }],
         response_metadata: {},
       }),
     ),
@@ -62,14 +62,14 @@ function serve(hooks: WebhookListItemOut[], deliveries: DeliveryOut[], nextCurso
   return requests
 }
 
-const path = `/orgs/acme/webhooks/${hookId}`
+const path = `/teams/acme/webhooks/${hookId}`
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
 describe('DeliveryLogSheet', () => {
-  it('opens at /orgs/acme/webhooks/:id beside the list and lists deliveries newest first', async () => {
+  it('opens at /teams/acme/webhooks/:id beside the list and lists deliveries newest first', async () => {
     const requests = serve(
       [webhook()],
       [
@@ -90,7 +90,7 @@ describe('DeliveryLogSheet', () => {
 
   it("opens from the row's Deliveries link", async () => {
     serve([webhook()], [delivery()])
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
 
     await userEvent.click(await screen.findByRole('link', { name: `Deliveries for ${URL_A}` }))
 
@@ -193,7 +193,7 @@ describe('DeliveryLogSheet', () => {
         return HttpResponse.json({ ok: true })
       }),
     )
-    renderApp(['/orgs/acme/webhooks'])
+    renderApp(['/teams/acme/webhooks'])
 
     const rows = await screen.findAllByRole('row')
     await userEvent.click(within(rows[1]).getByRole('button', { name: `Enable ${URL_A}` }))
@@ -207,7 +207,7 @@ describe('DeliveryLogSheet', () => {
     server.use(
       http.get('/api/webhooks.deliveries', () =>
         HttpResponse.json(
-          { ok: false, error: 'not_found', message: 'organization not found', details: null },
+          { ok: false, error: 'not_found', message: 'team not found', details: null },
           { status: 404 },
         ),
       ),

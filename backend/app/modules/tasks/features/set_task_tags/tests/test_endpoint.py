@@ -8,22 +8,22 @@ from sqlalchemy import text
 
 from app.persistence.session import commit_session, get_sessionmaker
 from app.shared.domain.permissions import Role
-from tests.helpers.db import insert_membership, insert_organization, insert_tag, insert_webhook
+from tests.helpers.db import insert_membership, insert_tag, insert_team, insert_webhook
 from tests.helpers.http import AuthedUser, register_and_login
 
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tasks")]
 
 
 async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, dict[str, Any]]:
-    """An owner, their org's id, and a fresh task ("Fix", version 1) in its project."""
+    """An owner, their team's id, and a fresh task ("Fix", version 1) in its project."""
     owner = await register_and_login(c)
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=owner.headers
     )
-    org_id = str(r.json()["org"]["id"])
+    team_id = str(r.json()["team"]["id"])
     r = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=owner.headers,
     )
     project_id = r.json()["project"]["id"]
@@ -31,22 +31,22 @@ async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, dict[str, Any]]:
         "/api/tasks.create", json={"project_id": project_id, "title": "Fix"}, headers=owner.headers
     )
     assert r.status_code == 200
-    return owner, org_id, r.json()["task"]
+    return owner, team_id, r.json()["task"]
 
 
-async def _tags(org_id: str, *names: str, active: bool = True) -> list[str]:
+async def _tags(team_id: str, *names: str, active: bool = True) -> list[str]:
     async with get_sessionmaker()() as session:
         ids = [
-            str((await insert_tag(session, uuid.UUID(org_id), n, is_active=active)).id)
+            str((await insert_tag(session, uuid.UUID(team_id), n, is_active=active)).id)
             for n in names
         ]
         await commit_session(session)
         return ids
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -69,8 +69,8 @@ async def _stored(task_id: str) -> tuple[list[str], int]:
 
 
 async def test_sets_replaces_and_clears_the_tags(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
-    bug, docs, ui = await _tags(org_id, "Bug", "Docs", "UI")
+    owner, team_id, task = await _setup(db_client)
+    bug, docs, ui = await _tags(team_id, "Bug", "Docs", "UI")
 
     first = await _set(db_client, owner, task["id"], [bug, docs, bug])
     second = await _set(db_client, owner, task["id"], [docs, ui])
@@ -87,8 +87,8 @@ async def test_sets_replaces_and_clears_the_tags(db_client: AsyncClient) -> None
 
 
 async def test_the_same_set_again_changes_nothing(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
-    (bug,) = await _tags(org_id, "Bug")
+    owner, team_id, task = await _setup(db_client)
+    (bug,) = await _tags(team_id, "Bug")
     await _set(db_client, owner, task["id"], [bug])
 
     r = await _set(db_client, owner, task["id"], [bug])
@@ -97,13 +97,13 @@ async def test_the_same_set_again_changes_nothing(db_client: AsyncClient) -> Non
     assert await _stored(task["id"]) == ([bug], 2)
 
 
-async def test_another_orgs_tag_or_an_unknown_id_refuses_everything(
+async def test_another_teams_tag_or_an_unknown_id_refuses_everything(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, task = await _setup(db_client)
-    (bug,) = await _tags(org_id, "Bug")
+    owner, team_id, task = await _setup(db_client)
+    (bug,) = await _tags(team_id, "Bug")
     async with get_sessionmaker()() as session:
-        other = await insert_organization(session)
+        other = await insert_team(session)
         foreign = str((await insert_tag(session, other.id, "Bug")).id)
         await commit_session(session)
     unknown = str(uuid.uuid4())
@@ -117,13 +117,13 @@ async def test_another_orgs_tag_or_an_unknown_id_refuses_everything(
 
 
 async def test_an_inactive_tag_stays_but_cannot_be_added(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
-    old, docs = await _tags(org_id, "Old", "Docs")
+    owner, team_id, task = await _setup(db_client)
+    old, docs = await _tags(team_id, "Old", "Docs")
     await _set(db_client, owner, task["id"], [old])
     await db_client.post(
         "/api/tags.update", json={"tag_id": old, "is_active": False}, headers=owner.headers
     )
-    (legacy,) = await _tags(org_id, "Legacy", active=False)
+    (legacy,) = await _tags(team_id, "Legacy", active=False)
 
     kept = await _set(db_client, owner, task["id"], [old, docs])
     added = await _set(db_client, owner, task["id"], [old, docs, legacy])
@@ -139,10 +139,10 @@ async def test_an_inactive_tag_stays_but_cannot_be_added(db_client: AsyncClient)
 async def test_contributors_may_set_tags_and_viewers_may_not(
     db_client: AsyncClient, role: Role
 ) -> None:
-    owner, org_id, task = await _setup(db_client)
-    (bug,) = await _tags(org_id, "Bug")
+    owner, team_id, task = await _setup(db_client)
+    (bug,) = await _tags(team_id, "Bug")
     member = await register_and_login(db_client)
-    await _join(org_id, member, role)
+    await _join(team_id, member, role)
 
     r = await _set(db_client, member, task["id"], [bug])
 
@@ -185,10 +185,10 @@ async def test_requires_auth_and_post(db_client: AsyncClient) -> None:
 
 
 async def test_a_change_is_audited_and_queued_as_task_updated(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
-    (bug,) = await _tags(org_id, "Bug")
+    owner, team_id, task = await _setup(db_client)
+    (bug,) = await _tags(team_id, "Bug")
     async with get_sessionmaker()() as session:
-        await insert_webhook(session, uuid.UUID(org_id), ["task.updated"])
+        await insert_webhook(session, uuid.UUID(team_id), ["task.updated"])
         await commit_session(session)
 
     await _set(db_client, owner, task["id"], [bug])
@@ -215,8 +215,8 @@ async def test_a_change_is_audited_and_queued_as_task_updated(db_client: AsyncCl
 
 
 async def test_concurrent_calls_apply_one_after_the_other(db_client: AsyncClient) -> None:
-    owner, org_id, task = await _setup(db_client)
-    bug, docs = await _tags(org_id, "Bug", "Docs")
+    owner, team_id, task = await _setup(db_client)
+    bug, docs = await _tags(team_id, "Bug", "Docs")
 
     first, second = await asyncio.gather(
         _set(db_client, owner, task["id"], [bug]), _set(db_client, owner, task["id"], [docs])
@@ -231,8 +231,8 @@ async def test_concurrent_calls_apply_one_after_the_other(db_client: AsyncClient
 async def test_a_tag_deleted_meanwhile_is_refused_or_removed_never_a_crash(
     db_client: AsyncClient,
 ) -> None:
-    owner, org_id, task = await _setup(db_client)
-    [bug] = await _tags(org_id, "Bug")
+    owner, team_id, task = await _setup(db_client)
+    [bug] = await _tags(team_id, "Bug")
 
     tagged, deleted = await asyncio.gather(
         _set(db_client, owner, task["id"], [bug]),

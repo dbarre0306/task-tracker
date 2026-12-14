@@ -8,10 +8,10 @@ from app.shared.domain.permissions import Role
 
 
 @dataclass(frozen=True)
-class PersonOrg:
-    """An org the person is in, and their role there."""
+class PersonTeam:
+    """A team the person is in, and their role there."""
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     slug: str
     role: Role
@@ -19,12 +19,12 @@ class PersonOrg:
 
 @dataclass(frozen=True)
 class Person:
-    """Someone of the workspace, with the orgs they are in (by name)."""
+    """Someone of the workspace, with the teams they are in (by name)."""
 
     user_id: uuid.UUID
     email: str
     full_name: str
-    orgs: list[PersonOrg] = field(default_factory=list)
+    teams: list[PersonTeam] = field(default_factory=list)
 
 
 class PeopleQuery(Protocol):

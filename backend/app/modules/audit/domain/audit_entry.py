@@ -6,7 +6,7 @@ from typing import Any
 class AuditEntry:
     def __init__(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         actor_id: uuid.UUID,
         action: str,
         entity_type: str,
@@ -16,7 +16,7 @@ class AuditEntry:
         created_at: datetime | None = None,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
-        self.org_id = org_id
+        self.team_id = team_id
         self.actor_id = actor_id
         self.action = action
         self.entity_type = entity_type

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Outlet, useParams, useSearchParams } from 'react-router'
 import { useDashboardGetQuery } from '@/api/enhanced'
-import type { DashboardGetResponse, OrgOut } from '@/api/generated'
+import type { DashboardGetResponse, TeamOut } from '@/api/generated'
 import { ErrorNote } from '@/components/ErrorNote'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,50 +21,50 @@ const SECTION = {
 } as const
 
 /**
- * The workspace's front page: the user's own open tasks across the orgs they are in, and, for
- * the orgs they own, what is late, what is pressing and who has room.
+ * The workspace's front page: the user's own open tasks across the teams they are in, and, for
+ * the teams they own, what is late, what is pressing and who has room.
  */
-export function DashboardPage({ orgs }: { orgs: OrgOut[] }) {
+export function DashboardPage({ teams }: { teams: TeamOut[] }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const today = useMemo(() => localToday(), [])
-  // Narrowed to one org by its slug in the address; an unknown slug shows them all.
-  const org = orgs.find((o) => o.slug === searchParams.get('org'))
-  const { data, isLoading, isError } = useDashboardGetQuery({ today, orgId: org?.id })
-  const pickOrg = (slug: string | null) =>
-    setSearchParams(slug ? { org: slug } : {}, { replace: true })
-  const manyOrgs = orgs.length > 1 && !org
+  // Narrowed to one team by its slug in the address; an unknown slug shows them all.
+  const team = teams.find((o) => o.slug === searchParams.get('team'))
+  const { data, isLoading, isError } = useDashboardGetQuery({ today, teamId: team?.id })
+  const pickTeam = (slug: string | null) =>
+    setSearchParams(slug ? { team: slug } : {}, { replace: true })
+  const manyTeams = teams.length > 1 && !team
 
   return (
     <section className="space-y-8">
-      <OpenTask orgs={orgs} />
+      <OpenTask teams={teams} />
       <PageHeader title="Dashboard" description={longDate(today)} />
-      {orgs.length > 1 && <OrgFilter orgs={orgs} current={org} onPick={pickOrg} />}
+      {teams.length > 1 && <TeamFilter teams={teams} current={team} onPick={pickTeam} />}
       {isLoading && <Skeleton className="h-40 w-full" />}
       {isError && (
         <ErrorNote title="Could not load your dashboard.">Reload the page to try again.</ErrorNote>
       )}
-      {data && <Mine data={data} today={today} showOrg={manyOrgs} />}
-      {data?.owned && <Owned owned={data.owned} today={today} showOrg={manyOrgs} />}
+      {data && <Mine data={data} today={today} showTeam={manyTeams} />}
+      {data?.owned && <Owned owned={data.owned} today={today} showTeam={manyTeams} />}
     </section>
   )
 }
 
 /**
- * The task opened from a list, as a sheet over the dashboard (its address names the task's org,
- * `/tasks/<org>/<key>`); closing it comes back here with the same org filter. An org the user is
+ * The task opened from a list, as a sheet over the dashboard (its address names the task's team,
+ * `/tasks/<team>/<key>`); closing it comes back here with the same team filter. A team the user is
  * not in opens nothing.
  */
-function OpenTask({ orgs }: { orgs: OrgOut[] }) {
-  const { taskOrgSlug } = useParams()
+function OpenTask({ teams }: { teams: TeamOut[] }) {
+  const { taskTeamSlug } = useParams()
   const [searchParams] = useSearchParams()
-  const taskOrg = orgs.find((o) => o.slug === taskOrgSlug)
-  if (!taskOrg) return null
+  const taskTeam = teams.find((o) => o.slug === taskTeamSlug)
+  if (!taskTeam) return null
   const query = searchParams.toString()
   const context: TasksOutletContext = {
-    orgId: taskOrg.id,
+    teamId: taskTeam.id,
     listPath: query ? `/?${query}` : '/',
-    canWrite: taskOrg.role !== 'viewer',
-    isOwner: taskOrg.role === 'owner',
+    canWrite: taskTeam.role !== 'viewer',
+    isOwner: taskTeam.role === 'owner',
   }
   return <Outlet context={context} />
 }
@@ -72,11 +72,11 @@ function OpenTask({ orgs }: { orgs: OrgOut[] }) {
 function Mine({
   data,
   today,
-  showOrg,
+  showTeam,
 }: {
   data: DashboardGetResponse
   today: string
-  showOrg: boolean
+  showTeam: boolean
 }) {
   const { mine } = data
   const parts = summaryParts({
@@ -120,7 +120,7 @@ function Mine({
           list={mine.overdue}
           today={today}
           empty="Nothing of yours is late."
-          showOrg={showOrg}
+          showTeam={showTeam}
           showStatus
         />
         <TaskList
@@ -129,7 +129,7 @@ function Mine({
           list={mine.due_soon}
           today={today}
           empty="Nothing of yours is due in the next seven days."
-          showOrg={showOrg}
+          showTeam={showTeam}
           showStatus
         />
         <div className="space-y-3">
@@ -139,13 +139,13 @@ function Mine({
             list={mine.in_progress}
             today={today}
             empty="Nothing else in progress."
-            showOrg={showOrg}
+            showTeam={showTeam}
           />
           {mine.wip.length > 0 && (
             <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
               {mine.wip.map((w) => (
-                <li key={w.org.id} className="inline-flex items-center gap-2">
-                  {w.org.name}
+                <li key={w.team.id} className="inline-flex items-center gap-2">
+                  {w.team.name}
                   <WipMeter inProgress={w.in_progress} limit={w.wip_limit} />
                 </li>
               ))}
@@ -158,7 +158,7 @@ function Mine({
           list={mine.up_next}
           today={today}
           empty="Nothing waiting to be started."
-          showOrg={showOrg}
+          showTeam={showTeam}
         />
       </div>
     </div>
@@ -168,18 +168,18 @@ function Mine({
 function Owned({
   owned,
   today,
-  showOrg,
+  showTeam,
 }: {
   owned: NonNullable<DashboardGetResponse['owned']>
   today: string
-  showOrg: boolean
+  showTeam: boolean
 }) {
-  const names = joinParts(owned.orgs.map((o) => o.name)).join('')
+  const names = joinParts(owned.teams.map((o) => o.name)).join('')
   return (
     <div className="space-y-8 border-t pt-8">
       <header>
         <h2 className="font-heading text-2xl font-semibold tracking-tight [font-stretch:92%]">
-          {owned.orgs.length === 1 ? owned.orgs[0].name : 'Organizations you own'}
+          {owned.teams.length === 1 ? owned.teams[0].name : 'Teams you own'}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Everyone’s open tasks in {names}, since you’re an owner.
@@ -193,7 +193,7 @@ function Owned({
           today={today}
           empty="Nothing is late."
           showAssignee
-          showOrg={showOrg && owned.orgs.length > 1}
+          showTeam={showTeam && owned.teams.length > 1}
           headingLevel="h3"
         />
         <TaskList
@@ -203,28 +203,28 @@ function Owned({
           today={today}
           empty="Nothing urgent or high priority is open."
           showAssignee
-          showOrg={showOrg && owned.orgs.length > 1}
+          showTeam={showTeam && owned.teams.length > 1}
           headingLevel="h3"
         />
       </div>
-      <Workload workload={owned.workload} showOrg={owned.orgs.length > 1} />
+      <Workload workload={owned.workload} showTeam={owned.teams.length > 1} />
     </div>
   )
 }
 
-/** All the user's orgs, or one of them; the choice is kept in the address. */
-function OrgFilter({
-  orgs,
+/** All the user's teams, or one of them; the choice is kept in the address. */
+function TeamFilter({
+  teams,
   current,
   onPick,
 }: {
-  orgs: OrgOut[]
-  current?: OrgOut
+  teams: TeamOut[]
+  current?: TeamOut
   onPick: (slug: string | null) => void
 }) {
-  const choices = [{ slug: null, name: 'All organizations' }, ...orgs]
+  const choices = [{ slug: null, name: 'All teams' }, ...teams]
   return (
-    <div role="group" aria-label="Organization" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Team" className="flex flex-wrap gap-2">
       {choices.map((c) => {
         const pressed = (current?.slug ?? null) === c.slug
         return (

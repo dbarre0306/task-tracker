@@ -12,18 +12,18 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_comments")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_task(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_task(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     project = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert project.status_code == 200
@@ -36,9 +36,9 @@ async def _create_task(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
     return str(task.json()["task"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -63,17 +63,17 @@ async def _thread(c: AsyncClient, user: AuthedUser, task_id: str) -> list[str]:
 
 async def _setup(c: AsyncClient) -> tuple[AuthedUser, str, str]:
     owner = await register_and_login(c)
-    org_id = await _create_org(c, owner)
-    return owner, org_id, await _create_task(c, owner, org_id)
+    team_id = await _create_team(c, owner)
+    return owner, team_id, await _create_task(c, owner, team_id)
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
 async def test_a_member_deletes_their_own_comment_which_is_hidden_not_erased(
     db_client: AsyncClient, role: Role
 ) -> None:
-    owner, org_id, task_id = await _setup(db_client)
+    owner, team_id, task_id = await _setup(db_client)
     member = await register_and_login(db_client)
-    await _join(org_id, member, role)
+    await _join(team_id, member, role)
     mine = await _comment(db_client, member, task_id, "mine")
     await _comment(db_client, owner, task_id, "kept")
 
@@ -90,9 +90,9 @@ async def test_a_member_deletes_their_own_comment_which_is_hidden_not_erased(
 
 
 async def test_an_owner_deletes_someone_elses_comment(db_client: AsyncClient) -> None:
-    owner, org_id, task_id = await _setup(db_client)
+    owner, team_id, task_id = await _setup(db_client)
     member = await register_and_login(db_client)
-    await _join(org_id, member, Role.CONTRIBUTOR)
+    await _join(team_id, member, Role.CONTRIBUTOR)
     theirs = await _comment(db_client, member, task_id)
 
     r = await _delete(db_client, owner, theirs)
@@ -105,9 +105,9 @@ async def test_an_owner_deletes_someone_elses_comment(db_client: AsyncClient) ->
 async def test_a_non_owner_cannot_delete_someone_elses_comment(
     db_client: AsyncClient, role: Role
 ) -> None:
-    owner, org_id, task_id = await _setup(db_client)
+    owner, team_id, task_id = await _setup(db_client)
     member = await register_and_login(db_client)
-    await _join(org_id, member, role)
+    await _join(team_id, member, role)
     owners = await _comment(db_client, owner, task_id, "the owner's")
 
     r = await _delete(db_client, member, owners)
@@ -154,9 +154,9 @@ async def test_requires_auth(db_client: AsyncClient) -> None:
 
 
 async def test_deleting_is_audited_and_refusals_leave_no_entry(db_client: AsyncClient) -> None:
-    owner, org_id, task_id = await _setup(db_client)
+    owner, team_id, task_id = await _setup(db_client)
     viewer = await register_and_login(db_client)
-    await _join(org_id, viewer, Role.VIEWER)
+    await _join(team_id, viewer, Role.VIEWER)
     comment_id = await _comment(db_client, owner, task_id, "Looks good")
 
     refused = await _delete(db_client, viewer, comment_id)

@@ -10,7 +10,7 @@ from app.shared.domain.permissions import Action, Role
 
 
 class AuthorizeAs:
-    """`authorize` for a caller whose role in every org is `role` (None: not a member).
+    """`authorize` for a caller whose role in every team is `role` (None: not a member).
 
     Applies the real `check_role`, so a test can show which roles a handler admits. Pass it to
     `fake_uow(..., authorize=authorize_as(role))`.
@@ -19,7 +19,7 @@ class AuthorizeAs:
     def __init__(self, role: Role | None) -> None:
         self.role = role
 
-    async def __call__(self, actor: Actor, action: Action, *, org_id: uuid.UUID) -> None:
+    async def __call__(self, actor: Actor, action: Action, *, team_id: uuid.UUID) -> None:
         check_role(self.role, action)
 
 
@@ -34,8 +34,8 @@ class AuthorizeSpy:
         self.error = error
         self.calls: list[tuple[Actor, Action, uuid.UUID]] = []
 
-    async def __call__(self, actor: Actor, action: Action, *, org_id: uuid.UUID) -> None:
-        self.calls.append((actor, action, org_id))
+    async def __call__(self, actor: Actor, action: Action, *, team_id: uuid.UUID) -> None:
+        self.calls.append((actor, action, team_id))
         if self.error is not None:
             raise self.error
 

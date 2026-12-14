@@ -10,14 +10,14 @@ TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, 
 
 
 class TagsCreateRequest(RpcRequest):
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: TagName
     color: TagColor
 
 
 class TagOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     color: TagColor
     is_active: bool

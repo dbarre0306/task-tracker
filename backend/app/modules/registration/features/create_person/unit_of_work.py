@@ -3,7 +3,7 @@ import uuid
 from app.modules.auth.features.copy_password_credential.local_endpoint import (
     copy_password_credential,
 )
-from app.modules.orgs.features.owns_an_org.local_endpoint import owns_an_org
+from app.modules.teams.features.owns_a_team.local_endpoint import owns_a_team
 from app.modules.users.features.count_users.local_endpoint import count_users
 from app.modules.users.features.create_user.local_endpoint import create_user
 from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user
@@ -21,8 +21,8 @@ class CreatePersonUnitOfWork(UnitOfWork):
     async def get_user(self, user_id: uuid.UUID) -> UserDTO | None:
         return await get_user(self, user_id)
 
-    async def owns_an_org(self, user_id: uuid.UUID) -> bool:
-        return await owns_an_org(self, user_id)
+    async def owns_a_team(self, user_id: uuid.UUID) -> bool:
+        return await owns_a_team(self, user_id)
 
     async def lock_workspace(self, workspace_id: uuid.UUID) -> WorkspaceDTO | None:
         return await lock_workspace(self, workspace_id)

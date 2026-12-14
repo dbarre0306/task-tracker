@@ -37,33 +37,33 @@ class UpdateTask:
 async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Task:
     """Change the given fields of the task, unless someone changed it since the caller read it.
 
-    The actor must be allowed to write tasks in the task's org. A missing or deleted task, one in a
-    deleted project and one in an org the actor is not in all give the same `NotFound`, so ids
+    The actor must be allowed to write tasks in the task's team. A missing or deleted task, one in a
+    deleted project and one in a team the actor is not in all give the same `NotFound`, so ids
     don't leak existence. An edit based on an older `version` than the task's is refused with
     `TaskVersionConflict` carrying the task as it now is, so the caller can show what changed.
-    A new assignee must be a contributor or owner of the org. An edit that puts the task in
+    A new assignee must be a contributor or owner of the team. An edit that puts the task in
     progress for someone (a new status, a new assignee, or both) is refused with
-    `WipLimitExceeded` when they are already at their WIP limit in the org. A new status puts the
+    `WipLimitExceeded` when they are already at their WIP limit in the team. A new status puts the
     task at the bottom of that board column (or, for done and cancelled, which order by finish
     time, gives it no position) and stamps when the task was finished (or clears it).
     A new status or assignee takes the project's lock first, as moves do, then the membership
     lock of anyone the edit starts work for (project → membership → tasks). When
     something really changes, the task's version goes up, the before/after values are audited and
-    a "task updated" event is queued for the org's webhooks; an edit that changes nothing does
+    a "task updated" event is queued for the team's webhooks; an edit that changes nothing does
     none of that.
     """
     task = await uow.tasks.get(cmd.task_id)
     project = await uow.find_project(task.project_id) if task is not None else None
     if task is None or project is None:
-        raise NotFound("organization")
-    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
+        raise NotFound("team")
+    await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
     ensure_unchanged_since_read(task, cmd.version)
     if is_new_assignee(cmd.edits.assignee_id, task):
-        await validate_assignee(uow, cmd.edits.assignee_id, project.org_id)
+        await validate_assignee(uow, cmd.edits.assignee_id, project.team_id)
     # Read before editing: a query flushes pending changes, and the save must be what writes.
     if changes_status_or_assignee(cmd.edits, task):
         await uow.lock_project(task.project_id)
-    await check_wip_limit(uow, project.org_id, task, cmd.edits)
+    await check_wip_limit(uow, project.team_id, task, cmd.edits)
     status = new_status(cmd.edits.status, task)
     position = await place_in_column(uow, task, status) if status is not None else None
     changed = task.edit(cmd.edits)
@@ -73,8 +73,8 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
         task.position = position
         task.stamp_finished(cmd.now)
     await uow.tasks.save(task)
-    await record_task_updated(uow, actor, project.org_id, task, changed)
-    await uow.enqueue_event(project.org_id, TASK_UPDATED, task_updated_payload(task, changed))
+    await record_task_updated(uow, actor, project.team_id, task, changed)
+    await uow.enqueue_event(project.team_id, TASK_UPDATED, task_updated_payload(task, changed))
     return task
 
 
@@ -108,23 +108,23 @@ def changes_status_or_assignee(edits: TaskEdits, task: Task) -> bool:
 
 
 async def check_wip_limit(
-    uow: UpdateTaskUnitOfWork, org_id: uuid.UUID, task: Task, edits: TaskEdits
+    uow: UpdateTaskUnitOfWork, team_id: uuid.UUID, task: Task, edits: TaskEdits
 ) -> None:
     """Refuse an edit that puts the task in progress for someone already at their WIP limit.
 
     Takes that person's membership lock (after the project's, before the task's), so concurrent
     writes that start work for one person queue up and each counts the ones before it. Someone
-    with no limit, or no longer in the org, is not limited.
+    with no limit, or no longer in the team, is not limited.
     """
     status = task.status if edits.status is UNSET else edits.status
     assignee_id = task.assignee_id if edits.assignee_id is UNSET else edits.assignee_id
     user_id = assignee_starting_work(task, TaskStatus(status), assignee_id)
     if user_id is None:
         return
-    membership = await uow.lock_membership(user_id, org_id)
+    membership = await uow.lock_membership(user_id, team_id)
     if membership is None or membership.wip_limit is None:
         return
-    project_ids = await uow.list_project_ids(org_id)
+    project_ids = await uow.list_project_ids(team_id)
     ensure_can_start_task(
         membership.wip_limit, await uow.tasks.count_in_progress(user_id, project_ids)
     )
@@ -150,38 +150,38 @@ def is_new_assignee(
 
 
 async def validate_assignee(
-    uow: UpdateTaskUnitOfWork, user_id: uuid.UUID | None, org_id: uuid.UUID
+    uow: UpdateTaskUnitOfWork, user_id: uuid.UUID | None, team_id: uuid.UUID
 ) -> None:
-    """Refuse an assignee who is not a contributor or owner of the org, so nothing changes."""
-    if await is_unassignable(uow, user_id, org_id):
+    """Refuse an assignee who is not a contributor or owner of the team, so nothing changes."""
+    if await is_unassignable(uow, user_id, team_id):
         raise DomainValidationError(
-            "invalid_assignee", "The assignee must be a contributor or owner of this organization."
+            "invalid_assignee", "The assignee must be a contributor or owner of this team."
         )
 
 
 async def is_unassignable(
-    uow: UpdateTaskUnitOfWork, user_id: uuid.UUID | None, org_id: uuid.UUID
+    uow: UpdateTaskUnitOfWork, user_id: uuid.UUID | None, team_id: uuid.UUID
 ) -> bool:
-    """True when a user is named who is not in the org or whose role can't work on tasks.
+    """True when a user is named who is not in the team or whose role can't work on tasks.
 
     Naming no user is fine: the task is simply unassigned.
     """
     if user_id is None:
         return False
-    role = await uow.org_roles.get(user_id, org_id)
+    role = await uow.team_roles.get(user_id, team_id)
     return role is None or not role.can(Action.TASK_WRITE)
 
 
 async def record_task_updated(
     uow: UpdateTaskUnitOfWork,
     actor: Actor,
-    org_id: uuid.UUID,
+    team_id: uuid.UUID,
     task: Task,
     changed: dict[str, tuple[object, object]],
 ) -> None:
     """Audit that the actor changed these fields of the task, with their old and new values."""
     await uow.record_entry(
-        org_id=org_id,
+        team_id=team_id,
         actor_id=actor.user_id,
         action="task.updated",
         entity_type="task",

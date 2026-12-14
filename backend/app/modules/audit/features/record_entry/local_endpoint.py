@@ -9,7 +9,7 @@ from app.persistence.unit_of_work import UnitOfWork
 async def record_entry(
     uow: UnitOfWork,
     *,
-    org_id: uuid.UUID,
+    team_id: uuid.UUID,
     actor_id: uuid.UUID,
     action: str,
     entity_type: str,
@@ -18,6 +18,6 @@ async def record_entry(
 ) -> None:
     """Add an audit entry in the caller's transaction."""
     await handle(
-        RecordEntry(org_id, actor_id, action, entity_type, entity_id, changes),
+        RecordEntry(team_id, actor_id, action, entity_type, entity_id, changes),
         uow.derive(RecordEntryUnitOfWork),
     )

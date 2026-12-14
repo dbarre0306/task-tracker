@@ -4,14 +4,14 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
-import { setCurrentOrgSlug } from '@/ui/uiSlice'
+import { setCurrentTeamSlug } from '@/ui/uiSlice'
 
-const orgs = [
+const teams = [
   { id: '00000000-0000-4000-8000-000000000010', name: 'Acme', slug: 'acme', role: 'owner' },
 ]
 
 describe('Sidebar', () => {
-  it('heads the rail with the workspace, its People above the org switcher', async () => {
+  it('heads the rail with the workspace, its People above the team switcher', async () => {
     renderApp(['/people'])
     const workspaceNav = await screen.findByRole('navigation', { name: 'Workspace' })
     // The workspace's name and its pages are one group, at the head of the rail.
@@ -24,23 +24,23 @@ describe('Sidebar', () => {
     )
   })
 
-  it("lists the org's pages, with no overview of its own", async () => {
+  it("lists the team's pages, with no overview of its own", async () => {
     server.use(
-      http.get('/api/orgs.list', () =>
-        HttpResponse.json({ ok: true, orgs, response_metadata: {} }),
+      http.get('/api/teams.list', () =>
+        HttpResponse.json({ ok: true, teams, response_metadata: {} }),
       ),
     )
     renderApp(['/people'])
-    // No org remembered: the rail falls back to the first one.
-    const orgNav = await screen.findByRole('navigation', { name: 'Organization' })
-    expect(within(orgNav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
-    expect(within(orgNav).getByRole('link', { name: 'Projects' })).toBeInTheDocument()
+    // No team remembered: the rail falls back to the first one.
+    const teamNav = await screen.findByRole('navigation', { name: 'Team' })
+    expect(within(teamNav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
+    expect(within(teamNav).getByRole('link', { name: 'Projects' })).toBeInTheDocument()
   })
 
-  it("keeps the remembered org's links on a page outside any org", async () => {
+  it("keeps the remembered team's links on a page outside any team", async () => {
     server.use(
-      http.get('/api/orgs.list', () =>
-        HttpResponse.json({ ok: true, orgs, response_metadata: {} }),
+      http.get('/api/teams.list', () =>
+        HttpResponse.json({ ok: true, teams, response_metadata: {} }),
       ),
       http.get('/api/users.list', () =>
         HttpResponse.json({ ok: true, people: [], has_more: false }),
@@ -48,10 +48,10 @@ describe('Sidebar', () => {
     )
     const { store, router } = renderApp(['/people'])
     act(() => {
-      store.dispatch(setCurrentOrgSlug('acme'))
+      store.dispatch(setCurrentTeamSlug('acme'))
     })
-    const orgNav = await screen.findByRole('navigation', { name: 'Organization' })
-    await userEvent.setup().click(within(orgNav).getByRole('link', { name: 'Projects' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/acme/projects'))
+    const teamNav = await screen.findByRole('navigation', { name: 'Team' })
+    await userEvent.setup().click(within(teamNav).getByRole('link', { name: 'Projects' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/teams/acme/projects'))
   })
 })

@@ -35,30 +35,30 @@ export const routes: RouteObject[] = [
         element: <HomePage />,
         children: [
           { index: true },
-          { path: 'tasks/:taskOrgSlug/:taskKey', element: <TaskSheet /> },
+          { path: 'tasks/:taskTeamSlug/:taskKey', element: <TaskSheet /> },
         ],
       },
       { path: 'people', element: <PeoplePage /> },
-      // An org has no page of its own (the dashboard covers them all): open its projects.
-      { path: 'orgs/:orgSlug', element: <Navigate to="projects" replace /> },
-      { path: 'orgs/:orgSlug/members', element: <MembersPage /> },
-      { path: 'orgs/:orgSlug/projects', element: <ProjectsPage /> },
-      { path: 'orgs/:orgSlug/tags', element: <TagsPage /> },
-      { path: 'orgs/:orgSlug/audit-log', element: <AuditLogPage /> },
+      // A team has no page of its own (the dashboard covers them all): open its projects.
+      { path: 'teams/:teamSlug', element: <Navigate to="projects" replace /> },
+      { path: 'teams/:teamSlug/members', element: <MembersPage /> },
+      { path: 'teams/:teamSlug/projects', element: <ProjectsPage /> },
+      { path: 'teams/:teamSlug/tags', element: <TagsPage /> },
+      { path: 'teams/:teamSlug/audit-log', element: <AuditLogPage /> },
       {
-        path: 'orgs/:orgSlug/webhooks',
+        path: 'teams/:teamSlug/webhooks',
         element: <WebhooksPage />,
         children: [{ path: ':webhookId', element: <DeliveryLogSheet /> }],
       },
       // A project is its tasks; its own address opens the view (list or board) last used.
-      { path: 'orgs/:orgSlug/projects/:projectKey', element: <ProjectHome /> },
+      { path: 'teams/:teamSlug/projects/:projectKey', element: <ProjectHome /> },
       {
-        path: 'orgs/:orgSlug/projects/:projectKey/tasks',
+        path: 'teams/:teamSlug/projects/:projectKey/tasks',
         element: <TasksPage />,
         children: [{ path: ':taskKey', element: <TaskSheet /> }],
       },
       {
-        path: 'orgs/:orgSlug/projects/:projectKey/board',
+        path: 'teams/:teamSlug/projects/:projectKey/board',
         element: <BoardPage />,
         children: [{ path: ':taskKey', element: <TaskSheet /> }],
       },

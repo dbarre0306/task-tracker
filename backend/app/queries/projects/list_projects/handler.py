@@ -9,7 +9,7 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class ListProjects:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     search: str
     sort: ProjectSort
     direction: SortDirection
@@ -23,12 +23,12 @@ class ProjectPage:
 
 
 async def handle(cmd: ListProjects, actor: Actor, uow: ListProjectsUnitOfWork) -> ProjectPage:
-    """The org's first `limit` projects that match the search, in order.
+    """The team's first `limit` projects that match the search, in order.
 
-    Anyone in the org may list. `has_more` says whether more projects follow.
+    Anyone in the team may list. `has_more` says whether more projects follow.
     """
-    await uow.authorize(actor, Action.ORG_READ, org_id=cmd.org_id)
-    projects, has_more = await uow.project_list.list_for_org(
-        cmd.org_id, text=cmd.search, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
+    await uow.authorize(actor, Action.TEAM_READ, team_id=cmd.team_id)
+    projects, has_more = await uow.project_list.list_for_team(
+        cmd.team_id, text=cmd.search, sort=cmd.sort, direction=cmd.direction, limit=cmd.limit
     )
     return ProjectPage(projects, has_more)

@@ -60,7 +60,7 @@ function RenameProjectForm({ project, onDone }: { project: ProjectOut; onDone: (
     setFormError(null)
     try {
       await renameProject({
-        projectsRenameRequest: { org_id: project.org_id, key: project.key, name },
+        projectsRenameRequest: { team_id: project.team_id, key: project.key, name },
       }).unwrap()
       onDone()
       toast.success(`Renamed ${project.key} to ${name}`)

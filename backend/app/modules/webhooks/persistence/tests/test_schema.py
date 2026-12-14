@@ -6,14 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.webhooks.domain.webhook import Webhook
 from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, WebhookDelivery
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = pytest.mark.db
 
 
 async def test_webhook_round_trips_event_list(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    hook = await insert_webhook(db_session, org.id, ["task.created", "task.updated"])
+    team = await insert_team(db_session)
+    hook = await insert_webhook(db_session, team.id, ["task.created", "task.updated"])
     db_session.expunge(hook)
 
     stored = (await db_session.execute(select(Webhook))).scalar_one()
@@ -23,8 +23,8 @@ async def test_webhook_round_trips_event_list(db_session: AsyncSession) -> None:
 
 
 async def test_delivery_defaults(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    hook = await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    hook = await insert_webhook(db_session, team.id, ["task.created"])
     delivery = WebhookDelivery(hook.id, "task.created", {"id": 1})
     db_session.add(delivery)
     await db_session.flush()
@@ -42,8 +42,8 @@ async def test_delivery_defaults(db_session: AsyncSession) -> None:
 async def test_webhook_lifecycle_columns_default_to_live_and_clean(
     db_session: AsyncSession,
 ) -> None:
-    org = await insert_organization(db_session)
-    hook = await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    hook = await insert_webhook(db_session, team.id, ["task.created"])
     db_session.expunge(hook)
 
     stored = (await db_session.execute(select(Webhook))).scalar_one()
@@ -53,11 +53,11 @@ async def test_webhook_lifecycle_columns_default_to_live_and_clean(
 
 
 async def test_webhook_lifecycle_columns_round_trip(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
     now = datetime(2026, 12, 12, 9, 0, tzinfo=UTC)
     hook = await insert_webhook(
         db_session,
-        org.id,
+        team.id,
         ["task.created"],
         is_active=False,
         disabled_at=now,

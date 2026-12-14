@@ -8,7 +8,7 @@ from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, Webhook
 from app.persistence.keyset import encode_cursor
 from app.queries.webhooks.list_deliveries.query import SqlDeliveriesQuery
 from app.shared.domain.errors import DomainValidationError
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = pytest.mark.db
 
@@ -18,8 +18,8 @@ BAD_DATE = encode_cursor(["not-a-date", str(uuid.UUID(int=1))])
 
 
 async def _webhook(session: AsyncSession, **overrides: object) -> uuid.UUID:
-    org = await insert_organization(session)
-    hook = await insert_webhook(session, org.id, ["task.created"], **overrides)  # type: ignore[arg-type]
+    team = await insert_team(session)
+    hook = await insert_webhook(session, team.id, ["task.created"], **overrides)  # type: ignore[arg-type]
     return hook.id
 
 
@@ -103,10 +103,10 @@ async def test_an_invalid_cursor_is_refused(db_session: AsyncSession, cursor: st
     assert caught.value.code == "invalid_cursor"
 
 
-async def test_webhook_org_finds_a_deleted_webhook(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    hook = await insert_webhook(db_session, org.id, ["task.created"], deleted_at=T0)
+async def test_webhook_team_finds_a_deleted_webhook(db_session: AsyncSession) -> None:
+    team = await insert_team(db_session)
+    hook = await insert_webhook(db_session, team.id, ["task.created"], deleted_at=T0)
     query = SqlDeliveriesQuery(db_session)
 
-    assert await query.webhook_org(hook.id) == org.id
-    assert await query.webhook_org(uuid.uuid4()) is None
+    assert await query.webhook_team(hook.id) == team.id
+    assert await query.webhook_team(uuid.uuid4()) is None

@@ -22,10 +22,10 @@ class FakeWebhookList:
         self.has_more = has_more
         self.calls: list[tuple[uuid.UUID, int]] = []
 
-    async def list_for_org(
-        self, org_id: uuid.UUID, *, limit: int
+    async def list_for_team(
+        self, team_id: uuid.UUID, *, limit: int
     ) -> tuple[list[WebhookListItem], bool]:
-        self.calls.append((org_id, limit))
+        self.calls.append((team_id, limit))
         return self.page, self.has_more
 
 
@@ -44,14 +44,14 @@ def _item() -> WebhookListItem:
 
 async def test_owner_gets_the_page(monkeypatch: pytest.MonkeyPatch) -> None:
     spy = stub_authorize(monkeypatch)
-    org_id, page = uuid.uuid4(), [_item()]
+    team_id, page = uuid.uuid4(), [_item()]
     hooks = FakeWebhookList(page, True)
     uow = fake_uow(ListWebhooksUnitOfWork, webhook_list=hooks)
 
-    result = await handler.handle(ListWebhooks(org_id, 7), ACTOR, uow)
+    result = await handler.handle(ListWebhooks(team_id, 7), ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.ORG_MANAGE, org_id)]
-    assert hooks.calls == [(org_id, 7)]
+    assert spy.calls == [(ACTOR, Action.TEAM_MANAGE, team_id)]
+    assert hooks.calls == [(team_id, 7)]
     assert (result.webhooks, result.has_more) == (page, True)
 
 

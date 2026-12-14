@@ -10,14 +10,14 @@ from app.shared.domain.permissions import Action
 
 @dataclass(frozen=True)
 class GetProject:
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
 
 
 async def handle(cmd: GetProject, actor: Actor, uow: GetProjectUnitOfWork) -> ProjectDetail:
-    """The org's project with this key, for anyone in the org; `NotFound` if the org has none."""
-    await uow.authorize(actor, Action.ORG_READ, org_id=cmd.org_id)
-    project = await uow.project_detail.get_by_key(cmd.org_id, cmd.key)
+    """The team's project with this key, for anyone in the team; `NotFound` if the team has none."""
+    await uow.authorize(actor, Action.TEAM_READ, team_id=cmd.team_id)
+    project = await uow.project_detail.get_by_key(cmd.team_id, cmd.key)
     if project is None:
         raise NotFound("project")
     return project

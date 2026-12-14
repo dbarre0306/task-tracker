@@ -12,12 +12,12 @@ SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=
 
 
 class ProjectsListRequest(RpcRequest):
-    """The org, a search, the sort (default: by key, A to Z) and `limit` (1-100, default 25).
+    """The team, a search, the sort (default: by key, A to Z) and `limit` (1-100, default 25).
 
     `search` is matched, ignoring case, against the key and name; left out, every project shows.
     """
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     search: SearchText = ""
     sort: ProjectSort = ProjectSort.KEY
     dir: SortDirection = SortDirection.ASC
@@ -26,7 +26,7 @@ class ProjectsListRequest(RpcRequest):
 
 class ProjectOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
     name: str
 

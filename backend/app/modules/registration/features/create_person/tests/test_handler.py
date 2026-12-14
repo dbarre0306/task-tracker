@@ -41,8 +41,8 @@ class FakeLocalEndpoints:
     async def get_user(self, user_id: uuid.UUID) -> UserDTO | None:
         return next((u for u in self.users.values() if u.id == user_id), None)
 
-    async def owns_an_org(self, user_id: uuid.UUID) -> bool:
-        self.calls.append("owns_an_org")
+    async def owns_a_team(self, user_id: uuid.UUID) -> bool:
+        self.calls.append("owns_a_team")
         return self.owner
 
     async def lock_workspace(self, workspace_id: uuid.UUID) -> WorkspaceDTO | None:
@@ -111,13 +111,13 @@ async def test_a_taken_address_is_numbered() -> None:
     ]
 
 
-async def test_someone_who_owns_no_org_may_not_create_anyone() -> None:
+async def test_someone_who_owns_no_team_may_not_create_anyone() -> None:
     endpoints = FakeLocalEndpoints(owner=False)
 
     with pytest.raises(PermissionDenied):
         await _create(endpoints)
 
-    assert endpoints.calls == ["owns_an_org"]
+    assert endpoints.calls == ["owns_a_team"]
     assert endpoints.copies == []
 
 
@@ -126,7 +126,7 @@ async def test_the_workspace_is_locked_before_counting_and_creating() -> None:
 
     await _create(endpoints)
 
-    assert endpoints.calls == ["owns_an_org", "lock_workspace", "count_users", "create_user"]
+    assert endpoints.calls == ["owns_a_team", "lock_workspace", "count_users", "create_user"]
 
 
 async def test_a_full_workspace_takes_no_one_else() -> None:

@@ -9,12 +9,12 @@ from app.shared.http.rpc import OkResponse, RpcRequest
 
 
 class TasksGetByKeyRequest(RpcRequest):
-    """The org and the task's `key` (such as `API-7`), bound from the query string.
+    """The team and the task's `key` (such as `API-7`), bound from the query string.
 
     The key is not format-checked: one nobody could have created is simply not found.
     """
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     key: str
 
 

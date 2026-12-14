@@ -26,7 +26,7 @@ webhooks = Table(
     "webhooks",
     metadata,
     Column("id", Uuid, primary_key=True),
-    Column("org_id", Uuid, ForeignKey("organizations.id"), nullable=False, index=True),
+    Column("team_id", Uuid, ForeignKey("teams.id"), nullable=False, index=True),
     Column("url", String(2048), nullable=False),
     Column("secret", String(128), nullable=False),
     Column("events", ARRAY(String(64)), nullable=False),

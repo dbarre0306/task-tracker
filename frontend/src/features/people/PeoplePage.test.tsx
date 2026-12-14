@@ -22,10 +22,10 @@ const dana = {
   user_id: '00000000-0000-4000-8000-000000000001',
   full_name: 'Dana Barre',
   email: 'dbarre@blueharbor.test',
-  orgs: [
-    { org_id: aurora.id, name: aurora.name, slug: aurora.slug, role: 'owner' },
+  teams: [
+    { team_id: aurora.id, name: aurora.name, slug: aurora.slug, role: 'owner' },
     {
-      org_id: '00000000-0000-4000-8000-000000000012',
+      team_id: '00000000-0000-4000-8000-000000000012',
       name: 'Kestrel',
       slug: 'kestrel',
       role: 'contributor',
@@ -36,12 +36,12 @@ const jo = {
   user_id: '00000000-0000-4000-8000-000000000002',
   full_name: 'Jo Quinn',
   email: 'jquinn@blueharbor.test',
-  orgs: [],
+  teams: [],
 }
 
-const orgs = (list: unknown[]) =>
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
+const teams = (list: unknown[]) =>
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: list, response_metadata: {} }),
   )
 
 const people = (list: unknown[], hasMore = false, limit = 50) =>
@@ -61,8 +61,8 @@ const people = (list: unknown[], hasMore = false, limit = 50) =>
   })
 
 describe('PeoplePage', () => {
-  it('lists everyone with their sign-in email and orgs, linking only my own orgs', async () => {
-    server.use(orgs([aurora]), people([dana, jo]))
+  it('lists everyone with their sign-in email and teams, linking only my own teams', async () => {
+    server.use(teams([aurora]), people([dana, jo]))
     renderApp(['/people'])
 
     const table = await screen.findByRole('table')
@@ -70,28 +70,28 @@ describe('PeoplePage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Name', 'Sign-in email', 'Organizations'])
+    ).toEqual(['Name', 'Sign-in email', 'Teams'])
     const danaRow = within(within(table).getByRole('row', { name: /Dana Barre/ }))
     expect(danaRow.getByText('dbarre@blueharbor.test')).toBeInTheDocument()
     expect(danaRow.getByRole('link', { name: 'Aurora Orbital' })).toHaveAttribute(
       'href',
-      '/orgs/aurora-orbital',
+      '/teams/aurora-orbital',
     )
     expect(danaRow.queryByRole('link', { name: 'Kestrel' })).not.toBeInTheDocument()
     expect(danaRow.getByText('Kestrel')).toBeInTheDocument()
     const joRow = within(within(table).getByRole('row', { name: /Jo Quinn/ }))
-    expect(joRow.getByText('Not in an organization yet')).toBeInTheDocument()
+    expect(joRow.getByText('Not in a team yet')).toBeInTheDocument()
     expect(screen.getByText(/sign in with the same password/i)).toBeInTheDocument()
   })
 
-  it("names the workspace: it is everyone's, across its organizations", async () => {
-    server.use(orgs([aurora]), people([dana, jo]))
+  it("names the workspace: it is everyone's, across its teams", async () => {
+    server.use(teams([aurora]), people([dana, jo]))
     renderApp(['/people'])
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'People in Blue Harbor' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/across all its organizations/i)).toBeInTheDocument()
+    expect(screen.getByText(/across all its teams/i)).toBeInTheDocument()
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(
       within(trail)
@@ -101,19 +101,19 @@ describe('PeoplePage', () => {
   })
 
   it('says how full the workspace is, whatever the search', async () => {
-    server.use(orgs([aurora]), people([dana, jo]))
+    server.use(teams([aurora]), people([dana, jo]))
     renderApp(['/people?search=jo'])
     expect(await screen.findByText('2 of 50 people')).toBeInTheDocument()
   })
 
   it('says when the workspace is full', async () => {
-    server.use(orgs([aurora]), people([dana, jo], false, 2))
+    server.use(teams([aurora]), people([dana, jo], false, 2))
     renderApp(['/people'])
     expect(await screen.findByText('2 of 2 people. The workspace is full.')).toBeInTheDocument()
   })
 
   it('narrows the list by search, kept in the address', async () => {
-    server.use(orgs([aurora]), people([dana, jo]))
+    server.use(teams([aurora]), people([dana, jo]))
     renderApp(['/people'])
     const u = userEvent.setup()
     await screen.findByRole('row', { name: /Jo Quinn/ })
@@ -127,19 +127,19 @@ describe('PeoplePage', () => {
   })
 
   it('says when no one matches', async () => {
-    server.use(orgs([aurora]), people([dana]))
+    server.use(teams([aurora]), people([dana]))
     renderApp(['/people?search=zzz'])
     expect(await screen.findByText('No one matches this search.')).toBeInTheDocument()
   })
 
   it('says when there are more people than shown', async () => {
-    server.use(orgs([aurora]), people([dana], true))
+    server.use(teams([aurora]), people([dana], true))
     renderApp(['/people'])
     expect(await screen.findByText(/search to narrow the list/i)).toBeInTheDocument()
   })
 
-  it('offers Create person only to someone who owns an org', async () => {
-    server.use(orgs([fernwood]), people([dana]))
+  it('offers Create person only to someone who owns a team', async () => {
+    server.use(teams([fernwood]), people([dana]))
     renderApp(['/people'])
     await screen.findByRole('table')
     expect(screen.queryByRole('button', { name: /create person/i })).not.toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('PeoplePage', () => {
     const list = [dana]
     let body: unknown
     server.use(
-      orgs([aurora]),
+      teams([aurora]),
       people(list),
       http.post('/api/users.create', async ({ request }) => {
         body = await request.json()
@@ -176,7 +176,7 @@ describe('PeoplePage', () => {
   it('needs a name and calls nothing without one', async () => {
     let called = false
     server.use(
-      orgs([aurora]),
+      teams([aurora]),
       people([dana]),
       http.post('/api/users.create', () => {
         called = true
@@ -194,7 +194,7 @@ describe('PeoplePage', () => {
   it('closes on Cancel without calling the API', async () => {
     let called = false
     server.use(
-      orgs([aurora]),
+      teams([aurora]),
       people([dana]),
       http.post('/api/users.create', () => {
         called = true
@@ -212,7 +212,7 @@ describe('PeoplePage', () => {
 
   it('explains a full workspace and keeps the name', async () => {
     server.use(
-      orgs([aurora]),
+      teams([aurora]),
       people([dana]),
       http.post('/api/users.create', () =>
         HttpResponse.json(
@@ -232,7 +232,7 @@ describe('PeoplePage', () => {
   })
 
   it('is linked from the sidebar and shows a People breadcrumb', async () => {
-    server.use(orgs([aurora]), people([dana]))
+    server.use(teams([aurora]), people([dana]))
     renderApp(['/people'])
     const nav = await screen.findByRole('navigation', { name: 'Workspace' })
     expect(within(nav).getByRole('link', { name: 'People' })).toHaveAttribute(

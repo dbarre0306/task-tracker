@@ -7,10 +7,10 @@ import { makeStore } from '@/app/store'
 import { server } from '@/test/server'
 import { CreateProjectDialog } from './CreateProjectDialog'
 
-const orgId = '00000000-0000-4000-8000-000000000010'
+const teamId = '00000000-0000-4000-8000-000000000010'
 const project = {
   id: '00000000-0000-4000-8000-000000000101',
-  org_id: orgId,
+  team_id: teamId,
   key: 'API',
   name: 'Api',
 }
@@ -18,7 +18,7 @@ const project = {
 function setup(onOpenChange = vi.fn()) {
   render(
     <Provider store={makeStore()}>
-      <CreateProjectDialog open orgId={orgId} onOpenChange={onOpenChange} />
+      <CreateProjectDialog open teamId={teamId} onOpenChange={onOpenChange} />
     </Provider>,
   )
   return { onOpenChange, u: userEvent.setup() }
@@ -45,7 +45,7 @@ describe('CreateProjectDialog', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('sends the org, trimmed name and key, then closes', async () => {
+  it('sends the team, trimmed name and key, then closes', async () => {
     let body: unknown
     server.use(
       http.post('/api/projects.create', async ({ request }) => {
@@ -58,7 +58,7 @@ describe('CreateProjectDialog', () => {
     await u.type(screen.getByLabelText('ID'), 'API')
     await u.click(screen.getByRole('button', { name: /^create$/i }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(body).toEqual({ org_id: orgId, name: 'Api', key: 'API' })
+    expect(body).toEqual({ team_id: teamId, name: 'Api', key: 'API' })
   })
 
   it('keeps the dialog open with a message when the server refuses', async () => {

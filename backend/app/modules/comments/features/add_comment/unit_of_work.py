@@ -25,7 +25,7 @@ class AddCommentUnitOfWork(AuthUnitOfWork):
     async def record_entry(
         self,
         *,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         actor_id: uuid.UUID,
         action: str,
         entity_type: str,
@@ -34,7 +34,7 @@ class AddCommentUnitOfWork(AuthUnitOfWork):
     ) -> None:
         await record_entry(
             self,
-            org_id=org_id,
+            team_id=team_id,
             actor_id=actor_id,
             action=action,
             entity_type=entity_type,
@@ -42,8 +42,8 @@ class AddCommentUnitOfWork(AuthUnitOfWork):
             changes=changes,
         )
 
-    async def enqueue_event(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
-        await enqueue(self, org_id=org_id, event=event, payload=payload)
+    async def enqueue_event(self, team_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        await enqueue(self, team_id=team_id, event=event, payload=payload)
 
 
 get_uow = uow_dependency(AddCommentUnitOfWork)

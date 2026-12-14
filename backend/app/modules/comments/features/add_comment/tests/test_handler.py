@@ -18,7 +18,7 @@ from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
 WHEN = datetime(2026, 12, 11, 9, 30, tzinfo=UTC)
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 TASK = TaskDTO(id=uuid.uuid4(), project_id=PROJECT.id, key="API-7")
 
 
@@ -69,7 +69,7 @@ async def test_adds_the_comment_audits_it_and_sends_a_webhook(
 
     comment = await handler.handle(AddComment(TASK.id, "Looks good", WHEN), ACTOR, uow)
 
-    assert spy.calls == [(ACTOR, Action.COMMENT_WRITE, PROJECT.org_id)]
+    assert spy.calls == [(ACTOR, Action.COMMENT_WRITE, PROJECT.team_id)]
     assert comments.added == [comment]
     assert (comment.task_id, comment.author_id, comment.body, comment.created_at) == (
         TASK.id,
@@ -79,7 +79,7 @@ async def test_adds_the_comment_audits_it_and_sends_a_webhook(
     )
     assert audit.calls == [
         {
-            "org_id": PROJECT.org_id,
+            "team_id": PROJECT.team_id,
             "actor_id": ACTOR.user_id,
             "action": "comment.created",
             "entity_type": "comment",
@@ -89,7 +89,7 @@ async def test_adds_the_comment_audits_it_and_sends_a_webhook(
     ]
     assert events.calls == [
         (
-            PROJECT.org_id,
+            PROJECT.team_id,
             "comment.created",
             {
                 "id": str(comment.id),
@@ -126,7 +126,7 @@ async def test_task_in_a_deleted_project_is_not_found(monkeypatch: pytest.Monkey
 
 
 async def test_a_refused_actor_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch, NotFound("organization"))
+    stub_authorize(monkeypatch, NotFound("team"))
     comments, audit, events, uow = _setup()
 
     with pytest.raises(NotFound):

@@ -667,7 +667,7 @@
           "owned": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OwnedOrgsOut"
+                "$ref": "#/components/schemas/OwnedTeamsOut"
               },
               {
                 "type": "null"
@@ -680,30 +680,6 @@
           "owned"
         ],
         "title": "DashboardGetResponse",
-        "type": "object"
-      },
-      "DashboardOrgOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug"
-        ],
-        "title": "DashboardOrgOut",
         "type": "object"
       },
       "DashboardProjectOut": {
@@ -778,9 +754,6 @@
             "title": "Key",
             "type": "string"
           },
-          "org": {
-            "$ref": "#/components/schemas/DashboardOrgOut"
-          },
           "priority": {
             "$ref": "#/components/schemas/Priority"
           },
@@ -789,6 +762,9 @@
           },
           "status": {
             "$ref": "#/components/schemas/TaskStatus"
+          },
+          "team": {
+            "$ref": "#/components/schemas/DashboardTeamOut"
           },
           "title": {
             "title": "Title",
@@ -803,10 +779,34 @@
           "priority",
           "due_date",
           "project",
-          "org",
+          "team",
           "assignee"
         ],
         "title": "DashboardTaskOut",
+        "type": "object"
+      },
+      "DashboardTeamOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "DashboardTeamOut",
         "type": "object"
       },
       "DeliveryOut": {
@@ -899,7 +899,7 @@
       "EntityType": {
         "description": "The kinds of things the writing slices audit: what `audit.list` can filter on.",
         "enum": [
-          "organization",
+          "team",
           "membership",
           "project",
           "task",
@@ -967,12 +967,12 @@
             "title": "Open",
             "type": "integer"
           },
-          "org": {
-            "$ref": "#/components/schemas/DashboardOrgOut"
-          },
           "overdue": {
             "title": "Overdue",
             "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/DashboardTeamOut"
           },
           "user": {
             "$ref": "#/components/schemas/DashboardAssigneeOut"
@@ -990,7 +990,7 @@
           }
         },
         "required": [
-          "org",
+          "team",
           "user",
           "open",
           "in_progress",
@@ -1064,7 +1064,7 @@
           },
           "wip": {
             "items": {
-              "$ref": "#/components/schemas/OrgWipOut"
+              "$ref": "#/components/schemas/TeamWipOut"
             },
             "title": "Wip",
             "type": "array"
@@ -1081,411 +1081,21 @@
         "title": "MyWorkOut",
         "type": "object"
       },
-      "OrgInfo": {
+      "OwnedTeamsOut": {
+        "description": "Everyone's open tasks in the teams the caller is an owner of.",
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug"
-        ],
-        "title": "OrgInfo",
-        "type": "object"
-      },
-      "OrgOut": {
-        "description": "An organization and the caller's role in it.",
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "role"
-        ],
-        "title": "OrgOut",
-        "type": "object"
-      },
-      "OrgWipOut": {
-        "properties": {
-          "in_progress": {
-            "title": "In Progress",
-            "type": "integer"
-          },
-          "org": {
-            "$ref": "#/components/schemas/DashboardOrgOut"
-          },
-          "wip_limit": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wip Limit"
-          }
-        },
-        "required": [
-          "org",
-          "in_progress",
-          "wip_limit"
-        ],
-        "title": "OrgWipOut",
-        "type": "object"
-      },
-      "OrgsAddMemberRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "user_id",
-          "role"
-        ],
-        "title": "OrgsAddMemberRequest",
-        "type": "object"
-      },
-      "OrgsAddMemberResponse": {
-        "properties": {
-          "member": {
-            "$ref": "#/components/schemas/MemberOut"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "member"
-        ],
-        "title": "OrgsAddMemberResponse",
-        "type": "object"
-      },
-      "OrgsChangeMemberRoleRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "user_id",
-          "role"
-        ],
-        "title": "OrgsChangeMemberRoleRequest",
-        "type": "object"
-      },
-      "OrgsChangeMemberRoleResponse": {
-        "properties": {
-          "member": {
-            "$ref": "#/components/schemas/MemberOut"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "member"
-        ],
-        "title": "OrgsChangeMemberRoleResponse",
-        "type": "object"
-      },
-      "OrgsCreateRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "slug": {
-            "maxLength": 40,
-            "minLength": 3,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "slug"
-        ],
-        "title": "OrgsCreateRequest",
-        "type": "object"
-      },
-      "OrgsCreateResponse": {
-        "properties": {
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "org": {
-            "$ref": "#/components/schemas/OrgOut"
-          }
-        },
-        "required": [
-          "org"
-        ],
-        "title": "OrgsCreateResponse",
-        "type": "object"
-      },
-      "OrgsInfoResponse": {
-        "properties": {
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "org": {
-            "$ref": "#/components/schemas/OrgInfo"
-          }
-        },
-        "required": [
-          "org"
-        ],
-        "title": "OrgsInfoResponse",
-        "type": "object"
-      },
-      "OrgsListCandidatesResponse": {
-        "properties": {
-          "candidates": {
-            "items": {
-              "$ref": "#/components/schemas/CandidateOut"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
-          "has_more": {
-            "title": "Has More",
-            "type": "boolean"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "candidates",
-          "has_more"
-        ],
-        "title": "OrgsListCandidatesResponse",
-        "type": "object"
-      },
-      "OrgsListMembersResponse": {
-        "properties": {
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/MemberOut"
-            },
-            "title": "Members",
-            "type": "array"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "members"
-        ],
-        "title": "OrgsListMembersResponse",
-        "type": "object"
-      },
-      "OrgsListResponse": {
-        "properties": {
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "orgs": {
-            "items": {
-              "$ref": "#/components/schemas/OrgOut"
-            },
-            "title": "Orgs",
-            "type": "array"
-          },
-          "response_metadata": {
-            "$ref": "#/components/schemas/ResponseMetadata"
-          }
-        },
-        "required": [
-          "orgs",
-          "response_metadata"
-        ],
-        "title": "OrgsListResponse",
-        "type": "object"
-      },
-      "OrgsRemoveMemberRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "user_id"
-        ],
-        "title": "OrgsRemoveMemberRequest",
-        "type": "object"
-      },
-      "OrgsRemoveMemberResponse": {
-        "properties": {
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "title": "OrgsRemoveMemberResponse",
-        "type": "object"
-      },
-      "OrgsSetMemberWipLimitRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          },
-          "wip_limit": {
-            "anyOf": [
-              {
-                "maximum": 99.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The most tasks the member may have in progress at once; null for no limit.",
-            "title": "Wip Limit"
-          }
-        },
-        "required": [
-          "org_id",
-          "user_id",
-          "wip_limit"
-        ],
-        "title": "OrgsSetMemberWipLimitRequest",
-        "type": "object"
-      },
-      "OrgsSetMemberWipLimitResponse": {
-        "properties": {
-          "member": {
-            "$ref": "#/components/schemas/MemberOut"
-          },
-          "ok": {
-            "const": true,
-            "default": true,
-            "title": "Ok",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "member"
-        ],
-        "title": "OrgsSetMemberWipLimitResponse",
-        "type": "object"
-      },
-      "OwnedOrgsOut": {
-        "description": "Everyone's open tasks in the orgs the caller is an owner of.",
-        "properties": {
-          "orgs": {
-            "items": {
-              "$ref": "#/components/schemas/DashboardOrgOut"
-            },
-            "title": "Orgs",
-            "type": "array"
-          },
           "overdue": {
             "$ref": "#/components/schemas/DashboardTaskListOut"
           },
           "pressing": {
             "$ref": "#/components/schemas/DashboardTaskListOut"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTeamOut"
+            },
+            "title": "Teams",
+            "type": "array"
           },
           "workload": {
             "items": {
@@ -1496,40 +1106,12 @@
           }
         },
         "required": [
-          "orgs",
+          "teams",
           "overdue",
           "pressing",
           "workload"
         ],
-        "title": "OwnedOrgsOut",
-        "type": "object"
-      },
-      "PersonOrgOut": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          }
-        },
-        "required": [
-          "org_id",
-          "name",
-          "slug",
-          "role"
-        ],
-        "title": "PersonOrgOut",
+        "title": "OwnedTeamsOut",
         "type": "object"
       },
       "PersonOut": {
@@ -1542,11 +1124,11 @@
             "title": "Full Name",
             "type": "string"
           },
-          "orgs": {
+          "teams": {
             "items": {
-              "$ref": "#/components/schemas/PersonOrgOut"
+              "$ref": "#/components/schemas/PersonTeamOut"
             },
-            "title": "Orgs",
+            "title": "Teams",
             "type": "array"
           },
           "user_id": {
@@ -1559,9 +1141,37 @@
           "user_id",
           "email",
           "full_name",
-          "orgs"
+          "teams"
         ],
         "title": "PersonOut",
+        "type": "object"
+      },
+      "PersonTeamOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name",
+          "slug",
+          "role"
+        ],
+        "title": "PersonTeamOut",
         "type": "object"
       },
       "Priority": {
@@ -1589,15 +1199,15 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "org_id",
+          "team_id",
           "key",
           "name"
         ],
@@ -1626,14 +1236,14 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
-          "org_id",
+          "team_id",
           "name",
           "key"
         ],
@@ -1668,14 +1278,14 @@
             "title": "Key",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
-          "org_id",
+          "team_id",
           "key"
         ],
         "title": "ProjectsDeleteRequest",
@@ -1754,14 +1364,14 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
-          "org_id",
+          "team_id",
           "key",
           "name"
         ],
@@ -1861,19 +1471,19 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
           "task_count": {
             "title": "Task Count",
             "type": "integer"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
           }
         },
         "required": [
           "id",
-          "org_id",
+          "team_id",
           "name",
           "color",
           "is_active",
@@ -1900,15 +1510,15 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "org_id",
+          "team_id",
           "name",
           "color",
           "is_active"
@@ -1937,14 +1547,14 @@
             "title": "Name",
             "type": "string"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           }
         },
         "required": [
-          "org_id",
+          "team_id",
           "name",
           "color"
         ],
@@ -2730,6 +2340,396 @@
         "title": "TasksUpdateResponse",
         "type": "object"
       },
+      "TeamInfo": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "TeamInfo",
+        "type": "object"
+      },
+      "TeamOut": {
+        "description": "A team and the caller's role in it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "role"
+        ],
+        "title": "TeamOut",
+        "type": "object"
+      },
+      "TeamWipOut": {
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/DashboardTeamOut"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "team",
+          "in_progress",
+          "wip_limit"
+        ],
+        "title": "TeamWipOut",
+        "type": "object"
+      },
+      "TeamsAddMemberRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id",
+          "role"
+        ],
+        "title": "TeamsAddMemberRequest",
+        "type": "object"
+      },
+      "TeamsAddMemberResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberOut"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "TeamsAddMemberResponse",
+        "type": "object"
+      },
+      "TeamsChangeMemberRoleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id",
+          "role"
+        ],
+        "title": "TeamsChangeMemberRoleRequest",
+        "type": "object"
+      },
+      "TeamsChangeMemberRoleResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberOut"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "TeamsChangeMemberRoleResponse",
+        "type": "object"
+      },
+      "TeamsCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 40,
+            "minLength": 3,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "TeamsCreateRequest",
+        "type": "object"
+      },
+      "TeamsCreateResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamOut"
+          }
+        },
+        "required": [
+          "team"
+        ],
+        "title": "TeamsCreateResponse",
+        "type": "object"
+      },
+      "TeamsInfoResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "team": {
+            "$ref": "#/components/schemas/TeamInfo"
+          }
+        },
+        "required": [
+          "team"
+        ],
+        "title": "TeamsInfoResponse",
+        "type": "object"
+      },
+      "TeamsListCandidatesResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidates",
+          "has_more"
+        ],
+        "title": "TeamsListCandidatesResponse",
+        "type": "object"
+      },
+      "TeamsListMembersResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "title": "TeamsListMembersResponse",
+        "type": "object"
+      },
+      "TeamsListResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "response_metadata": {
+            "$ref": "#/components/schemas/ResponseMetadata"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "response_metadata"
+        ],
+        "title": "TeamsListResponse",
+        "type": "object"
+      },
+      "TeamsRemoveMemberRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id"
+        ],
+        "title": "TeamsRemoveMemberRequest",
+        "type": "object"
+      },
+      "TeamsRemoveMemberResponse": {
+        "properties": {
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "TeamsRemoveMemberResponse",
+        "type": "object"
+      },
+      "TeamsSetMemberWipLimitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "team_id": {
+            "format": "uuid",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "maximum": 99.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most tasks the member may have in progress at once; null for no limit.",
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "team_id",
+          "user_id",
+          "wip_limit"
+        ],
+        "title": "TeamsSetMemberWipLimitRequest",
+        "type": "object"
+      },
+      "TeamsSetMemberWipLimitResponse": {
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberOut"
+          },
+          "ok": {
+            "const": true,
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "TeamsSetMemberWipLimitResponse",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -2973,9 +2973,9 @@
             "title": "Is Active",
             "type": "boolean"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           },
           "url": {
@@ -2985,7 +2985,7 @@
         },
         "required": [
           "id",
-          "org_id",
+          "team_id",
           "url",
           "events",
           "is_active",
@@ -3105,7 +3105,7 @@
       },
       "WebhooksRegisterRequest": {
         "additionalProperties": false,
-        "description": "The org, the URL to POST to and the events to send (at least one).",
+        "description": "The team, the URL to POST to and the events to send (at least one).",
         "properties": {
           "events": {
             "items": {
@@ -3116,9 +3116,9 @@
             "title": "Events",
             "type": "array"
           },
-          "org_id": {
+          "team_id": {
             "format": "uuid",
-            "title": "Org Id",
+            "title": "Team Id",
             "type": "string"
           },
           "url": {
@@ -3129,7 +3129,7 @@
           }
         },
         "required": [
-          "org_id",
+          "team_id",
           "url",
           "events"
         ],
@@ -3678,11 +3678,11 @@
           },
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },
@@ -4545,7 +4545,7 @@
           },
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": false,
             "schema": {
               "anyOf": [
@@ -4557,7 +4557,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Org Id"
+              "title": "Team Id"
             }
           },
           {
@@ -4658,958 +4658,6 @@
         "summary": "dashboard.get",
         "tags": [
           "dashboard"
-        ]
-      }
-    },
-    "/api/orgs.addMember": {
-      "post": {
-        "operationId": "orgsAddMember",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgsAddMemberRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsAddMemberResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.addMember",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.changeMemberRole": {
-      "post": {
-        "operationId": "orgsChangeMemberRole",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgsChangeMemberRoleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsChangeMemberRoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.changeMemberRole",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.create": {
-      "post": {
-        "operationId": "orgsCreate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgsCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsCreateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.create",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.info": {
-      "get": {
-        "operationId": "orgsInfo",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "org_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Org Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsInfoResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.info",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.list": {
-      "get": {
-        "operationId": "orgsList",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Cursor",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsListResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.list",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.listCandidates": {
-      "get": {
-        "operationId": "orgsListCandidates",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "org_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Org Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 200,
-              "title": "Search",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsListCandidatesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.listCandidates",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.listMembers": {
-      "get": {
-        "operationId": "orgsListMembers",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "org_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Org Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsListMembersResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.listMembers",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.removeMember": {
-      "post": {
-        "operationId": "orgsRemoveMember",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgsRemoveMemberRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsRemoveMemberResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.removeMember",
-        "tags": [
-          "orgs"
-        ]
-      }
-    },
-    "/api/orgs.setMemberWipLimit": {
-      "post": {
-        "operationId": "orgsSetMemberWipLimit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgsSetMemberWipLimitRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgsSetMemberWipLimitResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_json"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_authed / invalid_auth / token_expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "permission_denied"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found / unknown_method"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "conflict (e.g. task_version_conflict)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_arguments"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "ratelimited"
-          }
-        },
-        "summary": "orgs.setMemberWipLimit",
-        "tags": [
-          "orgs"
         ]
       }
     },
@@ -5821,11 +4869,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },
@@ -5935,11 +4983,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },
@@ -6382,11 +5430,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },
@@ -7100,11 +6148,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },
@@ -7727,6 +6775,958 @@
         "summary": "tasks.update",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/teams.addMember": {
+      "post": {
+        "operationId": "teamsAddMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamsAddMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsAddMemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.addMember",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.changeMemberRole": {
+      "post": {
+        "operationId": "teamsChangeMemberRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamsChangeMemberRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsChangeMemberRoleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.changeMemberRole",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.create": {
+      "post": {
+        "operationId": "teamsCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamsCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.create",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.info": {
+      "get": {
+        "operationId": "teamsInfo",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsInfoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.info",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.list": {
+      "get": {
+        "operationId": "teamsList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.list",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.listCandidates": {
+      "get": {
+        "operationId": "teamsListCandidates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsListCandidatesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.listCandidates",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.listMembers": {
+      "get": {
+        "operationId": "teamsListMembers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsListMembersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.listMembers",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.removeMember": {
+      "post": {
+        "operationId": "teamsRemoveMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamsRemoveMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsRemoveMemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.removeMember",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams.setMemberWipLimit": {
+      "post": {
+        "operationId": "teamsSetMemberWipLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamsSetMemberWipLimitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsSetMemberWipLimitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_authed / invalid_auth / token_expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "permission_denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found / unknown_method"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "conflict (e.g. task_version_conflict)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_arguments"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "ratelimited"
+          }
+        },
+        "summary": "teams.setMemberWipLimit",
+        "tags": [
+          "teams"
         ]
       }
     },
@@ -8371,11 +8371,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "org_id",
+            "name": "team_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Org Id",
+              "title": "Team Id",
               "type": "string"
             }
           },

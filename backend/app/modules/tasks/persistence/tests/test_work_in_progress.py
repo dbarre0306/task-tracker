@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.tasks.domain.task import TaskStatus
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
 from app.modules.tasks.persistence.tables import tasks
-from tests.helpers.db import insert_organization, insert_project, insert_task, insert_user
+from tests.helpers.db import insert_project, insert_task, insert_team, insert_user
 
 pytestmark = pytest.mark.db
 
@@ -17,11 +17,11 @@ TODO, DOING, DONE = TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.DONE
 async def test_counts_the_persons_live_tasks_in_progress_in_the_given_projects(
     db_session: AsyncSession,
 ) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
     ann, bob = await insert_user(db_session), await insert_user(db_session)
-    api = await insert_project(db_session, org.id, key="API")
-    web = await insert_project(db_session, org.id, key="WEB")
-    elsewhere = await insert_project(db_session, org.id, key="OLD")
+    api = await insert_project(db_session, team.id, key="API")
+    web = await insert_project(db_session, team.id, key="WEB")
+    elsewhere = await insert_project(db_session, team.id, key="OLD")
     await insert_task(db_session, api.id, ann.id, 1, status=DOING, assignee_id=ann.id)
     await insert_task(db_session, web.id, ann.id, 1, status=DOING, assignee_id=ann.id)
     await insert_task(db_session, api.id, ann.id, 2, status=TODO, assignee_id=ann.id)
@@ -40,9 +40,9 @@ async def test_counts_the_persons_live_tasks_in_progress_in_the_given_projects(
 
 
 async def test_reload_reads_what_was_committed_since(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
     ann = await insert_user(db_session)
-    api = await insert_project(db_session, org.id)
+    api = await insert_project(db_session, team.id)
     task = await insert_task(db_session, api.id, ann.id, 1)
     repo = SqlTaskRepository(db_session)
     # Behind the ORM's back, as another transaction's committed write would be.

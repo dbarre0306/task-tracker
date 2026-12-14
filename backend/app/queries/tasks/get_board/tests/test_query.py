@@ -9,10 +9,10 @@ from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.queries.tasks.get_board.model import Assignee, BoardCard, ColumnCount, TaskTag
 from app.queries.tasks.get_board.query import SqlBoardQuery
 from tests.helpers.db import (
-    insert_organization,
     insert_project,
     insert_tag,
     insert_task,
+    insert_team,
     insert_user,
     tag_task,
 )
@@ -27,9 +27,9 @@ ALL = {s: 10 for s in TaskStatus}
 
 
 async def _project(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
-    org = await insert_organization(session)
+    team = await insert_team(session)
     reporter = await insert_user(session)
-    return (await insert_project(session, org.id)).id, reporter.id
+    return (await insert_project(session, team.id)).id, reporter.id
 
 
 async def test_orders_by_status_then_position_then_number(db_session: AsyncSession) -> None:
@@ -172,11 +172,11 @@ async def test_a_card_has_its_details_and_assignee_name(db_session: AsyncSession
 
 
 async def test_each_card_has_its_tags_by_name(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
     reporter = await insert_user(db_session)
-    project = await insert_project(db_session, org.id)
-    ui = await insert_tag(db_session, org.id, "UI", TagColor.PURPLE)
-    bug = await insert_tag(db_session, org.id, "bug")
+    project = await insert_project(db_session, team.id)
+    ui = await insert_tag(db_session, team.id, "UI", TagColor.PURPLE)
+    bug = await insert_tag(db_session, team.id, "bug")
     tagged = await insert_task(db_session, project.id, reporter.id, 1, position=0)
     await insert_task(db_session, project.id, reporter.id, 2, position=1)
     await tag_task(db_session, tagged.id, ui.id, bug.id)
@@ -193,10 +193,10 @@ async def test_the_cards_take_the_same_queries_for_one_task_or_many(
     db_session: AsyncSession,
 ) -> None:
     async def tagged_project(tasks_: int) -> uuid.UUID:
-        org = await insert_organization(db_session)
+        team = await insert_team(db_session)
         reporter = await insert_user(db_session)
-        project = await insert_project(db_session, org.id)
-        tag = await insert_tag(db_session, org.id)
+        project = await insert_project(db_session, team.id)
+        tag = await insert_tag(db_session, team.id)
         for number in range(1, tasks_ + 1):
             task = await insert_task(db_session, project.id, reporter.id, number, position=number)
             await tag_task(db_session, task.id, tag.id)

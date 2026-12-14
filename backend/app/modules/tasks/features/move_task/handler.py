@@ -30,8 +30,8 @@ class MoveTask:
 async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     """Move the task to `position` in the `status` column of its project's board.
 
-    The actor must be allowed to write tasks in the task's org. A missing or deleted task, one in
-    a deleted project and one in an org the actor is not in all give the same `NotFound`, so ids
+    The actor must be allowed to write tasks in the task's team. A missing or deleted task, one in
+    a deleted project and one in a team the actor is not in all give the same `NotFound`, so ids
     don't leak existence.
 
     Locks in the order project → membership → tasks: the project first, so moves in a project
@@ -50,17 +50,17 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     found = await uow.tasks.get(cmd.task_id)
     project = await uow.find_project(found.project_id) if found is not None else None
     if found is None or project is None:
-        raise NotFound("organization")
-    await uow.authorize(actor, Action.TASK_WRITE, org_id=project.org_id)
+        raise NotFound("team")
+    await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
     await uow.lock_project(project.id)
     # Status and assignee only change under the project's lock, so this read stays true.
     current = await uow.tasks.reload(cmd.task_id)
     if current is None:  # deleted while we waited for the project's lock
-        raise NotFound("organization")
-    await check_wip_limit(uow, project.org_id, current, cmd.status)
+        raise NotFound("team")
+    await check_wip_limit(uow, project.team_id, current, cmd.status)
     task = await uow.tasks.lock(cmd.task_id)
     if task is None:  # deleted while we waited for the project's lock
-        raise NotFound("organization")
+        raise NotFound("team")
     source = TaskStatus(task.status)
     columns = await uow.tasks.lock_columns(project.id, columns_to_renumber(source, cmd.status))
     positions = move_on_board(columns, task.id, source, cmd.status, cmd.position)
@@ -71,27 +71,27 @@ async def handle(cmd: MoveTask, actor: Actor, uow: MoveTaskUnitOfWork) -> Task:
     if "status" in changed:
         task.stamp_finished(cmd.now)
     await uow.tasks.save(task)
-    await record_task_moved(uow, actor, project.org_id, task, changed)
-    await uow.enqueue_event(project.org_id, TASK_UPDATED, task_moved_payload(task, changed))
+    await record_task_moved(uow, actor, project.team_id, task, changed)
+    await uow.enqueue_event(project.team_id, TASK_UPDATED, task_moved_payload(task, changed))
     return task
 
 
 async def check_wip_limit(
-    uow: MoveTaskUnitOfWork, org_id: uuid.UUID, task: Task, status: TaskStatus
+    uow: MoveTaskUnitOfWork, team_id: uuid.UUID, task: Task, status: TaskStatus
 ) -> None:
     """Refuse a move that puts the task in progress for an assignee already at their WIP limit.
 
     Takes the assignee's membership lock (after the project's, before the task's), so concurrent
     writes that start work for one person queue up and each counts the ones before it. Someone
-    with no limit, or no longer in the org, is not limited.
+    with no limit, or no longer in the team, is not limited.
     """
     user_id = assignee_starting_work(task, status, task.assignee_id)
     if user_id is None:
         return
-    membership = await uow.lock_membership(user_id, org_id)
+    membership = await uow.lock_membership(user_id, team_id)
     if membership is None or membership.wip_limit is None:
         return
-    project_ids = await uow.list_project_ids(org_id)
+    project_ids = await uow.list_project_ids(team_id)
     ensure_can_start_task(
         membership.wip_limit, await uow.tasks.count_in_progress(user_id, project_ids)
     )
@@ -105,13 +105,13 @@ def neighbours_only(positions: dict[uuid.UUID, int], task: Task) -> dict[uuid.UU
 async def record_task_moved(
     uow: MoveTaskUnitOfWork,
     actor: Actor,
-    org_id: uuid.UUID,
+    team_id: uuid.UUID,
     task: Task,
     changed: dict[str, tuple[object, object]],
 ) -> None:
     """Audit that the actor moved the task, with its old and new status and position."""
     await uow.record_entry(
-        org_id=org_id,
+        team_id=team_id,
         actor_id=actor.user_id,
         action="task.moved",
         entity_type="task",

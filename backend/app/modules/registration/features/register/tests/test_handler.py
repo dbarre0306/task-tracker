@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.modules.registration.domain.sample_workspace import (
-    SAMPLE_ORGS,
+    SAMPLE_TEAMS,
     TASKS_PER_PROJECT,
     PlannedTask,
 )
@@ -27,7 +27,7 @@ class FakeLocalEndpoints:
         self.workspaces: dict[str, WorkspaceDTO] = {}
         self.users: dict[str, UserDTO] = {}
         self.credentials: list[tuple[list[tuple[uuid.UUID, str]], str]] = []
-        self.orgs: dict[uuid.UUID, tuple[uuid.UUID, str, str]] = {}
+        self.teams: dict[uuid.UUID, tuple[uuid.UUID, str, str]] = {}
         self.members: list[tuple[uuid.UUID, uuid.UUID, str, Role]] = []
         self.projects: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
         self.tasks: dict[uuid.UUID, list[PlannedTask]] = {}
@@ -58,23 +58,23 @@ class FakeLocalEndpoints:
     ) -> None:
         self.credentials.append((logins, password))
 
-    async def create_org(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
-        org_id = uuid.uuid4()
-        self.orgs[org_id] = (owner_id, name, slug)
-        return org_id
+    async def create_team(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
+        team_id = uuid.uuid4()
+        self.teams[team_id] = (owner_id, name, slug)
+        return team_id
 
     async def add_member(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, user_id: uuid.UUID, role: Role
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, user_id: uuid.UUID, role: Role
     ) -> None:
         # Kept by email, which is what the tests know the teammates by.
         [email] = [e for e, u in self.users.items() if u.id == user_id]
-        self.members.append((actor_id, org_id, email, role))
+        self.members.append((actor_id, team_id, email, role))
 
     async def create_project(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, name: str, key: str
     ) -> uuid.UUID:
         project_id = uuid.uuid4()
-        self.projects[project_id] = (org_id, key)
+        self.projects[project_id] = (team_id, key)
         return project_id
 
     async def create_sample_tasks(
@@ -111,24 +111,24 @@ async def test_everyone_in_the_workspace_shares_the_visitors_password(
     [(logins, password)] = endpoints.credentials
     assert password == "s3cretpass"
     assert sorted(email for _, email in logins) == sorted(endpoints.users)
-    assert len(logins) == 1 + sum(len(org.people) for org in SAMPLE_ORGS)
+    assert len(logins) == 1 + sum(len(team.people) for team in SAMPLE_TEAMS)
     assert {u.workspace_id for u in endpoints.users.values()} == {
         endpoints.workspaces["blueharbor"].id
     }
 
 
-async def test_the_visitor_owns_the_sample_orgs_with_their_people_and_projects(
+async def test_the_visitor_owns_the_sample_teams_with_their_people_and_projects(
     endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
 ) -> None:
     user = await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
 
-    assert sorted(name for _, name, _ in endpoints.orgs.values()) == sorted(
-        org.name for org in SAMPLE_ORGS
+    assert sorted(name for _, name, _ in endpoints.teams.values()) == sorted(
+        team.name for team in SAMPLE_TEAMS
     )
-    assert {owner for owner, _, _ in endpoints.orgs.values()} == {user.id}
+    assert {owner for owner, _, _ in endpoints.teams.values()} == {user.id}
     assert ("praman@blueharbor.test", Role.CONTRIBUTOR) in [(m[2], m[3]) for m in endpoints.members]
     assert ("oadeyemi@blueharbor.test", Role.VIEWER) in [(m[2], m[3]) for m in endpoints.members]
-    assert len(endpoints.projects) == sum(len(org.projects) for org in SAMPLE_ORGS)
+    assert len(endpoints.projects) == sum(len(team.projects) for team in SAMPLE_TEAMS)
     assert all(len(tasks) == TASKS_PER_PROJECT for tasks in endpoints.tasks.values())
 
 

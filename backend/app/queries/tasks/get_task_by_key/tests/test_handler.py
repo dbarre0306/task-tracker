@@ -15,8 +15,8 @@ from tests.helpers.authz import authorize_as
 from tests.helpers.uow import fake_uow
 
 ACTOR = Actor(uuid.uuid4())
-ORG_ID = uuid.uuid4()
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=ORG_ID, key="API", name="Public API")
+TEAM_ID = uuid.uuid4()
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=TEAM_ID, key="API", name="Public API")
 
 
 class FakeTaskDetail:
@@ -47,8 +47,8 @@ def _task(number: int = 7, assignee: Assignee | None = None) -> TaskDetail:
 
 
 def _uow(*tasks: TaskDetail, role: Role | None = Role.VIEWER) -> GetTaskByKeyUnitOfWork:
-    async def find_project_by_key(org_id: uuid.UUID, key: str) -> ProjectDTO | None:
-        return PROJECT if (org_id, key) == (PROJECT.org_id, PROJECT.key) else None
+    async def find_project_by_key(team_id: uuid.UUID, key: str) -> ProjectDTO | None:
+        return PROJECT if (team_id, key) == (PROJECT.team_id, PROJECT.key) else None
 
     return fake_uow(
         GetTaskByKeyUnitOfWork,
@@ -63,7 +63,7 @@ async def test_every_member_finds_the_task_by_its_key(role: Role) -> None:
     task = _task(7)
 
     found = await handler.handle(
-        GetTaskByKey(ORG_ID, "API-7"), ACTOR, _uow(_task(1), task, role=role)
+        GetTaskByKey(TEAM_ID, "API-7"), ACTOR, _uow(_task(1), task, role=role)
     )
 
     assert found is task
@@ -90,17 +90,17 @@ async def test_every_member_finds_the_task_by_its_key(role: Role) -> None:
 )
 async def test_unknown_or_malformed_key_is_not_found(key: str) -> None:
     with pytest.raises(NotFound):
-        await handler.handle(GetTaskByKey(ORG_ID, key), ACTOR, _uow(_task(7)))
+        await handler.handle(GetTaskByKey(TEAM_ID, key), ACTOR, _uow(_task(7)))
 
 
 async def test_non_member_gets_not_found_even_for_a_real_key() -> None:
     with pytest.raises(NotFound):
-        await handler.handle(GetTaskByKey(ORG_ID, "API-7"), ACTOR, _uow(_task(7), role=None))
+        await handler.handle(GetTaskByKey(TEAM_ID, "API-7"), ACTOR, _uow(_task(7), role=None))
 
 
 async def test_returns_the_assignee_as_the_query_gave_it() -> None:
     task = _task(7, Assignee(uuid.uuid4(), "Ada Lovelace"))
 
-    found = await handler.handle(GetTaskByKey(ORG_ID, "API-7"), ACTOR, _uow(task))
+    found = await handler.handle(GetTaskByKey(TEAM_ID, "API-7"), ACTOR, _uow(task))
 
     assert found.assignee == task.assignee

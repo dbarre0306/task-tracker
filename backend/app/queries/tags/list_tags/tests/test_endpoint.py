@@ -11,27 +11,29 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_tags")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
-    r = await c.post("/api/orgs.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
+async def _create_team(c: AsyncClient, user: AuthedUser, slug: str = "acme") -> str:
+    r = await c.post("/api/teams.create", json={"name": "Acme", "slug": slug}, headers=user.headers)
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
-async def _tags(org_id: str, *tags: tuple[str, bool]) -> None:
+async def _tags(team_id: str, *tags: tuple[str, bool]) -> None:
     async with get_sessionmaker()() as session:
         for name, is_active in tags:
-            await insert_tag(session, uuid.UUID(org_id), name, is_active=is_active)
+            await insert_tag(session, uuid.UUID(team_id), name, is_active=is_active)
         await commit_session(session)
 
 
-async def _list(c: AsyncClient, user: AuthedUser, org_id: str, **params: str | int) -> Response:
-    return await c.get("/api/tags.list", params={"org_id": org_id, **params}, headers=user.headers)
+async def _list(c: AsyncClient, user: AuthedUser, team_id: str, **params: str | int) -> Response:
+    return await c.get(
+        "/api/tags.list", params={"team_id": team_id, **params}, headers=user.headers
+    )
 
 
 def _names(r: Response) -> list[str]:
@@ -41,32 +43,32 @@ def _names(r: Response) -> list[str]:
 @pytest.mark.parametrize("role", [Role.OWNER, Role.CONTRIBUTOR, Role.VIEWER])
 async def test_every_member_lists_the_tags_by_name(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _tags(org_id, ("chore", True), ("Bug", True), ("Old", False))
+    team_id = await _create_team(db_client, owner)
+    await _tags(team_id, ("chore", True), ("Bug", True), ("Old", False))
     member = owner
     if role is not Role.OWNER:
         member = await register_and_login(db_client)
-        await _join(org_id, member, role)
+        await _join(team_id, member, role)
 
-    r = await _list(db_client, member, org_id)
+    r = await _list(db_client, member, team_id)
 
     assert r.status_code == 200
     assert _names(r) == ["Bug", "chore", "Old"]
     assert r.json()["has_more"] is False
     bug = r.json()["tags"][0]
-    assert set(bug) == {"id", "org_id", "name", "color", "is_active", "task_count"}
-    assert (bug["org_id"], bug["color"], bug["is_active"]) == (org_id, "red", True)
+    assert set(bug) == {"id", "team_id", "name", "color", "is_active", "task_count"}
+    assert (bug["team_id"], bug["color"], bug["is_active"]) == (team_id, "red", True)
 
 
 async def test_search_state_sort_and_limit(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    await _tags(org_id, ("Bugfix", True), ("Debug", False), ("Chore", True), ("Old", False))
+    team_id = await _create_team(db_client, owner)
+    await _tags(team_id, ("Bugfix", True), ("Debug", False), ("Chore", True), ("Old", False))
 
-    searched = await _list(db_client, owner, org_id, search=" bug ")
-    inactive = await _list(db_client, owner, org_id, active="inactive")
-    by_state = await _list(db_client, owner, org_id, sort="active", dir="desc")
-    first = await _list(db_client, owner, org_id, limit=1)
+    searched = await _list(db_client, owner, team_id, search=" bug ")
+    inactive = await _list(db_client, owner, team_id, active="inactive")
+    by_state = await _list(db_client, owner, team_id, sort="active", dir="desc")
+    first = await _list(db_client, owner, team_id, limit=1)
 
     assert _names(searched) == ["Bugfix", "Debug"]
     assert _names(inactive) == ["Debug", "Old"]
@@ -77,9 +79,9 @@ async def test_search_state_sort_and_limit(db_client: AsyncClient) -> None:
 async def test_non_member_gets_not_found(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    foreign = await _list(db_client, outsider, org_id)
+    foreign = await _list(db_client, outsider, team_id)
     unknown = await _list(db_client, outsider, str(uuid.uuid4()))
 
     assert foreign.status_code == unknown.status_code == 404
@@ -92,17 +94,17 @@ async def test_non_member_gets_not_found(db_client: AsyncClient) -> None:
 )
 async def test_bad_arguments_are_422(db_client: AsyncClient, params: dict[str, str | int]) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await _list(db_client, owner, org_id, **params)
+    r = await _list(db_client, owner, team_id, **params)
 
     assert r.status_code == 422
 
 
 async def test_is_a_get_only(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
+    team_id = await _create_team(db_client, owner)
 
-    r = await db_client.post("/api/tags.list", json={"org_id": org_id}, headers=owner.headers)
+    r = await db_client.post("/api/tags.list", json={"team_id": team_id}, headers=owner.headers)
 
     assert r.status_code == 405

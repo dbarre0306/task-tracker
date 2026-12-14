@@ -8,9 +8,9 @@ from app.queries.comments.list_comments.model import Author
 from app.queries.comments.list_comments.query import SqlCommentListQuery
 from tests.helpers.db import (
     insert_comment,
-    insert_organization,
     insert_project,
     insert_task,
+    insert_team,
     insert_user,
 )
 
@@ -22,8 +22,8 @@ T0 = datetime(2026, 12, 11, 9, 0, tzinfo=UTC)
 async def _task(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
     """A task, its reporter (who writes the comments) and its project."""
     user = await insert_user(session, full_name="Ada Lovelace")
-    org = await insert_organization(session)
-    project = await insert_project(session, org.id)
+    team = await insert_team(session)
+    project = await insert_project(session, team.id)
     task = await insert_task(session, project.id, user.id, 1)
     return task.id, user.id, project.id
 

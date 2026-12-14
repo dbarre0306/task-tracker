@@ -23,8 +23,8 @@ async def projects_rename(
     uow: RenameProjectUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> ProjectsRenameResponse:
-    cmd = handler.RenameProject(body.org_id, body.key, body.name)
+    cmd = handler.RenameProject(body.team_id, body.key, body.name)
     p = await handler.handle(cmd, actor, uow)
     return ProjectsRenameResponse(
-        project=ProjectOut(id=p.id, org_id=p.org_id, key=p.key, name=p.name)
+        project=ProjectOut(id=p.id, team_id=p.team_id, key=p.key, name=p.name)
     )

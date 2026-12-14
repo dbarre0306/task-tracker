@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.webhooks.domain.webhook_delivery import DeliveryStatus, WebhookDelivery
 from app.modules.webhooks.features.enqueue.local_endpoint import enqueue
 from app.persistence.unit_of_work import UnitOfWork
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = pytest.mark.db
 
@@ -15,11 +15,13 @@ async def _deliveries(session: AsyncSession) -> list[WebhookDelivery]:
 
 
 async def test_enqueues_for_each_subscribed_active_webhook(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    first = await insert_webhook(db_session, org.id, ["task.created", "task.updated"])
-    second = await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    first = await insert_webhook(db_session, team.id, ["task.created", "task.updated"])
+    second = await insert_webhook(db_session, team.id, ["task.created"])
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={"id": "1"})
+    await enqueue(
+        UnitOfWork(db_session), team_id=team.id, event="task.created", payload={"id": "1"}
+    )
 
     rows = await _deliveries(db_session)
     assert {d.webhook_id for d in rows} == {first.id, second.id}
@@ -29,10 +31,10 @@ async def test_enqueues_for_each_subscribed_active_webhook(db_session: AsyncSess
 
 
 async def test_next_attempt_is_the_database_now(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    await insert_webhook(db_session, team.id, ["task.created"])
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={})
+    await enqueue(UnitOfWork(db_session), team_id=team.id, event="task.created", payload={})
     await db_session.flush()
 
     (row,) = await _deliveries(db_session)
@@ -42,36 +44,36 @@ async def test_next_attempt_is_the_database_now(db_session: AsyncSession) -> Non
 
 
 async def test_skips_inactive_webhooks(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    await insert_webhook(db_session, org.id, ["task.created"], is_active=False)
+    team = await insert_team(db_session)
+    await insert_webhook(db_session, team.id, ["task.created"], is_active=False)
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={})
+    await enqueue(UnitOfWork(db_session), team_id=team.id, event="task.created", payload={})
 
     assert await _deliveries(db_session) == []
 
 
 async def test_skips_webhooks_not_subscribed_to_the_event(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    await insert_webhook(db_session, org.id, ["task.updated"])
+    team = await insert_team(db_session)
+    await insert_webhook(db_session, team.id, ["task.updated"])
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={})
+    await enqueue(UnitOfWork(db_session), team_id=team.id, event="task.created", payload={})
 
     assert await _deliveries(db_session) == []
 
 
-async def test_skips_webhooks_of_other_orgs(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    other = await insert_organization(db_session)
+async def test_skips_webhooks_of_other_teams(db_session: AsyncSession) -> None:
+    team = await insert_team(db_session)
+    other = await insert_team(db_session)
     await insert_webhook(db_session, other.id, ["task.created"])
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={})
+    await enqueue(UnitOfWork(db_session), team_id=team.id, event="task.created", payload={})
 
     assert await _deliveries(db_session) == []
 
 
 async def test_no_webhooks_is_a_no_op(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
+    team = await insert_team(db_session)
 
-    await enqueue(UnitOfWork(db_session), org_id=org.id, event="task.created", payload={})
+    await enqueue(UnitOfWork(db_session), team_id=team.id, event="task.created", payload={})
 
     assert await _deliveries(db_session) == []

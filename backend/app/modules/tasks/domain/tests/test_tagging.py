@@ -5,7 +5,7 @@ from app.modules.tasks.domain.tagging import TagInfo, inactive_tags_added, unkno
 A, B, C = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 
 
-def test_ids_the_org_has_no_tag_for_are_unknown() -> None:
+def test_ids_the_team_has_no_tag_for_are_unknown() -> None:
     found = [TagInfo(A, True)]
 
     assert unknown_tag_ids(frozenset({A, B}), found) == {B}

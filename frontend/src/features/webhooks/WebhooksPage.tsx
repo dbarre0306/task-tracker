@@ -1,7 +1,7 @@
 import { History, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
-import { useOrgsListQuery, useWebhooksListQuery } from '@/api/enhanced'
+import { useTeamsListQuery, useWebhooksListQuery } from '@/api/enhanced'
 import type { WebhookListItemOut } from '@/api/generated'
 import { DataTable, EmptyState, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -18,44 +18,44 @@ import { RegisterWebhookDialog } from './RegisterWebhookDialog'
 import { SecretDialog } from './SecretDialog'
 
 export function WebhooksPage() {
-  const { orgSlug } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  if (org) {
-    return org.role === 'owner' ? (
-      <Webhooks orgId={org.id} orgName={org.name} />
+  if (team) {
+    return team.role === 'owner' ? (
+      <Webhooks teamId={team.id} teamName={team.name} />
     ) : (
-      <NotAvailable orgSlug={org.slug} />
+      <NotAvailable teamSlug={team.slug} />
     )
   }
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
   return <NotFoundPage />
 }
 
-function NotAvailable({ orgSlug }: { orgSlug: string }) {
+function NotAvailable({ teamSlug }: { teamSlug: string }) {
   return (
     <section className="space-y-6">
       <PageHeader
         title="Webhooks not available"
-        description="Only organization owners can manage webhooks."
+        description="Only team owners can manage webhooks."
       />
-      <Button variant="outline" render={<Link to={`/orgs/${orgSlug}`} />}>
-        Back to organization
+      <Button variant="outline" render={<Link to={`/teams/${teamSlug}`} />}>
+        Back to team
       </Button>
     </section>
   )
 }
 
-function Webhooks({ orgId, orgName }: { orgId: string; orgName: string }) {
-  const { data, isLoading, isError } = useWebhooksListQuery({ orgId, limit: 50 })
+function Webhooks({ teamId, teamName }: { teamId: string; teamName: string }) {
+  const { data, isLoading, isError } = useWebhooksListQuery({ teamId, limit: 50 })
   const [registering, setRegistering] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<WebhookListItemOut | null>(null)
@@ -64,7 +64,7 @@ function Webhooks({ orgId, orgName }: { orgId: string; orgName: string }) {
     <section className="space-y-6">
       <PageHeader
         title="Webhooks"
-        description={`Signed notifications to your systems when work changes in ${orgName}.`}
+        description={`Signed notifications to your systems when work changes in ${teamName}.`}
         actions={
           <Button size="lg" onClick={() => setRegistering(true)}>
             <Plus aria-hidden />
@@ -100,13 +100,13 @@ function Webhooks({ orgId, orgName }: { orgId: string; orgName: string }) {
       )}
       <RegisterWebhookDialog
         open={registering}
-        orgId={orgId}
+        teamId={teamId}
         onOpenChange={setRegistering}
         onRegistered={setSecret}
       />
       <SecretDialog secret={secret} onClose={() => setSecret(null)} />
       <DeleteWebhookDialog webhook={deleting} onClose={() => setDeleting(null)} />
-      <Outlet context={{ orgId } satisfies WebhooksOutletContext} />
+      <Outlet context={{ teamId } satisfies WebhooksOutletContext} />
     </section>
   )
 }

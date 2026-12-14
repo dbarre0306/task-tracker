@@ -33,7 +33,7 @@ class TagListItem:
     """A tag as the list shows it."""
 
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     name: str
     color: TagColor
     is_active: bool
@@ -42,9 +42,9 @@ class TagListItem:
 
 
 class TagListQuery(Protocol):
-    async def list_for_org(
+    async def list_for_team(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         *,
         text: str,
         active: ActiveFilter,
@@ -52,7 +52,7 @@ class TagListQuery(Protocol):
         direction: SortDirection,
         limit: int,
     ) -> tuple[list[TagListItem], bool]:
-        """The first `limit` of the org's tags in `active`'s state that match `text`, in order.
+        """The first `limit` of the team's tags in `active`'s state that match `text`, in order.
 
         `text`, when not empty, is matched ignoring case anywhere in the name. Names sort
         case-insensitively; sorting by `active` puts active tags first when ascending and then

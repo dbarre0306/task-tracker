@@ -42,13 +42,13 @@ function backend(total: number, role = 'viewer') {
   const deleted: string[] = []
   let all = Array.from({ length: total }, (_, n) => comment(n, n % 2 ? bob : ada))
   server.use(
-    http.get('/api/orgs.list', () =>
-      HttpResponse.json({ ok: true, orgs: [{ ...acme, role }], response_metadata: {} }),
+    http.get('/api/teams.list', () =>
+      HttpResponse.json({ ok: true, teams: [{ ...acme, role }], response_metadata: {} }),
     ),
     http.get('/api/projects.get', () =>
-      HttpResponse.json({ ok: true, project: { ...api, org_id: acme.id } }),
+      HttpResponse.json({ ok: true, project: { ...api, team_id: acme.id } }),
     ),
-    http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
+    http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
     http.get('/api/tasks.list', () => HttpResponse.json({ ok: true, tasks: [], has_more: false })),
     http.get('/api/tasks.getByKey', () => HttpResponse.json({ ok: true, task: task7 })),
     http.get('/api/comments.list', ({ request }) => {
@@ -71,7 +71,7 @@ function backend(total: number, role = 'viewer') {
 }
 
 async function openThread() {
-  renderApp(['/orgs/acme/projects/API/tasks/API-7'])
+  renderApp(['/teams/acme/projects/API/tasks/API-7'])
   return within(await screen.findByRole('dialog'))
 }
 
@@ -198,7 +198,7 @@ describe('deleting a comment', () => {
     server.use(
       http.post('/api/comments.delete', () =>
         HttpResponse.json(
-          { ok: false, error: 'not_found', message: 'Organization not found.' },
+          { ok: false, error: 'not_found', message: 'Team not found.' },
           { status: 404 },
         ),
       ),

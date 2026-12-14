@@ -5,12 +5,12 @@ from datetime import UTC, datetime, timedelta
 
 from app.modules.auth.domain.password_credential import PasswordCredential
 from app.modules.auth.domain.refresh_token import RefreshToken
-from app.modules.orgs.domain.membership import Membership
-from app.modules.orgs.domain.organization import Organization
+from app.modules.teams.domain.membership import Membership
+from app.modules.teams.domain.team import Team
 from app.modules.users.domain.user import User
 from app.shared.domain.permissions import Role
 
-# The "Test" workspace the 0010 migration creates, so DB tests can insert users and orgs.
+# The "Test" workspace the 0010 migration creates, so DB tests can insert users and teams.
 TEST_WORKSPACE_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
 
 
@@ -45,17 +45,17 @@ def make_refresh_token(user_id: uuid.UUID, **overrides: object) -> RefreshToken:
     return RefreshToken(**fields)  # type: ignore[arg-type]
 
 
-def make_organization(**overrides: object) -> Organization:
+def make_team(**overrides: object) -> Team:
     fields: dict[str, object] = {
-        "name": "Test Org",
+        "name": "Test Team",
         "slug": uuid.uuid4().hex[:12],
         "workspace_id": TEST_WORKSPACE_ID,
     }
     fields.update(overrides)
-    return Organization(**fields)  # type: ignore[arg-type]
+    return Team(**fields)  # type: ignore[arg-type]
 
 
 def make_membership(
-    user_id: uuid.UUID, org_id: uuid.UUID, role: Role = Role.OWNER, **overrides: object
+    user_id: uuid.UUID, team_id: uuid.UUID, role: Role = Role.OWNER, **overrides: object
 ) -> Membership:
-    return Membership(user_id=user_id, org_id=org_id, role=role, **overrides)  # type: ignore[arg-type]
+    return Membership(user_id=user_id, team_id=team_id, role=role, **overrides)  # type: ignore[arg-type]

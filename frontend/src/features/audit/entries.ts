@@ -8,15 +8,15 @@ export const ENTITY_TYPES: { value: EntityType; label: string }[] = [
   { value: 'tag', label: 'Tags' },
   { value: 'membership', label: 'Members' },
   { value: 'webhook', label: 'Webhooks' },
-  { value: 'organization', label: 'Organization' },
+  { value: 'team', label: 'Team' },
 ]
 
 const ACTION_LABELS: Record<string, string> = {
-  'org.created': 'Created the organization',
-  'org.member_added': 'Added a member',
-  'org.member_removed': 'Removed a member',
-  'org.member_role_changed': "Changed a member's role",
-  'org.member_wip_limit_changed': "Changed a member's WIP limit",
+  'team.created': 'Created the team',
+  'team.member_added': 'Added a member',
+  'team.member_removed': 'Removed a member',
+  'team.member_role_changed': "Changed a member's role",
+  'team.member_wip_limit_changed': "Changed a member's WIP limit",
   'project.created': 'Created a project',
   'project.renamed': 'Renamed a project',
   'project.deleted': 'Deleted a project',
@@ -52,7 +52,7 @@ function firstText(...values: unknown[]): string | undefined {
 
 /**
  * What the entry is about, as people name it: a task's ID, a comment's task, a project, tag or
- * org name, a webhook's URL, or a member (by `memberName`, from the user id the entry keeps).
+ * team name, a webhook's URL, or a member (by `memberName`, from the user id the entry keeps).
  */
 export function subjectOf(
   entry: AuditEntryOut,

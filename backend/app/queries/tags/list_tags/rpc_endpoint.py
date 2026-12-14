@@ -19,7 +19,7 @@ async def tags_list(
     actor: Actor = Depends(current_actor),
 ) -> TagsListResponse:
     cmd = handler.ListTags(
-        params.org_id, params.search, params.active, params.sort, params.dir, params.limit
+        params.team_id, params.search, params.active, params.sort, params.dir, params.limit
     )
     page = await handler.handle(cmd, actor, uow)
     return TagsListResponse(

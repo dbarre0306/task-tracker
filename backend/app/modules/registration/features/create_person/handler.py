@@ -16,12 +16,12 @@ class CreatePerson:
 async def handle(cmd: CreatePerson, actor: Actor, uow: CreatePersonUnitOfWork) -> UserDTO:
     """Add a person to the actor's workspace, signing in with the actor's password.
 
-    Only someone who owns an org may. The address is made like the visitor's
+    Only someone who owns a team may. The address is made like the visitor's
     (`jsmith@blueharbor.test`), numbered when taken (`jsmith2@...`). The person starts in no
-    org: an org owner adds them with `orgs.addMember`. Not audited, as the audit log is per org.
+    team: a team owner adds them with `teams.addMember`. Not audited, as the audit log is per team.
     """
     creator = await uow.get_user(actor.user_id)
-    if creator is None or not await uow.owns_an_org(actor.user_id):
+    if creator is None or not await uow.owns_a_team(actor.user_id):
         raise PermissionDenied()
     # Taken before counting and picking the address, so concurrent creates queue up.
     workspace = await uow.lock_workspace(creator.workspace_id)

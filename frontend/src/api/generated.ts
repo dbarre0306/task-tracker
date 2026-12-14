@@ -14,7 +14,7 @@ const injectedRtkApi = api.injectEndpoints({
         params: {
           cursor: queryArg.cursor,
           limit: queryArg.limit,
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           entity_type: queryArg.entityType,
           actor_id: queryArg.actorId,
         },
@@ -79,97 +79,9 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/api/dashboard.get`,
         params: {
           today: queryArg.today,
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           limit: queryArg.limit,
         },
-      }),
-    }),
-    orgsAddMember: build.mutation<
-      OrgsAddMemberApiResponse,
-      OrgsAddMemberApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.addMember`,
-        method: "POST",
-        body: queryArg.orgsAddMemberRequest,
-      }),
-    }),
-    orgsChangeMemberRole: build.mutation<
-      OrgsChangeMemberRoleApiResponse,
-      OrgsChangeMemberRoleApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.changeMemberRole`,
-        method: "POST",
-        body: queryArg.orgsChangeMemberRoleRequest,
-      }),
-    }),
-    orgsCreate: build.mutation<OrgsCreateApiResponse, OrgsCreateApiArg>({
-      query: (queryArg) => ({
-        url: `/api/orgs.create`,
-        method: "POST",
-        body: queryArg.orgsCreateRequest,
-      }),
-    }),
-    orgsInfo: build.query<OrgsInfoApiResponse, OrgsInfoApiArg>({
-      query: (queryArg) => ({
-        url: `/api/orgs.info`,
-        params: {
-          org_id: queryArg.orgId,
-        },
-      }),
-    }),
-    orgsList: build.query<OrgsListApiResponse, OrgsListApiArg>({
-      query: (queryArg) => ({
-        url: `/api/orgs.list`,
-        params: {
-          cursor: queryArg.cursor,
-          limit: queryArg.limit,
-        },
-      }),
-    }),
-    orgsListCandidates: build.query<
-      OrgsListCandidatesApiResponse,
-      OrgsListCandidatesApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.listCandidates`,
-        params: {
-          org_id: queryArg.orgId,
-          search: queryArg.search,
-          limit: queryArg.limit,
-        },
-      }),
-    }),
-    orgsListMembers: build.query<
-      OrgsListMembersApiResponse,
-      OrgsListMembersApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.listMembers`,
-        params: {
-          org_id: queryArg.orgId,
-        },
-      }),
-    }),
-    orgsRemoveMember: build.mutation<
-      OrgsRemoveMemberApiResponse,
-      OrgsRemoveMemberApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.removeMember`,
-        method: "POST",
-        body: queryArg.orgsRemoveMemberRequest,
-      }),
-    }),
-    orgsSetMemberWipLimit: build.mutation<
-      OrgsSetMemberWipLimitApiResponse,
-      OrgsSetMemberWipLimitApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/api/orgs.setMemberWipLimit`,
-        method: "POST",
-        body: queryArg.orgsSetMemberWipLimitRequest,
       }),
     }),
     projectsCreate: build.mutation<
@@ -196,7 +108,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/projects.get`,
         params: {
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           key: queryArg.key,
         },
       }),
@@ -205,7 +117,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/projects.list`,
         params: {
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           search: queryArg.search,
           sort: queryArg.sort,
           dir: queryArg.dir,
@@ -241,7 +153,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/tags.list`,
         params: {
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           search: queryArg.search,
           active: queryArg.active,
           sort: queryArg.sort,
@@ -295,7 +207,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/tasks.getByKey`,
         params: {
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           key: queryArg.key,
         },
       }),
@@ -336,6 +248,94 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/api/tasks.update`,
         method: "POST",
         body: queryArg.tasksUpdateRequest,
+      }),
+    }),
+    teamsAddMember: build.mutation<
+      TeamsAddMemberApiResponse,
+      TeamsAddMemberApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.addMember`,
+        method: "POST",
+        body: queryArg.teamsAddMemberRequest,
+      }),
+    }),
+    teamsChangeMemberRole: build.mutation<
+      TeamsChangeMemberRoleApiResponse,
+      TeamsChangeMemberRoleApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.changeMemberRole`,
+        method: "POST",
+        body: queryArg.teamsChangeMemberRoleRequest,
+      }),
+    }),
+    teamsCreate: build.mutation<TeamsCreateApiResponse, TeamsCreateApiArg>({
+      query: (queryArg) => ({
+        url: `/api/teams.create`,
+        method: "POST",
+        body: queryArg.teamsCreateRequest,
+      }),
+    }),
+    teamsInfo: build.query<TeamsInfoApiResponse, TeamsInfoApiArg>({
+      query: (queryArg) => ({
+        url: `/api/teams.info`,
+        params: {
+          team_id: queryArg.teamId,
+        },
+      }),
+    }),
+    teamsList: build.query<TeamsListApiResponse, TeamsListApiArg>({
+      query: (queryArg) => ({
+        url: `/api/teams.list`,
+        params: {
+          cursor: queryArg.cursor,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
+    teamsListCandidates: build.query<
+      TeamsListCandidatesApiResponse,
+      TeamsListCandidatesApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.listCandidates`,
+        params: {
+          team_id: queryArg.teamId,
+          search: queryArg.search,
+          limit: queryArg.limit,
+        },
+      }),
+    }),
+    teamsListMembers: build.query<
+      TeamsListMembersApiResponse,
+      TeamsListMembersApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.listMembers`,
+        params: {
+          team_id: queryArg.teamId,
+        },
+      }),
+    }),
+    teamsRemoveMember: build.mutation<
+      TeamsRemoveMemberApiResponse,
+      TeamsRemoveMemberApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.removeMember`,
+        method: "POST",
+        body: queryArg.teamsRemoveMemberRequest,
+      }),
+    }),
+    teamsSetMemberWipLimit: build.mutation<
+      TeamsSetMemberWipLimitApiResponse,
+      TeamsSetMemberWipLimitApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/teams.setMemberWipLimit`,
+        method: "POST",
+        body: queryArg.teamsSetMemberWipLimitRequest,
       }),
     }),
     usersCreate: build.mutation<UsersCreateApiResponse, UsersCreateApiArg>({
@@ -394,7 +394,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/webhooks.list`,
         params: {
-          org_id: queryArg.orgId,
+          team_id: queryArg.teamId,
           limit: queryArg.limit,
         },
       }),
@@ -429,7 +429,7 @@ export type AuditListApiResponse =
 export type AuditListApiArg = {
   cursor?: string;
   limit?: number;
-  orgId: string;
+  teamId: string;
   entityType?: EntityType | null;
   actorId?: string | null;
 };
@@ -473,56 +473,8 @@ export type DashboardGetApiResponse =
   /** status 200 Successful Response */ DashboardGetResponse;
 export type DashboardGetApiArg = {
   today: string;
-  orgId?: string | null;
+  teamId?: string | null;
   limit?: number;
-};
-export type OrgsAddMemberApiResponse =
-  /** status 200 Successful Response */ OrgsAddMemberResponse;
-export type OrgsAddMemberApiArg = {
-  orgsAddMemberRequest: OrgsAddMemberRequest;
-};
-export type OrgsChangeMemberRoleApiResponse =
-  /** status 200 Successful Response */ OrgsChangeMemberRoleResponse;
-export type OrgsChangeMemberRoleApiArg = {
-  orgsChangeMemberRoleRequest: OrgsChangeMemberRoleRequest;
-};
-export type OrgsCreateApiResponse =
-  /** status 200 Successful Response */ OrgsCreateResponse;
-export type OrgsCreateApiArg = {
-  orgsCreateRequest: OrgsCreateRequest;
-};
-export type OrgsInfoApiResponse =
-  /** status 200 Successful Response */ OrgsInfoResponse;
-export type OrgsInfoApiArg = {
-  orgId: string;
-};
-export type OrgsListApiResponse =
-  /** status 200 Successful Response */ OrgsListResponse;
-export type OrgsListApiArg = {
-  cursor?: string;
-  limit?: number;
-};
-export type OrgsListCandidatesApiResponse =
-  /** status 200 Successful Response */ OrgsListCandidatesResponse;
-export type OrgsListCandidatesApiArg = {
-  orgId: string;
-  search?: string;
-  limit?: number;
-};
-export type OrgsListMembersApiResponse =
-  /** status 200 Successful Response */ OrgsListMembersResponse;
-export type OrgsListMembersApiArg = {
-  orgId: string;
-};
-export type OrgsRemoveMemberApiResponse =
-  /** status 200 Successful Response */ OrgsRemoveMemberResponse;
-export type OrgsRemoveMemberApiArg = {
-  orgsRemoveMemberRequest: OrgsRemoveMemberRequest;
-};
-export type OrgsSetMemberWipLimitApiResponse =
-  /** status 200 Successful Response */ OrgsSetMemberWipLimitResponse;
-export type OrgsSetMemberWipLimitApiArg = {
-  orgsSetMemberWipLimitRequest: OrgsSetMemberWipLimitRequest;
 };
 export type ProjectsCreateApiResponse =
   /** status 200 Successful Response */ ProjectsCreateResponse;
@@ -537,13 +489,13 @@ export type ProjectsDeleteApiArg = {
 export type ProjectsGetApiResponse =
   /** status 200 Successful Response */ ProjectsGetResponse;
 export type ProjectsGetApiArg = {
-  orgId: string;
+  teamId: string;
   key: string;
 };
 export type ProjectsListApiResponse =
   /** status 200 Successful Response */ ProjectsListResponse;
 export type ProjectsListApiArg = {
-  orgId: string;
+  teamId: string;
   search?: string;
   sort?: ProjectSort;
   dir?: SortDirection;
@@ -567,7 +519,7 @@ export type TagsDeleteApiArg = {
 export type TagsListApiResponse =
   /** status 200 Successful Response */ TagsListResponse;
 export type TagsListApiArg = {
-  orgId: string;
+  teamId: string;
   search?: string;
   active?: ActiveFilter;
   sort?: TagSort;
@@ -610,7 +562,7 @@ export type TasksGetApiArg = {
 export type TasksGetByKeyApiResponse =
   /** status 200 Successful Response */ TasksGetByKeyResponse;
 export type TasksGetByKeyApiArg = {
-  orgId: string;
+  teamId: string;
   key: string;
 };
 export type TasksListApiResponse =
@@ -641,6 +593,54 @@ export type TasksUpdateApiResponse =
   /** status 200 Successful Response */ TasksUpdateResponse;
 export type TasksUpdateApiArg = {
   tasksUpdateRequest: TasksUpdateRequest;
+};
+export type TeamsAddMemberApiResponse =
+  /** status 200 Successful Response */ TeamsAddMemberResponse;
+export type TeamsAddMemberApiArg = {
+  teamsAddMemberRequest: TeamsAddMemberRequest;
+};
+export type TeamsChangeMemberRoleApiResponse =
+  /** status 200 Successful Response */ TeamsChangeMemberRoleResponse;
+export type TeamsChangeMemberRoleApiArg = {
+  teamsChangeMemberRoleRequest: TeamsChangeMemberRoleRequest;
+};
+export type TeamsCreateApiResponse =
+  /** status 200 Successful Response */ TeamsCreateResponse;
+export type TeamsCreateApiArg = {
+  teamsCreateRequest: TeamsCreateRequest;
+};
+export type TeamsInfoApiResponse =
+  /** status 200 Successful Response */ TeamsInfoResponse;
+export type TeamsInfoApiArg = {
+  teamId: string;
+};
+export type TeamsListApiResponse =
+  /** status 200 Successful Response */ TeamsListResponse;
+export type TeamsListApiArg = {
+  cursor?: string;
+  limit?: number;
+};
+export type TeamsListCandidatesApiResponse =
+  /** status 200 Successful Response */ TeamsListCandidatesResponse;
+export type TeamsListCandidatesApiArg = {
+  teamId: string;
+  search?: string;
+  limit?: number;
+};
+export type TeamsListMembersApiResponse =
+  /** status 200 Successful Response */ TeamsListMembersResponse;
+export type TeamsListMembersApiArg = {
+  teamId: string;
+};
+export type TeamsRemoveMemberApiResponse =
+  /** status 200 Successful Response */ TeamsRemoveMemberResponse;
+export type TeamsRemoveMemberApiArg = {
+  teamsRemoveMemberRequest: TeamsRemoveMemberRequest;
+};
+export type TeamsSetMemberWipLimitApiResponse =
+  /** status 200 Successful Response */ TeamsSetMemberWipLimitResponse;
+export type TeamsSetMemberWipLimitApiArg = {
+  teamsSetMemberWipLimitRequest: TeamsSetMemberWipLimitRequest;
 };
 export type UsersCreateApiResponse =
   /** status 200 Successful Response */ UsersCreateResponse;
@@ -676,7 +676,7 @@ export type WebhooksEnableApiArg = {
 export type WebhooksListApiResponse =
   /** status 200 Successful Response */ WebhooksListResponse;
 export type WebhooksListApiArg = {
-  orgId: string;
+  teamId: string;
   limit?: number;
 };
 export type WebhooksRegisterApiResponse =
@@ -731,13 +731,7 @@ export type AuditListResponse = {
   response_metadata: ResponseMetadata;
 };
 export type EntityType =
-  | "organization"
-  | "membership"
-  | "project"
-  | "task"
-  | "tag"
-  | "comment"
-  | "webhook";
+  "team" | "membership" | "project" | "task" | "tag" | "comment" | "webhook";
 export type UserOut = {
   email: string;
   full_name: string;
@@ -815,35 +809,35 @@ export type DashboardAssigneeOut = {
   id: string;
   name: string;
 };
-export type DashboardOrgOut = {
-  id: string;
-  name: string;
-  slug: string;
-};
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type DashboardProjectOut = {
   key: string;
   name: string;
 };
 export type TaskStatus = "todo" | "in_progress" | "done" | "cancelled";
+export type DashboardTeamOut = {
+  id: string;
+  name: string;
+  slug: string;
+};
 export type DashboardTaskOut = {
   assignee: DashboardAssigneeOut | null;
   due_date: string | null;
   id: string;
   key: string;
-  org: DashboardOrgOut;
   priority: Priority;
   project: DashboardProjectOut;
   status: TaskStatus;
+  team: DashboardTeamOut;
   title: string;
 };
 export type DashboardTaskListOut = {
   tasks: DashboardTaskOut[];
   total: number;
 };
-export type OrgWipOut = {
+export type TeamWipOut = {
   in_progress: number;
-  org: DashboardOrgOut;
+  team: DashboardTeamOut;
   wip_limit: number | null;
 };
 export type MyWorkOut = {
@@ -852,117 +846,32 @@ export type MyWorkOut = {
   in_progress: DashboardTaskListOut;
   overdue: DashboardTaskListOut;
   up_next: DashboardTaskListOut;
-  wip: OrgWipOut[];
+  wip: TeamWipOut[];
 };
 export type MemberLoadOut = {
   in_progress: number;
   open: number;
-  org: DashboardOrgOut;
   overdue: number;
+  team: DashboardTeamOut;
   user: DashboardAssigneeOut;
   wip_limit: number | null;
 };
-export type OwnedOrgsOut = {
-  orgs: DashboardOrgOut[];
+export type OwnedTeamsOut = {
   overdue: DashboardTaskListOut;
   pressing: DashboardTaskListOut;
+  teams: DashboardTeamOut[];
   workload: MemberLoadOut[];
 };
 export type DashboardGetResponse = {
   mine: MyWorkOut;
   ok?: true;
-  owned: OwnedOrgsOut | null;
-};
-export type Role = "owner" | "contributor" | "viewer";
-export type MemberOut = {
-  email: string;
-  full_name: string;
-  role: Role;
-  user_id: string;
-  wip_limit: number | null;
-};
-export type OrgsAddMemberResponse = {
-  member: MemberOut;
-  ok?: true;
-};
-export type OrgsAddMemberRequest = {
-  org_id: string;
-  role: Role;
-  user_id: string;
-};
-export type OrgsChangeMemberRoleResponse = {
-  member: MemberOut;
-  ok?: true;
-};
-export type OrgsChangeMemberRoleRequest = {
-  org_id: string;
-  role: Role;
-  user_id: string;
-};
-export type OrgOut = {
-  id: string;
-  name: string;
-  role: Role;
-  slug: string;
-};
-export type OrgsCreateResponse = {
-  ok?: true;
-  org: OrgOut;
-};
-export type OrgsCreateRequest = {
-  name: string;
-  slug: string;
-};
-export type OrgInfo = {
-  id: string;
-  name: string;
-  slug: string;
-};
-export type OrgsInfoResponse = {
-  ok?: true;
-  org: OrgInfo;
-};
-export type OrgsListResponse = {
-  ok?: true;
-  orgs: OrgOut[];
-  response_metadata: ResponseMetadata;
-};
-export type CandidateOut = {
-  email: string;
-  full_name: string;
-  user_id: string;
-};
-export type OrgsListCandidatesResponse = {
-  candidates: CandidateOut[];
-  has_more: boolean;
-  ok?: true;
-};
-export type OrgsListMembersResponse = {
-  members: MemberOut[];
-  ok?: true;
-};
-export type OrgsRemoveMemberResponse = {
-  ok?: true;
-};
-export type OrgsRemoveMemberRequest = {
-  org_id: string;
-  user_id: string;
-};
-export type OrgsSetMemberWipLimitResponse = {
-  member: MemberOut;
-  ok?: true;
-};
-export type OrgsSetMemberWipLimitRequest = {
-  org_id: string;
-  user_id: string;
-  /** The most tasks the member may have in progress at once; null for no limit. */
-  wip_limit: number | null;
+  owned: OwnedTeamsOut | null;
 };
 export type ProjectOut = {
   id: string;
   key: string;
   name: string;
-  org_id: string;
+  team_id: string;
 };
 export type ProjectsCreateResponse = {
   ok?: true;
@@ -971,14 +880,14 @@ export type ProjectsCreateResponse = {
 export type ProjectsCreateRequest = {
   key: string;
   name: string;
-  org_id: string;
+  team_id: string;
 };
 export type ProjectsDeleteResponse = {
   ok?: true;
 };
 export type ProjectsDeleteRequest = {
   key: string;
-  org_id: string;
+  team_id: string;
 };
 export type ProjectsGetResponse = {
   ok?: true;
@@ -998,7 +907,7 @@ export type ProjectsRenameResponse = {
 export type ProjectsRenameRequest = {
   key: string;
   name: string;
-  org_id: string;
+  team_id: string;
 };
 export type TagColor =
   | "gray"
@@ -1016,7 +925,7 @@ export type TagOut = {
   id: string;
   is_active: boolean;
   name: string;
-  org_id: string;
+  team_id: string;
 };
 export type TagsCreateResponse = {
   ok?: true;
@@ -1025,7 +934,7 @@ export type TagsCreateResponse = {
 export type TagsCreateRequest = {
   color: TagColor;
   name: string;
-  org_id: string;
+  team_id: string;
 };
 export type TagsDeleteResponse = {
   ok?: true;
@@ -1038,8 +947,8 @@ export type TagListItemOut = {
   id: string;
   is_active: boolean;
   name: string;
-  org_id: string;
   task_count: number;
+  team_id: string;
 };
 export type TagsListResponse = {
   has_more: boolean;
@@ -1256,6 +1165,91 @@ export type TasksUpdateRequest = {
   /** The version of the task the edit is based on. */
   version: number;
 };
+export type Role = "owner" | "contributor" | "viewer";
+export type MemberOut = {
+  email: string;
+  full_name: string;
+  role: Role;
+  user_id: string;
+  wip_limit: number | null;
+};
+export type TeamsAddMemberResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type TeamsAddMemberRequest = {
+  role: Role;
+  team_id: string;
+  user_id: string;
+};
+export type TeamsChangeMemberRoleResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type TeamsChangeMemberRoleRequest = {
+  role: Role;
+  team_id: string;
+  user_id: string;
+};
+export type TeamOut = {
+  id: string;
+  name: string;
+  role: Role;
+  slug: string;
+};
+export type TeamsCreateResponse = {
+  ok?: true;
+  team: TeamOut;
+};
+export type TeamsCreateRequest = {
+  name: string;
+  slug: string;
+};
+export type TeamInfo = {
+  id: string;
+  name: string;
+  slug: string;
+};
+export type TeamsInfoResponse = {
+  ok?: true;
+  team: TeamInfo;
+};
+export type TeamsListResponse = {
+  ok?: true;
+  response_metadata: ResponseMetadata;
+  teams: TeamOut[];
+};
+export type CandidateOut = {
+  email: string;
+  full_name: string;
+  user_id: string;
+};
+export type TeamsListCandidatesResponse = {
+  candidates: CandidateOut[];
+  has_more: boolean;
+  ok?: true;
+};
+export type TeamsListMembersResponse = {
+  members: MemberOut[];
+  ok?: true;
+};
+export type TeamsRemoveMemberResponse = {
+  ok?: true;
+};
+export type TeamsRemoveMemberRequest = {
+  team_id: string;
+  user_id: string;
+};
+export type TeamsSetMemberWipLimitResponse = {
+  member: MemberOut;
+  ok?: true;
+};
+export type TeamsSetMemberWipLimitRequest = {
+  team_id: string;
+  user_id: string;
+  /** The most tasks the member may have in progress at once; null for no limit. */
+  wip_limit: number | null;
+};
 export type UsersCreateResponse = {
   ok?: true;
   user: UserOut;
@@ -1263,16 +1257,16 @@ export type UsersCreateResponse = {
 export type UsersCreateRequest = {
   full_name: string;
 };
-export type PersonOrgOut = {
+export type PersonTeamOut = {
   name: string;
-  org_id: string;
   role: Role;
   slug: string;
+  team_id: string;
 };
 export type PersonOut = {
   email: string;
   full_name: string;
-  orgs: PersonOrgOut[];
+  teams: PersonTeamOut[];
   user_id: string;
 };
 export type UsersListResponse = {
@@ -1347,7 +1341,7 @@ export type WebhookOut = {
   events: WebhookEvent[];
   id: string;
   is_active: boolean;
-  org_id: string;
+  team_id: string;
   url: string;
 };
 export type WebhooksRegisterResponse = {
@@ -1357,7 +1351,7 @@ export type WebhooksRegisterResponse = {
 };
 export type WebhooksRegisterRequest = {
   events: WebhookEvent[];
-  org_id: string;
+  team_id: string;
   url: string;
 };
 export type LivenessResponse = {
@@ -1377,15 +1371,6 @@ export const {
   useCommentsDeleteMutation,
   useCommentsListQuery,
   useDashboardGetQuery,
-  useOrgsAddMemberMutation,
-  useOrgsChangeMemberRoleMutation,
-  useOrgsCreateMutation,
-  useOrgsInfoQuery,
-  useOrgsListQuery,
-  useOrgsListCandidatesQuery,
-  useOrgsListMembersQuery,
-  useOrgsRemoveMemberMutation,
-  useOrgsSetMemberWipLimitMutation,
   useProjectsCreateMutation,
   useProjectsDeleteMutation,
   useProjectsGetQuery,
@@ -1404,6 +1389,15 @@ export const {
   useTasksMoveMutation,
   useTasksSetTagsMutation,
   useTasksUpdateMutation,
+  useTeamsAddMemberMutation,
+  useTeamsChangeMemberRoleMutation,
+  useTeamsCreateMutation,
+  useTeamsInfoQuery,
+  useTeamsListQuery,
+  useTeamsListCandidatesQuery,
+  useTeamsListMembersQuery,
+  useTeamsRemoveMemberMutation,
+  useTeamsSetMemberWipLimitMutation,
   useUsersCreateMutation,
   useUsersListQuery,
   useUsersMeQuery,

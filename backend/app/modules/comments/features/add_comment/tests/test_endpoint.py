@@ -12,18 +12,18 @@ from tests.helpers.http import AuthedUser, register_and_login
 pytestmark = [pytest.mark.db, pytest.mark.usefixtures("purge_committed_comments")]
 
 
-async def _create_org(c: AsyncClient, user: AuthedUser) -> str:
+async def _create_team(c: AsyncClient, user: AuthedUser) -> str:
     r = await c.post(
-        "/api/orgs.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
+        "/api/teams.create", json={"name": "Acme", "slug": "acme"}, headers=user.headers
     )
     assert r.status_code == 200
-    return str(r.json()["org"]["id"])
+    return str(r.json()["team"]["id"])
 
 
-async def _create_task(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
+async def _create_task(c: AsyncClient, user: AuthedUser, team_id: str) -> str:
     project = await c.post(
         "/api/projects.create",
-        json={"org_id": org_id, "name": "Public API", "key": "API"},
+        json={"team_id": team_id, "name": "Public API", "key": "API"},
         headers=user.headers,
     )
     assert project.status_code == 200
@@ -36,9 +36,9 @@ async def _create_task(c: AsyncClient, user: AuthedUser, org_id: str) -> str:
     return str(task.json()["task"]["id"])
 
 
-async def _join(org_id: str, user: AuthedUser, role: Role) -> None:
+async def _join(team_id: str, user: AuthedUser, role: Role) -> None:
     async with get_sessionmaker()() as session:
-        await insert_membership(session, user.id, uuid.UUID(org_id), role)
+        await insert_membership(session, user.id, uuid.UUID(team_id), role)
         await commit_session(session)
 
 
@@ -60,12 +60,12 @@ async def _stored() -> list[tuple[str, str, str]]:
 @pytest.mark.parametrize("role", list(Role))
 async def test_every_member_may_comment(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, team_id)
     member = owner
     if role is not Role.OWNER:
         member = await register_and_login(db_client)
-        await _join(org_id, member, role)
+        await _join(team_id, member, role)
 
     r = await _add(db_client, member, task_id, "  Looks good  ")
 
@@ -83,7 +83,7 @@ async def test_every_member_may_comment(db_client: AsyncClient, role: Role) -> N
 @pytest.mark.parametrize("body", ["", "   ", "x" * 10_001])
 async def test_blank_or_too_long_body_is_422(db_client: AsyncClient, body: str) -> None:
     owner = await register_and_login(db_client)
-    task_id = await _create_task(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, await _create_team(db_client, owner))
 
     r = await _add(db_client, owner, task_id, body)
 
@@ -97,13 +97,13 @@ async def test_unknown_foreign_deleted_and_deleted_project_tasks_are_the_same_no
 ) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, team_id)
 
     unknown = await _add(db_client, owner, str(uuid.uuid4()))
     foreign = await _add(db_client, outsider, task_id)
     deleted = await db_client.post(
-        "/api/projects.delete", json={"org_id": org_id, "key": "API"}, headers=owner.headers
+        "/api/projects.delete", json={"team_id": team_id, "key": "API"}, headers=owner.headers
     )
     assert deleted.status_code == 200
     in_deleted_project = await _add(db_client, owner, task_id)
@@ -115,7 +115,7 @@ async def test_unknown_foreign_deleted_and_deleted_project_tasks_are_the_same_no
 
 async def test_deleted_task_is_not_found(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    task_id = await _create_task(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, await _create_team(db_client, owner))
     deleted = await db_client.post(
         "/api/tasks.delete", json={"task_id": task_id}, headers=owner.headers
     )
@@ -129,7 +129,7 @@ async def test_deleted_task_is_not_found(db_client: AsyncClient) -> None:
 
 async def test_unknown_argument_is_422(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    task_id = await _create_task(db_client, owner, await _create_org(db_client, owner))
+    task_id = await _create_task(db_client, owner, await _create_team(db_client, owner))
 
     r = await db_client.post(
         "/api/comments.add",
@@ -159,10 +159,10 @@ async def test_get_is_not_allowed(db_client: AsyncClient) -> None:
 
 async def test_adding_queues_a_comment_created_delivery(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, team_id)
     async with get_sessionmaker()() as session:
-        await insert_webhook(session, uuid.UUID(org_id), ["comment.created"])
+        await insert_webhook(session, uuid.UUID(team_id), ["comment.created"])
         await commit_session(session)
 
     r = await _add(db_client, owner, task_id, "Looks good")
@@ -182,8 +182,8 @@ async def test_adding_queues_a_comment_created_delivery(db_client: AsyncClient) 
 async def test_adding_is_audited_and_refusals_leave_no_entry(db_client: AsyncClient) -> None:
     owner = await register_and_login(db_client)
     outsider = await register_and_login(db_client)
-    org_id = await _create_org(db_client, owner)
-    task_id = await _create_task(db_client, owner, org_id)
+    team_id = await _create_team(db_client, owner)
+    task_id = await _create_task(db_client, owner, team_id)
 
     refused = await _add(db_client, outsider, task_id)
     added = await _add(db_client, owner, task_id, "Looks good")
@@ -194,9 +194,9 @@ async def test_adding_is_audited_and_refusals_leave_no_entry(db_client: AsyncCli
             await session.execute(
                 text(
                     "SELECT action, actor_id, entity_id, changes FROM audit_log"
-                    " WHERE org_id = :o AND entity_type = 'comment'"
+                    " WHERE team_id = :o AND entity_type = 'comment'"
                 ),
-                {"o": org_id},
+                {"o": team_id},
             )
         ).all()
     assert [(a, str(actor), str(e), ch) for a, actor, e, ch in rows] == [

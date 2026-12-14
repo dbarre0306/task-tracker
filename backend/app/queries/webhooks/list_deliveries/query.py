@@ -25,9 +25,9 @@ class SqlDeliveriesQuery:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def webhook_org(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
+    async def webhook_team(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
         # Deliberately no `webhooks.c.deleted_at` filter: a deleted webhook's log stays readable.
-        stmt = select(webhooks.c.org_id).where(webhooks.c.id == webhook_id)
+        stmt = select(webhooks.c.team_id).where(webhooks.c.id == webhook_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_webhook(

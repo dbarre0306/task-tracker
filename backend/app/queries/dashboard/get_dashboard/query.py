@@ -1,7 +1,7 @@
-"""Read side of the dashboard: open tasks across the orgs a user is in.
+"""Read side of the dashboard: open tasks across the teams a user is in.
 
 Core selects on a `Table` bypass the ORM soft-delete listener, so deleted tasks and projects are
-filtered here by hand. Organizations and memberships are never soft-deleted.
+filtered here by hand. Teams and memberships are never soft-deleted.
 """
 
 import uuid
@@ -11,10 +11,10 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.orgs.persistence.tables import memberships, organizations
 from app.modules.projects.persistence.tables import projects
 from app.modules.tasks.domain.task import Priority, TaskStatus
 from app.modules.tasks.persistence.tables import tasks
+from app.modules.teams.persistence.tables import memberships, teams
 from app.modules.users.persistence.tables import users
 from app.queries.dashboard.get_dashboard.model import (
     OPEN_STATUSES,
@@ -23,11 +23,11 @@ from app.queries.dashboard.get_dashboard.model import (
     DueDay,
     MemberLoad,
     MyWork,
-    OrgRef,
-    OrgWip,
-    OwnedOrgs,
+    OwnedTeams,
     Scope,
     TaskList,
+    TeamRef,
+    TeamWip,
 )
 from app.shared.domain.permissions import Role
 
@@ -36,11 +36,13 @@ PRIORITY_RANK = case({p.value: rank for rank, p in enumerate(Priority)}, value=t
 OPEN = [s.value for s in OPEN_STATUSES]
 
 
-def orgs_of(user_id: uuid.UUID, scope: Scope, roles: Collection[Role] | None = None) -> Select[Any]:
-    """The ids of the orgs in `scope` the user is in (with one of `roles`, when given)."""
-    stmt = select(memberships.c.org_id).where(memberships.c.user_id == user_id)
-    if scope.org_id is not None:
-        stmt = stmt.where(memberships.c.org_id == scope.org_id)
+def teams_of(
+    user_id: uuid.UUID, scope: Scope, roles: Collection[Role] | None = None
+) -> Select[Any]:
+    """The ids of the teams in `scope` the user is in (with one of `roles`, when given)."""
+    stmt = select(memberships.c.team_id).where(memberships.c.user_id == user_id)
+    if scope.team_id is not None:
+        stmt = stmt.where(memberships.c.team_id == scope.team_id)
     if roles is not None:
         stmt = stmt.where(memberships.c.role.in_([r.value for r in roles]))
     return stmt
@@ -69,8 +71,8 @@ def is_due_this_week_or_earlier(scope: Scope) -> ColumnElement[bool]:
     return func.coalesce(tasks.c.due_date <= scope.due_soon_until, False)
 
 
-def open_tasks_in(org_ids: Select[Any]) -> Select[Any]:
-    """Open tasks of live projects in the given orgs, each with its project, org and assignee,
+def open_tasks_in(team_ids: Select[Any]) -> Select[Any]:
+    """Open tasks of live projects in the given teams, each with its project, team and assignee,
     and `total`: how many match before any limit."""
     return (
         select(
@@ -82,19 +84,19 @@ def open_tasks_in(org_ids: Select[Any]) -> Select[Any]:
             tasks.c.due_date,
             projects.c.key.label("project_key"),
             projects.c.name.label("project_name"),
-            organizations.c.id.label("org_id"),
-            organizations.c.name.label("org_name"),
-            organizations.c.slug.label("org_slug"),
+            teams.c.id.label("team_id"),
+            teams.c.name.label("team_name"),
+            teams.c.slug.label("team_slug"),
             tasks.c.assignee_id,
             users.c.full_name.label("assignee_name"),
             func.count().over().label("total"),
         )
         .select_from(
             tasks.join(projects, projects.c.id == tasks.c.project_id)
-            .join(organizations, organizations.c.id == projects.c.org_id)
+            .join(teams, teams.c.id == projects.c.team_id)
             .outerjoin(users, users.c.id == tasks.c.assignee_id)
         )
-        .where(is_live_open_task(), projects.c.org_id.in_(org_ids))
+        .where(is_live_open_task(), projects.c.team_id.in_(team_ids))
     )
 
 
@@ -109,7 +111,7 @@ class SqlDashboardQuery:
         self._session = session
 
     async def my_work(self, user_id: uuid.UUID, scope: Scope) -> MyWork:
-        mine = open_tasks_in(orgs_of(user_id, scope)).where(tasks.c.assignee_id == user_id)
+        mine = open_tasks_in(teams_of(user_id, scope)).where(tasks.c.assignee_id == user_id)
         later = ~is_due_this_week_or_earlier(scope)
         return MyWork(
             overdue=await self._list(mine.where(is_overdue(scope)), BY_DUE_DATE, scope),
@@ -126,22 +128,22 @@ class SqlDashboardQuery:
             due_days=await self._due_days(user_id, scope),
         )
 
-    async def owned_orgs(
+    async def owned_teams(
         self, user_id: uuid.UUID, scope: Scope, roles: frozenset[Role]
-    ) -> OwnedOrgs | None:
-        owned = orgs_of(user_id, scope, roles)
+    ) -> OwnedTeams | None:
+        owned = teams_of(user_id, scope, roles)
         stmt = (
-            select(organizations.c.id, organizations.c.name, organizations.c.slug)
-            .where(organizations.c.id.in_(owned))
-            .order_by(func.lower(organizations.c.name), organizations.c.id)
+            select(teams.c.id, teams.c.name, teams.c.slug)
+            .where(teams.c.id.in_(owned))
+            .order_by(func.lower(teams.c.name), teams.c.id)
         )
-        orgs = [OrgRef(r.id, r.name, r.slug) for r in (await self._session.execute(stmt)).all()]
-        if not orgs:
+        refs = [TeamRef(r.id, r.name, r.slug) for r in (await self._session.execute(stmt)).all()]
+        if not refs:
             return None
         everyone = open_tasks_in(owned)
         pressing = tasks.c.priority.in_([p.value for p in PRESSING_PRIORITIES])
-        return OwnedOrgs(
-            orgs=orgs,
+        return OwnedTeams(
+            teams=refs,
             overdue=await self._list(everyone.where(is_overdue(scope)), BY_DUE_DATE, scope),
             pressing=await self._list(everyone.where(pressing), UNASSIGNED_FIRST, scope),
             workload=await self._workload(owned, scope),
@@ -161,9 +163,9 @@ class SqlDashboardQuery:
                 r.due_date,
                 r.project_key,
                 r.project_name,
-                r.org_id,
-                r.org_name,
-                r.org_slug,
+                r.team_id,
+                r.team_name,
+                r.team_slug,
                 r.assignee_id,
                 r.assignee_name,
             )
@@ -171,14 +173,14 @@ class SqlDashboardQuery:
         ]
         return TaskList(found, rows[0].total if rows else 0)
 
-    async def _wip(self, user_id: uuid.UUID, scope: Scope) -> list[OrgWip]:
-        """The user's in-progress count in each of their orgs in scope, with their limit."""
+    async def _wip(self, user_id: uuid.UUID, scope: Scope) -> list[TeamWip]:
+        """The user's in-progress count in each of their teams in scope, with their limit."""
         in_progress = (
             select(func.count())
             .select_from(tasks.join(projects, projects.c.id == tasks.c.project_id))
             .where(
                 is_live_open_task(),
-                projects.c.org_id == memberships.c.org_id,
+                projects.c.team_id == memberships.c.team_id,
                 tasks.c.assignee_id == user_id,
                 tasks.c.status == TaskStatus.IN_PROGRESS.value,
             )
@@ -186,21 +188,19 @@ class SqlDashboardQuery:
         )
         stmt = (
             select(
-                organizations.c.id,
-                organizations.c.name,
-                organizations.c.slug,
+                teams.c.id,
+                teams.c.name,
+                teams.c.slug,
                 in_progress.label("in_progress"),
                 memberships.c.wip_limit,
             )
-            .select_from(
-                memberships.join(organizations, organizations.c.id == memberships.c.org_id)
-            )
-            .where(memberships.c.org_id.in_(orgs_of(user_id, scope)))
+            .select_from(memberships.join(teams, teams.c.id == memberships.c.team_id))
+            .where(memberships.c.team_id.in_(teams_of(user_id, scope)))
             .where(memberships.c.user_id == user_id)
-            .order_by(func.lower(organizations.c.name), organizations.c.id)
+            .order_by(func.lower(teams.c.name), teams.c.id)
         )
         return [
-            OrgWip(r.id, r.name, r.slug, r.in_progress, r.wip_limit)
+            TeamWip(r.id, r.name, r.slug, r.in_progress, r.wip_limit)
             for r in (await self._session.execute(stmt)).all()
         ]
 
@@ -211,7 +211,7 @@ class SqlDashboardQuery:
             .select_from(tasks.join(projects, projects.c.id == tasks.c.project_id))
             .where(
                 is_live_open_task(),
-                projects.c.org_id.in_(orgs_of(user_id, scope)),
+                projects.c.team_id.in_(teams_of(user_id, scope)),
                 tasks.c.assignee_id == user_id,
                 tasks.c.due_date.between(scope.today, scope.strip_until),
             )
@@ -221,12 +221,12 @@ class SqlDashboardQuery:
         return [DueDay(r.due_date, r.due) for r in (await self._session.execute(stmt)).all()]
 
     async def _workload(self, owned: Select[Any], scope: Scope) -> list[MemberLoad]:
-        """Each active member of the owned orgs with their open, in-progress and overdue
-        counts there, the busiest first within each org."""
+        """Each active member of the owned teams with their open, in-progress and overdue
+        counts there, the busiest first within each team."""
         counts = (
             select(
                 tasks.c.assignee_id,
-                projects.c.org_id,
+                projects.c.team_id,
                 func.count().label("open"),
                 func.count()
                 .filter(tasks.c.status == TaskStatus.IN_PROGRESS.value)
@@ -234,8 +234,8 @@ class SqlDashboardQuery:
                 func.count().filter(is_overdue(scope)).label("overdue"),
             )
             .select_from(tasks.join(projects, projects.c.id == tasks.c.project_id))
-            .where(is_live_open_task(), projects.c.org_id.in_(owned))
-            .group_by(tasks.c.assignee_id, projects.c.org_id)
+            .where(is_live_open_task(), projects.c.team_id.in_(owned))
+            .group_by(tasks.c.assignee_id, projects.c.team_id)
             .subquery()
         )
         open_ = func.coalesce(counts.c.open, 0)
@@ -243,9 +243,9 @@ class SqlDashboardQuery:
         overdue = func.coalesce(counts.c.overdue, 0)
         stmt = (
             select(
-                organizations.c.id.label("org_id"),
-                organizations.c.name.label("org_name"),
-                organizations.c.slug.label("org_slug"),
+                teams.c.id.label("team_id"),
+                teams.c.name.label("team_name"),
+                teams.c.slug.label("team_slug"),
                 users.c.id.label("user_id"),
                 users.c.full_name,
                 open_.label("open"),
@@ -254,20 +254,20 @@ class SqlDashboardQuery:
                 memberships.c.wip_limit,
             )
             .select_from(
-                memberships.join(organizations, organizations.c.id == memberships.c.org_id)
+                memberships.join(teams, teams.c.id == memberships.c.team_id)
                 .join(users, users.c.id == memberships.c.user_id)
                 .outerjoin(
                     counts,
                     and_(
                         counts.c.assignee_id == memberships.c.user_id,
-                        counts.c.org_id == memberships.c.org_id,
+                        counts.c.team_id == memberships.c.team_id,
                     ),
                 )
             )
-            .where(memberships.c.org_id.in_(owned), users.c.is_active.is_(True))
+            .where(memberships.c.team_id.in_(owned), users.c.is_active.is_(True))
             .order_by(
-                func.lower(organizations.c.name),
-                organizations.c.id,
+                func.lower(teams.c.name),
+                teams.c.id,
                 overdue.desc(),
                 in_progress.desc(),
                 open_.desc(),
@@ -277,9 +277,9 @@ class SqlDashboardQuery:
         )
         return [
             MemberLoad(
-                r.org_id,
-                r.org_name,
-                r.org_slug,
+                r.team_id,
+                r.team_name,
+                r.team_slug,
                 r.user_id,
                 r.full_name,
                 r.open,

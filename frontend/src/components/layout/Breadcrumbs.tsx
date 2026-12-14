@@ -10,26 +10,26 @@ interface Crumb {
   to?: string
 }
 
-/** The trail from the org down to the current page, built from the address. */
+/** The trail from the team down to the current page, built from the address. */
 function crumbsFor(pathname: string, place: ReturnType<typeof useCurrentPlace>): Crumb[] {
-  const { org, project } = place
+  const { team, project } = place
   // A task opened from the dashboard is a sheet over it.
   if (pathname === '/' || pathname.startsWith('/tasks/')) return [{ label: 'Dashboard', to: '/' }]
   if (pathname === '/people') return [{ label: 'People', to: '/people' }]
-  if (!org) return []
-  const orgPath = `/orgs/${org.slug}`
-  const rest = pathname.slice(orgPath.length).split('/').filter(Boolean)
-  // An org has no page of its own: its crumb opens its projects.
-  const crumbs: Crumb[] = [{ label: org.name, to: `${orgPath}/projects` }]
-  if (rest[0] === 'tags') crumbs.push({ label: 'Tags', to: `${orgPath}/tags` })
-  if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${orgPath}/members` })
-  if (rest[0] === 'webhooks') crumbs.push({ label: 'Webhooks', to: `${orgPath}/webhooks` })
-  if (rest[0] === 'audit-log') crumbs.push({ label: 'Audit log', to: `${orgPath}/audit-log` })
+  if (!team) return []
+  const teamPath = `/teams/${team.slug}`
+  const rest = pathname.slice(teamPath.length).split('/').filter(Boolean)
+  // A team has no page of its own: its crumb opens its projects.
+  const crumbs: Crumb[] = [{ label: team.name, to: `${teamPath}/projects` }]
+  if (rest[0] === 'tags') crumbs.push({ label: 'Tags', to: `${teamPath}/tags` })
+  if (rest[0] === 'members') crumbs.push({ label: 'Members', to: `${teamPath}/members` })
+  if (rest[0] === 'webhooks') crumbs.push({ label: 'Webhooks', to: `${teamPath}/webhooks` })
+  if (rest[0] === 'audit-log') crumbs.push({ label: 'Audit log', to: `${teamPath}/audit-log` })
   if (rest[0] === 'projects') {
-    crumbs.push({ label: 'Projects', to: `${orgPath}/projects` })
+    crumbs.push({ label: 'Projects', to: `${teamPath}/projects` })
     // A project is its task list, so its crumb is the last one (an open task is a sheet).
     if (project)
-      crumbs.push({ label: project.name, to: `${orgPath}/projects/${project.key}/tasks` })
+      crumbs.push({ label: project.name, to: `${teamPath}/projects/${project.key}/tasks` })
   }
   return crumbs
 }

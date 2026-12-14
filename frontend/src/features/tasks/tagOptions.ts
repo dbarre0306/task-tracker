@@ -1,6 +1,6 @@
 import type { TaskTagOut } from '@/api/generated'
 
-/** The tags the picker offers: the org's active ones that match, plus the task's own (even
+/** The tags the picker offers: the team's active ones that match, plus the task's own (even
  * inactive ones, so they can be removed), by name. */
 export function pickerOptions(
   active: TaskTagOut[],

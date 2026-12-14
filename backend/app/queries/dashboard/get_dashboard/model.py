@@ -21,7 +21,7 @@ OPEN_STATUSES = frozenset(s for s in TaskStatus if not s.is_finished)
 
 
 def roles_that_can(action: Action) -> frozenset[Role]:
-    """The roles allowed `action`: the owner sections cover the orgs where the user has one."""
+    """The roles allowed `action`: the owner sections cover the teams where the user has one."""
     return frozenset(role for role in Role if role.can(action))
 
 
@@ -31,8 +31,8 @@ class Scope:
 
     today: date
     """The caller's own date (sent by the browser), so "overdue" matches their calendar."""
-    org_id: uuid.UUID | None
-    """Only this org (one the user is in); None for every org they are in."""
+    team_id: uuid.UUID | None
+    """Only this team (one the user is in); None for every team they are in."""
     limit: int
     """How many tasks each list sends; its `total` counts them all."""
 
@@ -57,9 +57,9 @@ class DashboardTask:
     due_date: date | None
     project_key: str
     project_name: str
-    org_id: uuid.UUID
-    org_name: str
-    org_slug: str
+    team_id: uuid.UUID
+    team_name: str
+    team_slug: str
     assignee_id: uuid.UUID | None
     assignee_name: str | None
 
@@ -73,12 +73,12 @@ class TaskList:
 
 
 @dataclass(frozen=True)
-class OrgWip:
-    """The user's work in progress in one org, against their limit there."""
+class TeamWip:
+    """The user's work in progress in one team, against their limit there."""
 
-    org_id: uuid.UUID
-    org_name: str
-    org_slug: str
+    team_id: uuid.UUID
+    team_name: str
+    team_slug: str
     in_progress: int
     wip_limit: int | None
     """None: no limit."""
@@ -103,13 +103,13 @@ class MyWork:
     """In progress, and not due this week or earlier (those are in the lists above)."""
     up_next: TaskList
     """To do, and not due this week or earlier."""
-    wip: list[OrgWip]
+    wip: list[TeamWip]
     due_days: list[DueDay]
     """Days of the strip with at least one task due, in date order."""
 
 
 @dataclass(frozen=True)
-class OrgRef:
+class TeamRef:
     id: uuid.UUID
     name: str
     slug: str
@@ -117,11 +117,11 @@ class OrgRef:
 
 @dataclass(frozen=True)
 class MemberLoad:
-    """One member's open tasks in one org."""
+    """One member's open tasks in one team."""
 
-    org_id: uuid.UUID
-    org_name: str
-    org_slug: str
+    team_id: uuid.UUID
+    team_name: str
+    team_slug: str
     user_id: uuid.UUID
     name: str
     open: int
@@ -131,10 +131,10 @@ class MemberLoad:
 
 
 @dataclass(frozen=True)
-class OwnedOrgs:
-    """Every member's open tasks in the orgs the user runs."""
+class OwnedTeams:
+    """Every member's open tasks in the teams the user runs."""
 
-    orgs: list[OrgRef]
+    teams: list[TeamRef]
     overdue: TaskList
     pressing: TaskList
     """Urgent and high priority, unassigned ones first."""
@@ -143,12 +143,12 @@ class OwnedOrgs:
 
 class DashboardQuery(Protocol):
     async def my_work(self, user_id: uuid.UUID, scope: Scope) -> MyWork:
-        """The user's open tasks in live projects of the orgs in `scope` they are in."""
+        """The user's open tasks in live projects of the teams in `scope` they are in."""
         ...
 
-    async def owned_orgs(
+    async def owned_teams(
         self, user_id: uuid.UUID, scope: Scope, roles: frozenset[Role]
-    ) -> OwnedOrgs | None:
-        """Everyone's open tasks in the orgs in `scope` where the user has one of `roles`;
+    ) -> OwnedTeams | None:
+        """Everyone's open tasks in the teams in `scope` where the user has one of `roles`;
         None when there are none."""
         ...

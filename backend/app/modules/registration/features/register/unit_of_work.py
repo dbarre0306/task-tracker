@@ -3,14 +3,14 @@ import uuid
 from app.modules.auth.features.create_password_credential.local_endpoint import (
     create_password_credentials,
 )
-from app.modules.orgs.features.add_member.local_endpoint import add_member
-from app.modules.orgs.features.create_org.local_endpoint import create_org
 from app.modules.projects.features.create_project.local_endpoint import create_project
 from app.modules.registration.domain.sample_workspace import PlannedTask
 from app.modules.tasks.features.create_sample_tasks.local_endpoint import (
     SampleTaskDTO,
     create_sample_tasks,
 )
+from app.modules.teams.features.add_member.local_endpoint import add_member
+from app.modules.teams.features.create_team.local_endpoint import create_team
 from app.modules.users.features.create_user.local_endpoint import create_user
 from app.modules.users.features.get_user_by_email.local_endpoint import (
     UserDTO,
@@ -41,18 +41,18 @@ class RegisterUnitOfWork(UnitOfWork):
     ) -> None:
         await create_password_credentials(self, logins, password)
 
-    async def create_org(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
-        return await create_org(self, owner_id, name, slug)
+    async def create_team(self, owner_id: uuid.UUID, name: str, slug: str) -> uuid.UUID:
+        return await create_team(self, owner_id, name, slug)
 
     async def add_member(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, user_id: uuid.UUID, role: Role
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, user_id: uuid.UUID, role: Role
     ) -> None:
-        await add_member(self, actor_id, org_id, user_id, role)
+        await add_member(self, actor_id, team_id, user_id, role)
 
     async def create_project(
-        self, actor_id: uuid.UUID, org_id: uuid.UUID, name: str, key: str
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, name: str, key: str
     ) -> uuid.UUID:
-        return await create_project(self, actor_id, org_id, name, key)
+        return await create_project(self, actor_id, team_id, name, key)
 
     async def create_sample_tasks(
         self, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[PlannedTask]

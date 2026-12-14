@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { useOrgsListMembersQuery, useTasksUpdateMutation } from '@/api/enhanced'
+import { useTeamsListMembersQuery, useTasksUpdateMutation } from '@/api/enhanced'
 import { apiError, apiFieldErrors } from '@/api/errors'
 import type { TaskDetailOut } from '@/api/generated'
 import { ErrorNote } from '@/components/ErrorNote'
@@ -25,7 +25,7 @@ function describedBy(...ids: (string | false | null | undefined)[]): string | un
 interface Props {
   /** The task as it was when the user started editing; its version guards the save. */
   task: TaskDetailOut
-  orgId: string
+  teamId: string
   /** Fetches the task as it now is, after someone else changed it. */
   reload: () => Promise<TaskDetailOut>
   /** Leaves edit mode: after a save, a cancel or discarding the user's changes. */
@@ -38,9 +38,9 @@ interface Conflict {
   mine: EditTaskValues
 }
 
-export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
+export function EditTaskForm({ task, teamId, reload, onDone }: Props) {
   const [updateTask, { isLoading }] = useTasksUpdateMutation()
-  const { data: membersData } = useOrgsListMembersQuery({ orgId })
+  const { data: membersData } = useTeamsListMembersQuery({ teamId })
   const [formError, setFormError] = useState<string | null>(null)
   // Why the server would not put the task in progress; shown under Status and Assignee.
   const [wipError, setWipError] = useState<string | null>(null)
@@ -52,7 +52,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
   const { errors } = formState
   const members = membersData?.members ?? []
   const assignees = members.filter((m) => m.role !== 'viewer')
-  // The current assignee stays selectable even if they are now a viewer or have left the org.
+  // The current assignee stays selectable even if they are now a viewer or have left the team.
   const keptAssignee =
     task.assignee && !assignees.some((m) => m.user_id === task.assignee?.id) ? task.assignee : null
   const nameOf = (userId: string) =>
@@ -98,7 +98,7 @@ export function EditTaskForm({ task, orgId, reload, onDone }: Props) {
       // The form stays open with the edit, so it can be saved once the assignee has room.
       setWipError(overLimit)
     } else if (code === 'invalid_assignee') {
-      setError('assigneeId', { message: 'Choose a contributor or owner of this organization.' })
+      setError('assigneeId', { message: 'Choose a contributor or owner of this team.' })
     } else if (status === 404) {
       setFormError('This task no longer exists.')
     } else if (status === 403) {

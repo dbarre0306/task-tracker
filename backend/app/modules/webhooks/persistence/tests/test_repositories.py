@@ -9,7 +9,7 @@ from app.modules.webhooks.persistence.repositories import (
     SqlDeliveryRepository,
     SqlWebhookRepository,
 )
-from tests.helpers.db import insert_organization, insert_webhook
+from tests.helpers.db import insert_team, insert_webhook
 
 pytestmark = pytest.mark.db
 
@@ -23,9 +23,9 @@ async def _states(session: AsyncSession) -> dict[str, tuple[DeliveryStatus, str 
 async def test_cancel_pending_leaves_in_flight_and_finished_rows_alone(
     db_session: AsyncSession,
 ) -> None:
-    org = await insert_organization(db_session)
-    hook = await insert_webhook(db_session, org.id, ["task.created"])
-    other = await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    hook = await insert_webhook(db_session, team.id, ["task.created"])
+    other = await insert_webhook(db_session, team.id, ["task.created"])
     for status in DeliveryStatus:
         db_session.add(WebhookDelivery(hook.id, "task.created", {"was": status.value}, status))
     db_session.add(WebhookDelivery(other.id, "task.created", {"was": "other"}))
@@ -45,10 +45,10 @@ async def test_cancel_pending_leaves_in_flight_and_finished_rows_alone(
 
 
 async def test_get_finds_a_live_webhook_but_not_a_deleted_one(db_session: AsyncSession) -> None:
-    org = await insert_organization(db_session)
-    live = await insert_webhook(db_session, org.id, ["task.created"])
+    team = await insert_team(db_session)
+    live = await insert_webhook(db_session, team.id, ["task.created"])
     gone = await insert_webhook(
-        db_session, org.id, ["task.created"], deleted_at=datetime(2026, 12, 12, tzinfo=UTC)
+        db_session, team.id, ["task.created"], deleted_at=datetime(2026, 12, 12, tzinfo=UTC)
     )
     repo = SqlWebhookRepository(db_session)
 

@@ -23,8 +23,8 @@ class DeliveryItem:
 
 
 class DeliveriesQuery(Protocol):
-    async def webhook_org(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
-        """The webhook's org, deleted webhooks included (their history stays readable), or
+    async def webhook_team(self, webhook_id: uuid.UUID) -> uuid.UUID | None:
+        """The webhook's team, deleted webhooks included (their history stays readable), or
         None for an unknown id."""
         ...
 

@@ -15,7 +15,7 @@ def should_auto_disable(consecutive_failures: int) -> bool:
 class Webhook:
     def __init__(
         self,
-        org_id: uuid.UUID,
+        team_id: uuid.UUID,
         url: str,
         secret: str,
         events: list[str],
@@ -29,7 +29,7 @@ class Webhook:
         consecutive_failures: int = 0,
     ) -> None:
         self.id = id if id is not None else uuid.uuid4()
-        self.org_id = org_id
+        self.team_id = team_id
         self.url = url
         self.secret = secret
         self.events = events

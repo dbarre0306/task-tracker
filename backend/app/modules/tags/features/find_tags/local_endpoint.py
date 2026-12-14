@@ -10,12 +10,12 @@ __all__ = ["TagDTO", "find_tags"]
 
 
 async def find_tags(
-    uow: UnitOfWork, org_id: uuid.UUID, tag_ids: Collection[uuid.UUID]
+    uow: UnitOfWork, team_id: uuid.UUID, tag_ids: Collection[uuid.UUID]
 ) -> list[TagDTO]:
     """Call from another module with the caller's unit of work; never commits.
 
-    Those of `tag_ids` that are tags of the org, active or not; ids of no tag or of another org's
+    Those of `tag_ids` that are tags of the team, active or not; ids of no tag or of another team's
     tag are left out, so the caller can tell which ones it may not use.
     """
-    tags = await handle(FindTags(org_id, frozenset(tag_ids)), uow.derive(FindTagsUnitOfWork))
+    tags = await handle(FindTags(team_id, frozenset(tag_ids)), uow.derive(FindTagsUnitOfWork))
     return [TagDTO.model_validate(t) for t in tags]

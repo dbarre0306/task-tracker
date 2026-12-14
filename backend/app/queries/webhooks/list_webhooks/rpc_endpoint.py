@@ -22,7 +22,7 @@ async def webhooks_list(
     uow: ListWebhooksUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> WebhooksListResponse:
-    page = await handler.handle(handler.ListWebhooks(params.org_id, params.limit), actor, uow)
+    page = await handler.handle(handler.ListWebhooks(params.team_id, params.limit), actor, uow)
     return WebhooksListResponse(
         webhooks=[
             WebhookListItemOut.model_validate(h, from_attributes=True) for h in page.webhooks

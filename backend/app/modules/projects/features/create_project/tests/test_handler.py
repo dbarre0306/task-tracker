@@ -32,18 +32,18 @@ class FakeAudit:
         self.entries.append(entry)
 
 
-async def test_creates_the_project_in_the_org() -> None:
-    org_id = uuid.uuid4()
+async def test_creates_the_project_in_the_team() -> None:
+    team_id = uuid.uuid4()
     projects, audit, actor = FakeProjects(), FakeAudit(), Actor(uuid.uuid4())
     uow = fake_uow(CreateProjectUnitOfWork, projects=projects, record_entry=audit)
 
-    project = await handler.handle(CreateProject(org_id, "Public API", "API"), actor, uow)
+    project = await handler.handle(CreateProject(team_id, "Public API", "API"), actor, uow)
 
     assert projects.added == [project]
-    assert (project.org_id, project.key, project.name) == (org_id, "API", "Public API")
+    assert (project.team_id, project.key, project.name) == (team_id, "API", "Public API")
     assert audit.entries == [
         {
-            "org_id": org_id,
+            "team_id": team_id,
             "actor_id": actor.user_id,
             "action": "project.created",
             "entity_type": "project",
@@ -61,11 +61,11 @@ def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_denied_actor_is_rejected_before_anything_else(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
+    team_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
     spy = stub_authorize(monkeypatch, PermissionDenied())
     uow = fake_uow(CreateProjectUnitOfWork)  # no fakes: any repository access would fail
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(CreateProject(org_id, "Api", "API"), actor, uow)
+        await handler.handle(CreateProject(team_id, "Api", "API"), actor, uow)
 
-    assert spy.calls == [(actor, Action.PROJECT_WRITE, org_id)]
+    assert spy.calls == [(actor, Action.PROJECT_WRITE, team_id)]

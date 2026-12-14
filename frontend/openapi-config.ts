@@ -1,7 +1,7 @@
 import type { ConfigFile } from '@rtk-query/codegen-openapi'
 
 // GET methods are queries by verb. The remaining POST read methods would codegen as mutations,
-// so they are marked as queries by operation id (tasksList, orgsInfo, tasksLookupByKey, ...).
+// so they are marked as queries by operation id (tasksList, teamsInfo, tasksLookupByKey, ...).
 const config: ConfigFile = {
   schemaFile: '../backend/openapi.json',
   apiFile: './src/api/baseApi.ts',

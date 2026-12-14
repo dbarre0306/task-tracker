@@ -16,7 +16,7 @@ const api = {
   id: '00000000-0000-4000-8000-000000000101',
   key: 'API',
   name: 'Public API',
-  org_id: acme.id,
+  team_id: acme.id,
 }
 const web = { ...api, id: '00000000-0000-4000-8000-000000000102', key: 'WEB', name: 'Website' }
 
@@ -36,21 +36,21 @@ const sized = (all: unknown[], perPage: number, limits: string[] = []) =>
     })
   })
 
-const orgs = (list: unknown[]) =>
-  http.get('/api/orgs.list', () =>
-    HttpResponse.json({ ok: true, orgs: list, response_metadata: {} }),
+const teams = (list: unknown[]) =>
+  http.get('/api/teams.list', () =>
+    HttpResponse.json({ ok: true, teams: list, response_metadata: {} }),
   )
 
 describe('ProjectsPage', () => {
-  it('lists the projects of the org with their key and name', async () => {
+  it('lists the projects of the team with their key and name', async () => {
     server.use(
-      orgs([acme]),
+      teams([acme]),
       http.get('/api/projects.list', ({ request }) => {
-        expect(new URL(request.url).searchParams.get('org_id')).toBe(acme.id)
+        expect(new URL(request.url).searchParams.get('team_id')).toBe(acme.id)
         return HttpResponse.json({ ok: true, projects: [api, web], has_more: false })
       }),
     )
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
 
     expect(await screen.findByRole('heading', { name: /projects/i })).toBeInTheDocument()
     const table = await screen.findByRole('table')
@@ -66,45 +66,45 @@ describe('ProjectsPage', () => {
 
   it("opens a project's task list from its key", async () => {
     server.use(
-      orgs([acme]),
+      teams([acme]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
       http.get('/api/projects.get', () => HttpResponse.json({ ok: true, project: api })),
-      http.get('/api/orgs.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
+      http.get('/api/teams.listMembers', () => HttpResponse.json({ ok: true, members: [] })),
       http.get('/api/tasks.list', () =>
         HttpResponse.json({ ok: true, tasks: [], has_more: false }),
       ),
     )
-    const { router } = renderApp(['/orgs/acme/projects'])
+    const { router } = renderApp(['/teams/acme/projects'])
     const u = userEvent.setup()
     await u.click(await screen.findByRole('link', { name: 'API' }))
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/orgs/acme/projects/API/tasks'),
+      expect(router.state.location.pathname).toBe('/teams/acme/projects/API/tasks'),
     )
     expect(await screen.findByRole('heading', { name: 'Public API' })).toBeInTheDocument()
   })
 
-  it('says so when the org has no projects', async () => {
+  it('says so when the team has no projects', async () => {
     server.use(
-      orgs([acme]),
+      teams([acme]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [], has_more: false }),
       ),
     )
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument()
   })
 
-  it('shows not-found for an org the user does not belong to', async () => {
-    server.use(orgs([acme]))
-    renderApp(['/orgs/nope/projects'])
+  it('shows not-found for a team the user does not belong to', async () => {
+    server.use(teams([acme]))
+    renderApp(['/teams/nope/projects'])
     expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   })
 
   it('shows an error when the projects cannot be loaded', async () => {
     server.use(
-      orgs([acme]),
+      teams([acme]),
       http.get('/api/projects.list', () =>
         HttpResponse.json(
           { ok: false, error: 'internal_error', message: 'boom', details: {} },
@@ -112,14 +112,14 @@ describe('ProjectsPage', () => {
         ),
       ),
     )
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load projects/i)
   })
 
   it('adds a newly created project to the list', async () => {
     let projects = [api]
     server.use(
-      orgs([{ ...acme, role: 'contributor' }]),
+      teams([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
@@ -129,7 +129,7 @@ describe('ProjectsPage', () => {
       }),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
 
     await u.click(await screen.findByRole('button', { name: /create project/i }))
     await u.type(await screen.findByLabelText('Name'), 'Website')
@@ -142,12 +142,12 @@ describe('ProjectsPage', () => {
 
   it.each(['contributor', 'owner'])('offers %ss the create button', async (role) => {
     server.use(
-      orgs([{ ...acme, role }]),
+      teams([{ ...acme, role }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [], has_more: false }),
       ),
     )
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     expect(await screen.findByRole('button', { name: /create project/i })).toBeInTheDocument()
   })
 
@@ -155,7 +155,7 @@ describe('ProjectsPage', () => {
     let projects = [api, web]
     let body: unknown
     server.use(
-      orgs([{ ...acme, role: 'contributor' }]),
+      teams([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
@@ -167,7 +167,7 @@ describe('ProjectsPage', () => {
       }),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
 
     await u.click(await screen.findByRole('button', { name: 'Rename Website' }))
     const field = await screen.findByLabelText('Name')
@@ -179,19 +179,19 @@ describe('ProjectsPage', () => {
     const row = await screen.findByRole('row', { name: /Marketing site/ })
     expect(within(row).getByText('WEB')).toBeInTheDocument()
     expect(screen.queryByText('Website')).not.toBeInTheDocument()
-    expect(body).toEqual({ org_id: acme.id, key: 'WEB', name: 'Marketing site' })
+    expect(body).toEqual({ team_id: acme.id, key: 'WEB', name: 'Marketing site' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('explains the rename and delete icons with tooltips', async () => {
     server.use(
-      orgs([{ ...acme, role: 'owner' }]),
+      teams([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
 
     const rename = await screen.findByRole('button', { name: 'Rename Public API' })
     expect(rename).not.toHaveTextContent(/\S/)
@@ -205,13 +205,13 @@ describe('ProjectsPage', () => {
 
   it('keeps the list as it was when the rename is cancelled', async () => {
     server.use(
-      orgs([{ ...acme, role: 'owner' }]),
+      teams([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     await u.click(await screen.findByRole('button', { name: 'Rename Public API' }))
     await u.click(await screen.findByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -222,7 +222,7 @@ describe('ProjectsPage', () => {
     let projects = [api, web]
     let body: unknown
     server.use(
-      orgs([{ ...acme, role: 'owner' }]),
+      teams([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects, has_more: false }),
       ),
@@ -233,7 +233,7 @@ describe('ProjectsPage', () => {
       }),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
 
     await u.click(await screen.findByRole('button', { name: 'Delete Website' }))
     // The page sits behind the modal, so it is hidden from the accessibility tree.
@@ -245,19 +245,19 @@ describe('ProjectsPage', () => {
 
     await waitFor(() => expect(screen.queryByRole('row', { name: /WEB/ })).not.toBeInTheDocument())
     expect(screen.getByRole('row', { name: /API/ })).toBeInTheDocument()
-    expect(body).toEqual({ org_id: acme.id, key: 'WEB' })
+    expect(body).toEqual({ team_id: acme.id, key: 'WEB' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('leaves the project in the list when the delete is cancelled', async () => {
     server.use(
-      orgs([{ ...acme, role: 'owner' }]),
+      teams([{ ...acme, role: 'owner' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     await u.click(await screen.findByRole('button', { name: 'Delete Public API' }))
     await u.click(await screen.findByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -266,20 +266,20 @@ describe('ProjectsPage', () => {
 
   it('does not show contributors the delete action, though they can rename', async () => {
     server.use(
-      orgs([{ ...acme, role: 'contributor' }]),
+      teams([{ ...acme, role: 'contributor' }]),
       http.get('/api/projects.list', () =>
         HttpResponse.json({ ok: true, projects: [api], has_more: false }),
       ),
     )
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     expect(await screen.findByRole('button', { name: 'Rename Public API' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
   })
 
   it('offers renaming on projects loaded with "Load more" too', async () => {
-    server.use(orgs([{ ...acme, role: 'owner' }]), sized([api, web], 1))
+    server.use(teams([{ ...acme, role: 'owner' }]), sized([api, web], 1))
     const u = userEvent.setup()
-    renderApp(['/orgs/acme/projects'])
+    renderApp(['/teams/acme/projects'])
     await u.click(await screen.findByRole('button', { name: /load more/i }))
     expect(await screen.findByRole('button', { name: 'Rename Website' })).toBeInTheDocument()
   })
@@ -293,9 +293,9 @@ describe('ProjectsPage', () => {
     }
 
     it('shows the projects, including later pages, without create, rename or delete', async () => {
-      server.use(orgs([acme]), sized([api, web], 1))
+      server.use(teams([acme]), sized([api, web], 1))
       const u = userEvent.setup()
-      renderApp(['/orgs/acme/projects'])
+      renderApp(['/teams/acme/projects'])
 
       expect(await screen.findByRole('row', { name: /API/ })).toBeInTheDocument()
       noControls()
@@ -306,12 +306,12 @@ describe('ProjectsPage', () => {
 
     it('has no create button even when there are no projects', async () => {
       server.use(
-        orgs([acme]),
+        teams([acme]),
         http.get('/api/projects.list', () =>
           HttpResponse.json({ ok: true, projects: [], has_more: false }),
         ),
       )
-      renderApp(['/orgs/acme/projects'])
+      renderApp(['/teams/acme/projects'])
       expect(await screen.findByText(/no projects yet/i)).toBeInTheDocument()
       noControls()
     })
@@ -322,9 +322,9 @@ describe('ProjectsPage', () => {
 
     it('asks for 25 more rows on "Load more" and keeps the size in the address', async () => {
       const limits: string[] = []
-      server.use(orgs([acme]), sized([api, web, docs], 2, limits))
+      server.use(teams([acme]), sized([api, web, docs], 2, limits))
       const u = userEvent.setup()
-      const { router } = renderApp(['/orgs/acme/projects'])
+      const { router } = renderApp(['/teams/acme/projects'])
 
       expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
       await u.click(screen.getByRole('button', { name: /load more/i }))
@@ -336,20 +336,20 @@ describe('ProjectsPage', () => {
     })
 
     it('does not offer "Load more" when everything fits', async () => {
-      server.use(orgs([acme]), sized([api], 25))
-      renderApp(['/orgs/acme/projects'])
+      server.use(teams([acme]), sized([api], 25))
+      renderApp(['/teams/acme/projects'])
       await screen.findByRole('table')
       expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
     })
 
     it('stops at 100 rows and suggests searching instead', async () => {
       server.use(
-        orgs([acme]),
+        teams([acme]),
         http.get('/api/projects.list', () =>
           HttpResponse.json({ ok: true, projects: [api], has_more: true }),
         ),
       )
-      renderApp(['/orgs/acme/projects?rows=100'])
+      renderApp(['/teams/acme/projects?rows=100'])
       expect(await screen.findByText(/showing the first 100 projects/i)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
     })
@@ -362,7 +362,7 @@ describe('ProjectsPage', () => {
     it('sorts by ID from A to Z at first, then by a clicked column', async () => {
       const asked: string[] = []
       server.use(
-        orgs([acme]),
+        teams([acme]),
         http.get('/api/projects.list', ({ request }) => {
           const params = new URL(request.url).searchParams
           asked.push(`${params.get('sort')} ${params.get('dir')}`)
@@ -370,7 +370,7 @@ describe('ProjectsPage', () => {
         }),
       )
       const u = userEvent.setup()
-      const { router } = renderApp(['/orgs/acme/projects'])
+      const { router } = renderApp(['/teams/acme/projects'])
 
       await screen.findByRole('table')
       expect(sortOf('ID')).toBe('ascending')
@@ -395,7 +395,7 @@ describe('ProjectsPage', () => {
     it('searches the ID and name once typing pauses, and says when nothing matches', async () => {
       const searches: (string | null)[] = []
       server.use(
-        orgs([acme]),
+        teams([acme]),
         http.get('/api/projects.list', ({ request }) => {
           const search = new URL(request.url).searchParams.get('search')
           searches.push(search)
@@ -404,7 +404,7 @@ describe('ProjectsPage', () => {
         }),
       )
       const u = userEvent.setup()
-      const { router } = renderApp(['/orgs/acme/projects?rows=50'])
+      const { router } = renderApp(['/teams/acme/projects?rows=50'])
 
       await screen.findByRole('table')
       await u.type(screen.getByRole('searchbox', { name: 'Search projects' }), ' zzz ')
@@ -416,13 +416,13 @@ describe('ProjectsPage', () => {
 
     it('reads the search from the address', async () => {
       server.use(
-        orgs([acme]),
+        teams([acme]),
         http.get('/api/projects.list', ({ request }) => {
           expect(new URL(request.url).searchParams.get('search')).toBe('web')
           return HttpResponse.json({ ok: true, projects: [web], has_more: false })
         }),
       )
-      renderApp(['/orgs/acme/projects?search=web'])
+      renderApp(['/teams/acme/projects?search=web'])
       expect(await screen.findByRole('row', { name: /WEB/ })).toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: 'Search projects' })).toHaveValue('web')
     })

@@ -18,7 +18,7 @@ from app.shared.domain.permissions import Action, Role
 from tests.helpers.authz import authorize_as, stub_authorize
 from tests.helpers.uow import fake_uow
 
-ORG_ID = uuid.uuid4()
+TEAM_ID = uuid.uuid4()
 ITEM = AuditItem(
     id=uuid.uuid4(),
     action="task.updated",
@@ -45,13 +45,13 @@ async def test_owner_gets_a_filtered_page(monkeypatch: pytest.MonkeyPatch) -> No
     spy = stub_authorize(monkeypatch)
     actor, entries, someone = Actor(uuid.uuid4()), FakeEntries(), uuid.uuid4()
     uow = fake_uow(ListAuditLogUnitOfWork, entries=entries)
-    cmd = ListAuditLog(ORG_ID, EntityType.TASK, someone, "abc", 25)
+    cmd = ListAuditLog(TEAM_ID, EntityType.TASK, someone, "abc", 25)
 
     page = await handler.handle(cmd, actor, uow)
 
-    assert spy.calls == [(actor, Action.ORG_MANAGE, ORG_ID)]
+    assert spy.calls == [(actor, Action.TEAM_MANAGE, TEAM_ID)]
     assert (page.entries, page.next_cursor) == ([ITEM], "next")
-    assert entries.asked == [(AuditFilter(ORG_ID, EntityType.TASK, someone), 25, "abc")]
+    assert entries.asked == [(AuditFilter(TEAM_ID, EntityType.TASK, someone), 25, "abc")]
 
 
 async def test_an_empty_cursor_asks_for_the_first_page(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,9 +59,9 @@ async def test_an_empty_cursor_asks_for_the_first_page(monkeypatch: pytest.Monke
     entries = FakeEntries()
     uow = fake_uow(ListAuditLogUnitOfWork, entries=entries)
 
-    await handler.handle(ListAuditLog(ORG_ID, None, None, "", 25), Actor(uuid.uuid4()), uow)
+    await handler.handle(ListAuditLog(TEAM_ID, None, None, "", 25), Actor(uuid.uuid4()), uow)
 
-    assert entries.asked == [(AuditFilter(ORG_ID), 25, None)]
+    assert entries.asked == [(AuditFilter(TEAM_ID), 25, None)]
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
@@ -70,6 +70,6 @@ async def test_only_owners_may_read_the_audit_log(role: Role) -> None:
     uow = fake_uow(ListAuditLogUnitOfWork, entries=entries, authorize=authorize_as(role))
 
     with pytest.raises(PermissionDenied):
-        await handler.handle(ListAuditLog(ORG_ID, None, None, "", 25), Actor(uuid.uuid4()), uow)
+        await handler.handle(ListAuditLog(TEAM_ID, None, None, "", 25), Actor(uuid.uuid4()), uow)
 
     assert entries.asked == []

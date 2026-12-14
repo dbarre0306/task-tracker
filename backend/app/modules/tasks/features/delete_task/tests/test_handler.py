@@ -17,7 +17,7 @@ from tests.helpers.uow import fake_uow
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 ACTOR = Actor(uuid.uuid4())
-PROJECT = ProjectDTO(id=uuid.uuid4(), org_id=uuid.uuid4(), key="API", name="Public API")
+PROJECT = ProjectDTO(id=uuid.uuid4(), team_id=uuid.uuid4(), key="API", name="Public API")
 
 
 class FakeTasks:
@@ -29,13 +29,13 @@ class FakeTasks:
 
 
 class Events:
-    """Records the webhook events a handler queues: (org id, event name, payload)."""
+    """Records the webhook events a handler queues: (team id, event name, payload)."""
 
     def __init__(self) -> None:
         self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
 
-    async def __call__(self, org_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
-        self.queued.append((org_id, event, payload))
+    async def __call__(self, team_id: uuid.UUID, event: str, payload: dict[str, Any]) -> None:
+        self.queued.append((team_id, event, payload))
 
 
 class FakeAudit:
@@ -115,14 +115,14 @@ async def test_non_member_gets_the_same_not_found_as_an_unknown_task() -> None:
     assert task.deleted_at is None
 
 
-async def test_queues_a_task_deleted_event_for_the_projects_org() -> None:
+async def test_queues_a_task_deleted_event_for_the_projects_team() -> None:
     task, events = _task(7), Events()
 
     await handler.handle(DeleteTask(task.id, NOW), ACTOR, _uow(task, events=events))
 
     assert events.queued == [
         (
-            PROJECT.org_id,
+            PROJECT.team_id,
             "task.deleted",
             {
                 "id": str(task.id),
@@ -152,7 +152,7 @@ async def test_records_who_deleted_which_task() -> None:
 
     assert audit.entries == [
         {
-            "org_id": PROJECT.org_id,
+            "team_id": PROJECT.team_id,
             "actor_id": ACTOR.user_id,
             "action": "task.deleted",
             "entity_type": "task",

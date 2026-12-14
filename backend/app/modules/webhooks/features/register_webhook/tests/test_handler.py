@@ -50,9 +50,9 @@ async def test_owner_registers_with_a_fresh_secret(monkeypatch: pytest.MonkeyPat
 
     hook = await handler.handle(_cmd(events=("task.created", "comment.created")), actor, uow)
 
-    assert spy.calls == [(actor, Action.ORG_MANAGE, uuid.UUID(int=1))]
+    assert spy.calls == [(actor, Action.TEAM_MANAGE, uuid.UUID(int=1))]
     assert hooks.added == [hook]
-    assert (hook.org_id, hook.url, hook.events) == (
+    assert (hook.team_id, hook.url, hook.events) == (
         uuid.UUID(int=1),
         URL,
         ["task.created", "comment.created"],
@@ -132,7 +132,7 @@ async def test_audit_entry_has_url_and_events_but_not_the_secret(
 
     assert audit.entries == [
         {
-            "org_id": uuid.UUID(int=1),
+            "team_id": uuid.UUID(int=1),
             "actor_id": actor.user_id,
             "action": "webhook.created",
             "entity_type": "webhook",

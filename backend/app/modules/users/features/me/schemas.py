@@ -14,4 +14,4 @@ class WorkspaceOut(BaseModel):
 class UsersMeResponse(OkResponse):
     user: UserOut
     workspace: WorkspaceOut
-    """The workspace the user belongs to: every person and org they can see is in it."""
+    """The workspace the user belongs to: every person and team they can see is in it."""

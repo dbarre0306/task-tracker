@@ -1,19 +1,19 @@
 import { CheckCircle2, Plus, XCircle } from 'lucide-react'
 import { useState } from 'react'
-import { useApiTestQuery, useOrgsListQuery } from '@/api/enhanced'
+import { useApiTestQuery, useTeamsListQuery } from '@/api/enhanced'
 import { EmptyState } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { CreateOrgDialog } from '@/features/orgs/CreateOrgDialog'
+import { CreateTeamDialog } from '@/features/teams/CreateTeamDialog'
 
-/** The workspace's front page: the dashboard, or a welcome until the user is in an org. */
+/** The workspace's front page: the dashboard, or a welcome until the user is in a team. */
 export function HomePage() {
-  const orgsQuery = useOrgsListQuery({})
-  if (orgsQuery.isLoading) return <Skeleton className="h-8 w-48" />
-  const orgs = orgsQuery.data?.orgs ?? []
-  return orgs.length > 0 ? <DashboardPage orgs={orgs} /> : <Welcome />
+  const teamsQuery = useTeamsListQuery({})
+  if (teamsQuery.isLoading) return <Skeleton className="h-8 w-48" />
+  const teams = teamsQuery.data?.teams ?? []
+  return teams.length > 0 ? <DashboardPage teams={teams} /> : <Welcome />
 }
 
 function Welcome() {
@@ -24,17 +24,17 @@ function Welcome() {
     <section className="space-y-8">
       <PageHeader
         title="Welcome to Task Tracker"
-        description="Work happens inside an organization. Create one, then add projects and people."
+        description="Work happens inside a team. Create one, then add projects and people."
       />
       <EmptyState
         action={
           <Button size="lg" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden />
-            Create organization
+            Create team
           </Button>
         }
       >
-        You are not in any organization yet.
+        You are not in any team yet.
       </EmptyState>
       {isLoading ? (
         <Skeleton className="h-5 w-32" />
@@ -47,7 +47,7 @@ function Welcome() {
           <CheckCircle2 aria-hidden className="size-4 text-[#2e9461]" /> API connected
         </p>
       )}
-      <CreateOrgDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <CreateTeamDialog open={createOpen} onOpenChange={setCreateOpen} />
     </section>
   )
 }

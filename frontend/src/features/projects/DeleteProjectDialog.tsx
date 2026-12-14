@@ -38,7 +38,7 @@ function DeleteProjectBody({ project, onClose }: { project: ProjectOut; onClose:
     setError(null)
     try {
       await deleteProject({
-        projectsDeleteRequest: { org_id: project.org_id, key: project.key },
+        projectsDeleteRequest: { team_id: project.team_id, key: project.key },
       }).unwrap()
       onClose()
       toast.success(`Deleted ${project.name}`)

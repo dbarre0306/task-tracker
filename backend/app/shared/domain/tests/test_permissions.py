@@ -2,7 +2,7 @@ import pytest
 
 from app.shared.domain.permissions import Action, Role
 
-VIEWER_ACTIONS = {Action.ORG_READ, Action.COMMENT_WRITE}
+VIEWER_ACTIONS = {Action.TEAM_READ, Action.COMMENT_WRITE}
 CONTRIBUTOR_ACTIONS = VIEWER_ACTIONS | {Action.TASK_WRITE, Action.PROJECT_WRITE}
 OWNER_ACTIONS = set(Action)
 
@@ -19,9 +19,9 @@ def test_role_matrix(role: Role, action: Action) -> None:
     assert role.can(action) is (action in ALLOWED[role])
 
 
-def test_member_cannot_delete_projects_or_manage_org() -> None:
+def test_member_cannot_delete_projects_or_manage_team() -> None:
     assert not Role.CONTRIBUTOR.can(Action.PROJECT_DELETE)
-    assert not Role.CONTRIBUTOR.can(Action.ORG_MANAGE)
+    assert not Role.CONTRIBUTOR.can(Action.TEAM_MANAGE)
 
 
 def test_only_owners_create_and_edit_tags() -> None:

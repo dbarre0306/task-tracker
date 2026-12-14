@@ -11,16 +11,16 @@ WebhookUrl = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 
 
 class WebhooksRegisterRequest(RpcRequest):
-    """The org, the URL to POST to and the events to send (at least one)."""
+    """The team, the URL to POST to and the events to send (at least one)."""
 
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     url: WebhookUrl
     events: list[WebhookEvent] = Field(min_length=1, max_length=len(WebhookEvent) * 2)
 
 
 class WebhookOut(BaseModel):
     id: uuid.UUID
-    org_id: uuid.UUID
+    team_id: uuid.UUID
     url: str
     events: list[WebhookEvent]
     is_active: bool

@@ -28,13 +28,13 @@ class SqlProjectRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def get_by_key(self, org_id: uuid.UUID, key: str) -> Project | None:
-        stmt = select(Project).where(projects.c.org_id == org_id, projects.c.key == key)
+    async def get_by_key(self, team_id: uuid.UUID, key: str) -> Project | None:
+        stmt = select(Project).where(projects.c.team_id == team_id, projects.c.key == key)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def live_ids_in_org(self, org_id: uuid.UUID) -> list[uuid.UUID]:
+    async def live_ids_in_team(self, team_id: uuid.UUID) -> list[uuid.UUID]:
         # Core select on the table: the soft-delete listener doesn't apply, so filter by hand.
         stmt = select(projects.c.id).where(
-            projects.c.org_id == org_id, projects.c.deleted_at.is_(None)
+            projects.c.team_id == team_id, projects.c.deleted_at.is_(None)
         )
         return list((await self._session.execute(stmt)).scalars())

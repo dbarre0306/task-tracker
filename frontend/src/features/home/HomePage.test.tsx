@@ -21,14 +21,14 @@ describe('HomePage', () => {
     expect(await screen.findByText('Page not found')).toBeInTheDocument()
   })
 
-  describe('with organizations', () => {
+  describe('with teams', () => {
     const acme = { id: '00000000-0000-4000-8000-000000000010', name: 'Acme', slug: 'acme' }
-    const withOrgs = () =>
+    const withTeams = () =>
       server.use(
-        http.get('/api/orgs.list', () =>
+        http.get('/api/teams.list', () =>
           HttpResponse.json({
             ok: true,
-            orgs: [{ ...acme, role: 'owner' }],
+            teams: [{ ...acme, role: 'owner' }],
             response_metadata: {},
           }),
         ),
@@ -36,24 +36,24 @@ describe('HomePage', () => {
       )
 
     it('is the dashboard', async () => {
-      withOrgs()
+      withTeams()
       const { router } = renderApp(['/'])
       expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
       expect(router.state.location.pathname).toBe('/')
     })
 
-    it("sends an org's own address to its projects", async () => {
-      withOrgs()
-      const { router } = renderApp(['/orgs/acme'])
-      await waitFor(() => expect(router.state.location.pathname).toBe('/orgs/acme/projects'))
+    it("sends a team's own address to its projects", async () => {
+      withTeams()
+      const { router } = renderApp(['/teams/acme'])
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/acme/projects'))
     })
   })
 
-  it('offers to create an organization when there are none', async () => {
+  it('offers to create a team when there are none', async () => {
     const { router } = renderApp(['/'])
     expect(await screen.findByText('API connected')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
-    await userEvent.setup().click(screen.getByRole('button', { name: /create organization/i }))
+    await userEvent.setup().click(screen.getByRole('button', { name: /create team/i }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 })

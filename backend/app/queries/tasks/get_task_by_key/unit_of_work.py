@@ -15,8 +15,8 @@ class GetTaskByKeyUnitOfWork(AuthUnitOfWork):
     def task_detail(self) -> TaskDetailQuery:
         return self.repo(SqlTaskDetailQuery)
 
-    async def find_project_by_key(self, org_id: uuid.UUID, key: str) -> ProjectDTO | None:
-        return await find_project_by_key(self, org_id, key)
+    async def find_project_by_key(self, team_id: uuid.UUID, key: str) -> ProjectDTO | None:
+        return await find_project_by_key(self, team_id, key)
 
 
 get_uow = uow_dependency(GetTaskByKeyUnitOfWork)

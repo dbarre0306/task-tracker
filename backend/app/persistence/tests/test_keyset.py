@@ -11,9 +11,9 @@ def test_parses_one_string() -> None:
 
 
 def test_builds_non_string_parts_from_their_string_form() -> None:
-    org_id = uuid.uuid4()
+    team_id = uuid.uuid4()
 
-    assert parse_cursor(encode_cursor(["Acme", org_id]), str, uuid.UUID) == ("Acme", org_id)
+    assert parse_cursor(encode_cursor(["Acme", team_id]), str, uuid.UUID) == ("Acme", team_id)
 
 
 @pytest.mark.parametrize(

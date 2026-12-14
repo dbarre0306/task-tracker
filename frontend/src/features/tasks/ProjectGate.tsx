@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { useOrgsListQuery, useProjectsGetQuery } from '@/api/enhanced'
+import { useTeamsListQuery, useProjectsGetQuery } from '@/api/enhanced'
 import { apiError } from '@/api/errors'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 
 /** The project in the address and what the user may do in it. */
 export interface ProjectPageProps {
-  orgId: string
-  orgSlug: string
+  teamId: string
+  teamSlug: string
   project: { id: string; key: string; name: string }
   /** Whether the user may change tasks (viewers may not). */
   canWrite: boolean
@@ -17,22 +17,22 @@ export interface ProjectPageProps {
 }
 
 /**
- * Loads the org and project named in the address, then renders the page with them; until then a
- * skeleton, and the not-found page for an org or project the user can't see.
+ * Loads the team and project named in the address, then renders the page with them; until then a
+ * skeleton, and the not-found page for a team or project the user can't see.
  */
 export function ProjectGate({ render }: { render: (props: ProjectPageProps) => ReactNode }) {
-  const { orgSlug, projectKey } = useParams()
-  const { data, isLoading, isFetching, isError } = useOrgsListQuery({})
-  const org = data?.orgs.find((o) => o.slug === orgSlug)
+  const { teamSlug, projectKey } = useParams()
+  const { data, isLoading, isFetching, isError } = useTeamsListQuery({})
+  const team = data?.teams.find((o) => o.slug === teamSlug)
 
-  if (org && projectKey) {
+  if (team && projectKey) {
     return (
       <LoadProject
-        orgId={org.id}
-        orgSlug={org.slug}
+        teamId={team.id}
+        teamSlug={team.slug}
         projectKey={projectKey}
-        canWrite={org.role !== 'viewer'}
-        isOwner={org.role === 'owner'}
+        canWrite={team.role !== 'viewer'}
+        isOwner={team.role === 'owner'}
         render={render}
       />
     )
@@ -41,7 +41,7 @@ export function ProjectGate({ render }: { render: (props: ProjectPageProps) => R
   if (isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load organizations.
+        Could not load teams.
       </p>
     )
   }
@@ -54,7 +54,7 @@ interface LoadProps extends Omit<ProjectPageProps, 'project'> {
 }
 
 function LoadProject({ projectKey, render, ...access }: LoadProps) {
-  const { data, isLoading, error } = useProjectsGetQuery({ orgId: access.orgId, key: projectKey })
+  const { data, isLoading, error } = useProjectsGetQuery({ teamId: access.teamId, key: projectKey })
 
   if (data) return <>{render({ ...access, project: data.project })}</>
   if (isLoading) return <Skeleton className="h-8 w-48" />

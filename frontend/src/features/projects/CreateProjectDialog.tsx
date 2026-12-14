@@ -18,11 +18,11 @@ import { createProjectSchema, type CreateProjectValues } from './schemas'
 
 interface Props {
   open: boolean
-  orgId: string
+  teamId: string
   onOpenChange: (open: boolean) => void
 }
 
-export function CreateProjectDialog({ open, orgId, onOpenChange }: Props) {
+export function CreateProjectDialog({ open, teamId, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -31,13 +31,13 @@ export function CreateProjectDialog({ open, orgId, onOpenChange }: Props) {
           <DialogDescription>Give the project a name and a short ID, like API.</DialogDescription>
         </DialogHeader>
         {/* Rendered inside the content so its form state resets each time the dialog opens. */}
-        <CreateProjectForm orgId={orgId} onDone={() => onOpenChange(false)} />
+        <CreateProjectForm teamId={teamId} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
+function CreateProjectForm({ teamId, onDone }: { teamId: string; onDone: () => void }) {
   const [createProject, { isLoading }] = useProjectsCreateMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const { register, handleSubmit, setValue, setError, formState } = useForm<CreateProjectValues>({
@@ -62,7 +62,7 @@ function CreateProjectForm({ orgId, onDone }: { orgId: string; onDone: () => voi
     setFormError(null)
     try {
       const { project } = await createProject({
-        projectsCreateRequest: { org_id: orgId, ...values },
+        projectsCreateRequest: { team_id: teamId, ...values },
       }).unwrap()
       onDone()
       toast.success(`Created ${project.name}`)
