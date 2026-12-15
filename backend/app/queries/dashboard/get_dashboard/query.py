@@ -118,9 +118,7 @@ class SqlDashboardQuery:
             overdue=await self._list(mine.where(is_overdue(scope)), BY_DUE_DATE, scope),
             due_soon=await self._list(mine.where(is_due_soon(scope)), BY_DUE_DATE, scope),
             in_progress=await self._list(
-                mine.where(tasks.c.status == TaskStatus.IN_PROGRESS.value, later),
-                BY_PRIORITY,
-                scope,
+                mine.where(tasks.c.status == TaskStatus.IN_PROGRESS.value), BY_PRIORITY, scope
             ),
             up_next=await self._list(
                 mine.where(tasks.c.status == TaskStatus.TODO.value, later), BY_PRIORITY, scope

@@ -175,8 +175,9 @@ people not in the team, for the Add member picker), `teams.list`, `teams.info`, 
 workspace, each with their teams and roles; anyone signed in), `webhooks.list`, `webhooks.deliveries` and
 `audit.list` (owners only; `entity_type` and `actor_id` filters, newest first, each entry joined
 to its actor's name), and `dashboard.get` (the caller's open tasks across the teams they are in, in
-lists that don't overlap, their WIP per team and a 14-day due count; plus, for the teams they own
-(`TEAM_MANAGE`), everyone's overdue and urgent/high tasks, each member's load (inactive
+lists that don't overlap except In progress, which has every one of them in progress; their WIP
+per team and a 14-day due count; plus, for the teams they own (`TEAM_MANAGE`), everyone's
+overdue and urgent/high tasks, each member's load (inactive
 members only while they hold open tasks) and each team's unassigned open tasks; `today` is the
 browser's date, so "overdue" follows the user's calendar; `team_id` narrows to one team).
 The handler authorizes first when the read is scoped to a team (as in the modules) and calls the

@@ -91,7 +91,7 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     const summary = await screen.findByText(/^You have/)
-    expect(summary).toHaveTextContent('You have 1 overdue, 1 due this week and 4 more in progress.')
+    expect(summary).toHaveTextContent('You have 1 overdue, 1 due this week and 4 in progress.')
     expect(within(summary).getByRole('link', { name: '1 overdue' })).toHaveAttribute(
       'href',
       '#mine-overdue',

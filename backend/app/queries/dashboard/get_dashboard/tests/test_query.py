@@ -97,7 +97,7 @@ async def _world(session: AsyncSession) -> World:
     return World(me, ann, acme, beta)
 
 
-async def test_my_work_splits_my_open_tasks_into_lists_that_dont_overlap(
+async def test_my_work_lists_every_task_in_progress_and_splits_the_rest_by_due_date(
     db_session: AsyncSession,
 ) -> None:
     w = await _world(db_session)
@@ -106,7 +106,7 @@ async def test_my_work_splits_my_open_tasks_into_lists_that_dont_overlap(
 
     assert titles(mine.overdue) == ["late", "later late"]
     assert titles(mine.due_soon) == ["soon"]
-    assert titles(mine.in_progress) == ["doing"]
+    assert titles(mine.in_progress) == ["soon", "doing"]
     assert titles(mine.up_next) == ["urgent", "in two weeks", "someday"]
     assert mine.due_days == [DueDay(day(2), 1), DueDay(day(13), 1)]
     assert [(x.team_name, x.in_progress, x.wip_limit) for x in mine.wip] == [

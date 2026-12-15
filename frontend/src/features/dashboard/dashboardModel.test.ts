@@ -52,7 +52,7 @@ describe('dashboardModel', () => {
   it('leaves zero counts out of the summary', () => {
     expect(summaryParts({ overdue: 2, dueSoon: 0, inProgress: 1, upNext: 0 })).toEqual([
       { id: 'overdue', text: '2 overdue' },
-      { id: 'inProgress', text: '1 more in progress' },
+      { id: 'inProgress', text: '1 in progress' },
     ])
   })
 

@@ -94,13 +94,14 @@ class DueDay:
 
 @dataclass(frozen=True)
 class MyWork:
-    """The user's own open tasks, in lists that don't overlap."""
+    """The user's own open tasks. An in-progress task due this week or earlier is in both its due
+    list and `in_progress`; otherwise the lists don't overlap."""
 
     overdue: TaskList
     due_soon: TaskList
     """Due today or in the next six days."""
     in_progress: TaskList
-    """In progress, and not due this week or earlier (those are in the lists above)."""
+    """Every task in progress, whatever its due date (so also in a list above when due soon)."""
     up_next: TaskList
     """To do, and not due this week or earlier."""
     wip: list[TeamWip]

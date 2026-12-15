@@ -65,13 +65,13 @@ class DueDayOut(BaseModel):
 
 
 class MyWorkOut(BaseModel):
-    """The caller's open tasks; the four lists don't overlap."""
+    """The caller's open tasks; only `in_progress` may repeat a task of the due lists."""
 
     overdue: DashboardTaskListOut
     due_soon: DashboardTaskListOut
     """Due today or in the next six days."""
     in_progress: DashboardTaskListOut
-    """In progress and due later or never."""
+    """Every task in progress, due soon or overdue ones included."""
     up_next: DashboardTaskListOut
     """To do and due later or never, urgent first."""
     wip: list[TeamWipOut]

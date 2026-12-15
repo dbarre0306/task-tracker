@@ -1046,7 +1046,7 @@
         "type": "object"
       },
       "MyWorkOut": {
-        "description": "The caller's open tasks; the four lists don't overlap.",
+        "description": "The caller's open tasks; only `in_progress` may repeat a task of the due lists.",
         "properties": {
           "due_days": {
             "items": {

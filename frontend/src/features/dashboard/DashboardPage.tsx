@@ -138,7 +138,7 @@ function Mine({
             title="In progress"
             list={mine.in_progress}
             today={today}
-            empty="Nothing else in progress."
+            empty="Nothing in progress."
             showTeam={showTeam}
           />
           {mine.wip.length > 0 && (
