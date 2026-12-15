@@ -77,8 +77,8 @@ export function HelpPage() {
               The sidebar has your team&apos;s pages; switch teams with the team switcher. Your{' '}
               <b>dashboard</b> is the home page: the open tasks assigned to you across all your
               teams, what&apos;s due in the next 14 days, and how many tasks you have in progress in
-              each team. Team owners also see their team&apos;s overdue and urgent work and
-              everyone&apos;s load.
+              each team. Team owners also see their team&apos;s overdue and urgent work,
+              everyone&apos;s load, and the open tasks nobody has picked up.
             </P>
             <P>
               If you created the workspace, it came with a few sample teams and colleagues so you
