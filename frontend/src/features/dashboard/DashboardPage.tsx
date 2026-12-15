@@ -207,7 +207,11 @@ function Owned({
           headingLevel="h3"
         />
       </div>
-      <Workload workload={owned.workload} showTeam={owned.teams.length > 1} />
+      <Workload
+        workload={owned.workload}
+        unassigned={owned.unassigned}
+        showTeam={owned.teams.length > 1}
+      />
     </div>
   )
 }

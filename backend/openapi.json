@@ -963,6 +963,10 @@
             "title": "In Progress",
             "type": "integer"
           },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
           "open": {
             "title": "Open",
             "type": "integer"
@@ -995,7 +999,8 @@
           "open",
           "in_progress",
           "overdue",
-          "wip_limit"
+          "wip_limit",
+          "is_active"
         ],
         "title": "MemberLoadOut",
         "type": "object"
@@ -1097,6 +1102,13 @@
             "title": "Teams",
             "type": "array"
           },
+          "unassigned": {
+            "items": {
+              "$ref": "#/components/schemas/UnassignedLoadOut"
+            },
+            "title": "Unassigned",
+            "type": "array"
+          },
           "workload": {
             "items": {
               "$ref": "#/components/schemas/MemberLoadOut"
@@ -1109,7 +1121,8 @@
           "teams",
           "overdue",
           "pressing",
-          "workload"
+          "workload",
+          "unassigned"
         ],
         "title": "OwnedTeamsOut",
         "type": "object"
@@ -2785,6 +2798,34 @@
           "member"
         ],
         "title": "TeamsSetMemberWipLimitResponse",
+        "type": "object"
+      },
+      "UnassignedLoadOut": {
+        "description": "A team's open tasks with no assignee.",
+        "properties": {
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/DashboardTeamOut"
+          }
+        },
+        "required": [
+          "team",
+          "open",
+          "in_progress",
+          "overdue"
+        ],
+        "title": "UnassignedLoadOut",
         "type": "object"
       },
       "UserOut": {

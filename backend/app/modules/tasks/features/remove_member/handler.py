@@ -44,9 +44,7 @@ async def unassign_open_tasks(
         task.edit(TaskEdits(assignee_id=None))
         await uow.tasks.save(task)
         await record_task_unassigned(uow, actor, team_id, task, user_id)
-        await uow.enqueue_event(
-            team_id, TASK_UPDATED, task_unassigned_payload(task, user_id)
-        )
+        await uow.enqueue_event(team_id, TASK_UPDATED, task_unassigned_payload(task, user_id))
     return len(tasks)
 
 

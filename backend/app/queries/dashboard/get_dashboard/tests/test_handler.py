@@ -24,7 +24,7 @@ ACTOR = Actor(uuid.uuid4())
 TODAY = date(2027, 3, 15)
 EMPTY = TaskList([], 0)
 MINE = MyWork(EMPTY, EMPTY, EMPTY, EMPTY, [], [])
-OWNED = OwnedTeams([TeamRef(uuid.uuid4(), "Acme", "acme")], EMPTY, EMPTY, [])
+OWNED = OwnedTeams([TeamRef(uuid.uuid4(), "Acme", "acme")], EMPTY, EMPTY, [], [])
 
 
 class FakeDashboard:

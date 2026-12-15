@@ -190,8 +190,10 @@ describe('DashboardPage', () => {
               in_progress: 1,
               overdue: 2,
               wip_limit: 3,
+              is_active: true,
             },
           ],
+          unassigned: [],
         },
       }),
     )
@@ -203,6 +205,68 @@ describe('DashboardPage', () => {
     const row = screen.getByRole('row', { name: /Grace Hopper/ })
     expect(within(row).getByText('1 of 3')).toBeInTheDocument()
     expect(within(row).getByText('2')).toBeInTheDocument()
+  })
+
+  it('lists inactive members with open tasks, then the unassigned tasks, last', async () => {
+    const team = { id: acme.id, name: 'Acme', slug: 'acme' }
+    const load = { team, in_progress: 0, overdue: 0, wip_limit: 3, is_active: true }
+    serve(
+      [acme],
+      dashboard({
+        owned: {
+          teams: [team],
+          overdue: list(),
+          pressing: list(),
+          workload: [
+            { ...load, user: { id: 'u1', name: 'Grace Hopper' }, open: 2 },
+            { ...load, user: { id: 'u2', name: 'Ada Lovelace' }, open: 4, is_active: false },
+          ],
+          unassigned: [{ team, open: 6, in_progress: 1, overdue: 3 }],
+        },
+      }),
+    )
+    renderApp(['/'])
+
+    const workload = await screen.findByRole('region', { name: 'Workload' })
+    const rows = within(workload).getAllByRole('row').slice(1)
+    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
+      'Grace Hopper',
+      'Ada LovelaceInactive',
+      'Unassigned',
+    ])
+    expect(within(rows[0]).getByText('0 of 3')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText(/of 3/)).not.toBeInTheDocument()
+    expect(rows[2]).toHaveTextContent(/Unassigned\s*1\s*6\s*3/)
+  })
+
+  it('has no Unassigned row when every open task has someone', async () => {
+    const team = { id: acme.id, name: 'Acme', slug: 'acme' }
+    serve(
+      [acme],
+      dashboard({
+        owned: {
+          teams: [team],
+          overdue: list(),
+          pressing: list(),
+          workload: [
+            {
+              team,
+              user: { id: 'u1', name: 'Grace Hopper' },
+              open: 1,
+              in_progress: 0,
+              overdue: 0,
+              wip_limit: null,
+              is_active: true,
+            },
+          ],
+          unassigned: [],
+        },
+      }),
+    )
+    renderApp(['/'])
+
+    const workload = await screen.findByRole('region', { name: 'Workload' })
+    expect(within(workload).queryByText('Unassigned')).not.toBeInTheDocument()
   })
 
   it('has no owner sections for someone who owns no team', async () => {

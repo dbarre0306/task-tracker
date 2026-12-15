@@ -153,6 +153,9 @@ async def test_owned_teams_covers_everyone_in_the_teams_i_own_only(
         ("Me", 6, 2, 1),
         ("Ann", 1, 0, 1),
     ]
+    assert [(u.team_name, u.open, u.in_progress, u.overdue) for u in owned.unassigned] == [
+        ("Acme", 1, 0, 0)
+    ]
 
 
 async def test_owned_teams_is_none_when_i_own_none_in_scope(db_session: AsyncSession) -> None:
@@ -161,3 +164,47 @@ async def test_owned_teams_is_none_when_i_own_none_in_scope(db_session: AsyncSes
     query = SqlDashboardQuery(db_session)
 
     assert await query.owned_teams(w.me.id, Scope(TODAY, w.beta.id, 10), MANAGERS) is None
+
+
+async def test_inactive_members_show_after_the_active_ones_only_while_they_have_open_tasks(
+    db_session: AsyncSession,
+) -> None:
+    w = await _world(db_session)
+    api = await insert_project(db_session, w.acme.id, "INA", "Inactive")
+    bo = await insert_user(db_session, full_name="Bo", is_active=False)
+    cy = await insert_user(db_session, full_name="Cy", is_active=False)
+    for user in (bo, cy):
+        await insert_membership(db_session, user.id, w.acme.id, Role.CONTRIBUTOR)
+    await insert_task(db_session, api.id, w.me.id, 1, assignee_id=bo.id, due_date=day(-9))
+    await insert_task(db_session, api.id, w.me.id, 2, assignee_id=cy.id, status=TaskStatus.DONE)
+    await db_session.flush()
+
+    owned = await SqlDashboardQuery(db_session).owned_teams(
+        w.me.id, Scope(TODAY, None, 10), MANAGERS
+    )
+
+    assert owned is not None
+    assert [(m.name, m.is_active, m.open, m.overdue) for m in owned.workload] == [
+        ("Me", True, 6, 1),
+        ("Ann", True, 1, 1),
+        ("Bo", False, 1, 1),
+    ]
+
+
+async def test_unassigned_counts_each_owned_teams_open_tasks_with_no_assignee(
+    db_session: AsyncSession,
+) -> None:
+    w = await _world(db_session)
+    api = await insert_project(db_session, w.acme.id, "UNA", "Unassigned")
+    await insert_task(db_session, api.id, w.me.id, 1, status=TaskStatus.IN_PROGRESS)
+    await insert_task(db_session, api.id, w.me.id, 2, due_date=day(-1))
+    await insert_task(db_session, api.id, w.me.id, 3, status=TaskStatus.CANCELLED)
+    await db_session.flush()
+
+    query = SqlDashboardQuery(db_session)
+    owned = await query.owned_teams(w.me.id, Scope(TODAY, None, 10), MANAGERS)
+
+    assert owned is not None
+    assert [(u.team_name, u.open, u.in_progress, u.overdue) for u in owned.unassigned] == [
+        ("Acme", 3, 1, 1)
+    ]

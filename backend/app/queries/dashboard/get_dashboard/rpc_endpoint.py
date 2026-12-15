@@ -10,6 +10,7 @@ from app.queries.dashboard.get_dashboard.model import (
     OwnedTeams,
     TaskList,
     TeamWip,
+    UnassignedLoad,
 )
 from app.queries.dashboard.get_dashboard.schemas import (
     DashboardAssigneeOut,
@@ -24,6 +25,7 @@ from app.queries.dashboard.get_dashboard.schemas import (
     MyWorkOut,
     OwnedTeamsOut,
     TeamWipOut,
+    UnassignedLoadOut,
 )
 from app.queries.dashboard.get_dashboard.unit_of_work import GetDashboardUnitOfWork, get_uow
 from app.shared.actor import Actor
@@ -92,6 +94,16 @@ def _load(m: MemberLoad) -> MemberLoadOut:
         in_progress=m.in_progress,
         overdue=m.overdue,
         wip_limit=m.wip_limit,
+        is_active=m.is_active,
+    )
+
+
+def _unassigned(u: UnassignedLoad) -> UnassignedLoadOut:
+    return UnassignedLoadOut(
+        team=DashboardTeamOut(id=u.team_id, name=u.team_name, slug=u.team_slug),
+        open=u.open,
+        in_progress=u.in_progress,
+        overdue=u.overdue,
     )
 
 
@@ -101,4 +113,5 @@ def _owned(owned: OwnedTeams) -> OwnedTeamsOut:
         overdue=_list(owned.overdue),
         pressing=_list(owned.pressing),
         workload=[_load(m) for m in owned.workload],
+        unassigned=[_unassigned(u) for u in owned.unassigned],
     )

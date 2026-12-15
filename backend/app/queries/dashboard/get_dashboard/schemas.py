@@ -87,6 +87,17 @@ class MemberLoadOut(BaseModel):
     in_progress: int
     overdue: int
     wip_limit: int | None
+    is_active: bool
+    """False for a deactivated account, listed only while it still has open tasks."""
+
+
+class UnassignedLoadOut(BaseModel):
+    """A team's open tasks with no assignee."""
+
+    team: DashboardTeamOut
+    open: int
+    in_progress: int
+    overdue: int
 
 
 class OwnedTeamsOut(BaseModel):
@@ -97,7 +108,10 @@ class OwnedTeamsOut(BaseModel):
     pressing: DashboardTaskListOut
     """Urgent and high priority, unassigned first."""
     workload: list[MemberLoadOut]
-    """Each member of each of those teams, the busiest first within a team."""
+    """Each member of each of those teams: active ones the busiest first within a team, then
+    inactive ones who still have open tasks there."""
+    unassigned: list[UnassignedLoadOut]
+    """Per team with any, its open tasks that nobody is assigned."""
 
 
 class DashboardGetResponse(OkResponse):

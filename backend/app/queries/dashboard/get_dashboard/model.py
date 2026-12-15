@@ -117,7 +117,8 @@ class TeamRef:
 
 @dataclass(frozen=True)
 class MemberLoad:
-    """One member's open tasks in one team."""
+    """One member's open tasks in one team. An inactive member is listed only while they still
+    have open tasks there, so the owner knows to hand those on."""
 
     team_id: uuid.UUID
     team_name: str
@@ -128,6 +129,19 @@ class MemberLoad:
     in_progress: int
     overdue: int
     wip_limit: int | None
+    is_active: bool = True
+
+
+@dataclass(frozen=True)
+class UnassignedLoad:
+    """A team's open tasks with no assignee: the work waiting to be handed out."""
+
+    team_id: uuid.UUID
+    team_name: str
+    team_slug: str
+    open: int
+    in_progress: int
+    overdue: int
 
 
 @dataclass(frozen=True)
@@ -139,6 +153,8 @@ class OwnedTeams:
     pressing: TaskList
     """Urgent and high priority, unassigned ones first."""
     workload: list[MemberLoad]
+    unassigned: list[UnassignedLoad]
+    """One per team that has open tasks with no assignee, in team order."""
 
 
 class DashboardQuery(Protocol):

@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Collection
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.projects.persistence.tables import projects
@@ -28,6 +28,7 @@ from app.queries.dashboard.get_dashboard.model import (
     TaskList,
     TeamRef,
     TeamWip,
+    UnassignedLoad,
 )
 from app.shared.domain.permissions import Role
 
@@ -147,6 +148,7 @@ class SqlDashboardQuery:
             overdue=await self._list(everyone.where(is_overdue(scope)), BY_DUE_DATE, scope),
             pressing=await self._list(everyone.where(pressing), UNASSIGNED_FIRST, scope),
             workload=await self._workload(owned, scope),
+            unassigned=await self._unassigned(owned, scope),
         )
 
     async def _list(
@@ -221,8 +223,9 @@ class SqlDashboardQuery:
         return [DueDay(r.due_date, r.due) for r in (await self._session.execute(stmt)).all()]
 
     async def _workload(self, owned: Select[Any], scope: Scope) -> list[MemberLoad]:
-        """Each active member of the owned teams with their open, in-progress and overdue
-        counts there, the busiest first within each team."""
+        """Each member of the owned teams with their open, in-progress and overdue counts there:
+        active members the busiest first within each team, then inactive members who still have
+        open tasks there (the ones with none are left out)."""
         counts = (
             select(
                 tasks.c.assignee_id,
@@ -252,6 +255,7 @@ class SqlDashboardQuery:
                 in_progress.label("in_progress"),
                 overdue.label("overdue"),
                 memberships.c.wip_limit,
+                users.c.is_active,
             )
             .select_from(
                 memberships.join(teams, teams.c.id == memberships.c.team_id)
@@ -264,10 +268,11 @@ class SqlDashboardQuery:
                     ),
                 )
             )
-            .where(memberships.c.team_id.in_(owned), users.c.is_active.is_(True))
+            .where(memberships.c.team_id.in_(owned), or_(users.c.is_active, open_ > 0))
             .order_by(
                 func.lower(teams.c.name),
                 teams.c.id,
+                users.c.is_active.desc(),
                 overdue.desc(),
                 in_progress.desc(),
                 open_.desc(),
@@ -286,6 +291,39 @@ class SqlDashboardQuery:
                 r.in_progress,
                 r.overdue,
                 r.wip_limit,
+                r.is_active,
             )
+            for r in (await self._session.execute(stmt)).all()
+        ]
+
+    async def _unassigned(self, owned: Select[Any], scope: Scope) -> list[UnassignedLoad]:
+        """The open, in-progress and overdue counts of each owned team's tasks with no assignee;
+        a team with none is left out."""
+        stmt = (
+            select(
+                teams.c.id,
+                teams.c.name,
+                teams.c.slug,
+                func.count().label("open"),
+                func.count()
+                .filter(tasks.c.status == TaskStatus.IN_PROGRESS.value)
+                .label("in_progress"),
+                func.count().filter(is_overdue(scope)).label("overdue"),
+            )
+            .select_from(
+                tasks.join(projects, projects.c.id == tasks.c.project_id).join(
+                    teams, teams.c.id == projects.c.team_id
+                )
+            )
+            .where(
+                is_live_open_task(),
+                projects.c.team_id.in_(owned),
+                tasks.c.assignee_id.is_(None),
+            )
+            .group_by(teams.c.id, teams.c.name, teams.c.slug)
+            .order_by(func.lower(teams.c.name), teams.c.id)
+        )
+        return [
+            UnassignedLoad(r.id, r.name, r.slug, r.open, r.in_progress, r.overdue)
             for r in (await self._session.execute(stmt)).all()
         ]

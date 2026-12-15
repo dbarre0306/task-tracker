@@ -848,8 +848,15 @@ export type MyWorkOut = {
   up_next: DashboardTaskListOut;
   wip: TeamWipOut[];
 };
+export type UnassignedLoadOut = {
+  in_progress: number;
+  open: number;
+  overdue: number;
+  team: DashboardTeamOut;
+};
 export type MemberLoadOut = {
   in_progress: number;
+  is_active: boolean;
   open: number;
   overdue: number;
   team: DashboardTeamOut;
@@ -860,6 +867,7 @@ export type OwnedTeamsOut = {
   overdue: DashboardTaskListOut;
   pressing: DashboardTaskListOut;
   teams: DashboardTeamOut[];
+  unassigned: UnassignedLoadOut[];
   workload: MemberLoadOut[];
 };
 export type DashboardGetResponse = {

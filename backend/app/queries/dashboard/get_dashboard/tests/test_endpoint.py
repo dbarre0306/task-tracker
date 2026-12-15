@@ -58,6 +58,31 @@ async def test_an_owner_sees_their_tasks_and_their_teams(db_client: AsyncClient)
     assert [o["id"] for o in body["owned"]["teams"]] == [team_id]
     assert body["owned"]["pressing"]["tasks"][0]["key"] == "API-1"
     assert body["owned"]["workload"][0]["overdue"] == 1
+    assert body["owned"]["workload"][0]["is_active"] is True
+    assert body["owned"]["unassigned"] == []
+
+
+async def test_an_owner_sees_their_teams_unassigned_tasks(db_client: AsyncClient) -> None:
+    owner = await register_and_login(db_client)
+    team_id = await _team_with_late_task(db_client, owner)
+    r = await db_client.get(
+        "/api/projects.list", params={"team_id": team_id}, headers=owner.headers
+    )
+    project_id = r.json()["projects"][0]["id"]
+    r = await db_client.post(
+        "/api/tasks.create",
+        json={"project_id": project_id, "title": "Up for grabs"},
+        headers=owner.headers,
+    )
+    assert r.status_code == 200, r.text
+
+    r = await db_client.get(
+        "/api/dashboard.get", params={"today": str(TODAY)}, headers=owner.headers
+    )
+
+    [unassigned] = r.json()["owned"]["unassigned"]
+    assert unassigned["team"]["id"] == team_id
+    assert (unassigned["open"], unassigned["in_progress"], unassigned["overdue"]) == (1, 0, 0)
 
 
 async def test_someone_in_no_team_has_an_empty_dashboard(db_client: AsyncClient) -> None:

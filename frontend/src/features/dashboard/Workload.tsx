@@ -1,17 +1,24 @@
-import type { MemberLoadOut } from '@/api/generated'
+import type { MemberLoadOut, UnassignedLoadOut } from '@/api/generated'
 import { DataTable, TD, TH, TR } from '@/components/DataTable'
 import { cn } from '@/lib/utils'
 import { isAtWipLimit } from './dashboardModel'
 
 interface Props {
   workload: MemberLoadOut[]
+  /** Each team's open tasks with no assignee; a team with none is absent. */
+  unassigned: UnassignedLoadOut[]
   /** Name each team's table (when more than one team is in view). */
   showTeam: boolean
 }
 
-/** Each member's open tasks per team, against their WIP limit: who is full and who has room. */
-export function Workload({ workload, showTeam }: Props) {
+/**
+ * Each member's open tasks per team, against their WIP limit: who is full and who has room.
+ * Inactive members still holding open tasks come after the others, then the team's unassigned
+ * tasks: work that needs handing on.
+ */
+export function Workload({ workload, unassigned, showTeam }: Props) {
   const byTeam = groupByTeam(workload)
+  const unassignedByTeam = new Map(unassigned.map((u) => [u.team.id, u]))
   return (
     <section aria-labelledby="workload" className="space-y-2">
       <h3 id="workload" className="font-heading text-lg font-semibold">
@@ -41,29 +48,65 @@ export function Workload({ workload, showTeam }: Props) {
               </thead>
               <tbody>
                 {members.map((m) => (
-                  <tr key={m.user.id} className={TR}>
-                    <td className={cn(TD, 'font-medium whitespace-nowrap')}>{m.user.name}</td>
+                  <tr key={m.user.id} className={cn(TR, !m.is_active && 'text-muted-foreground')}>
+                    <td className={cn(TD, 'font-medium whitespace-nowrap')}>
+                      {m.user.name}
+                      {!m.is_active && <InactiveTag />}
+                    </td>
                     <td className={TD}>
-                      <WipMeter inProgress={m.in_progress} limit={m.wip_limit} />
+                      {m.is_active ? (
+                        <WipMeter inProgress={m.in_progress} limit={m.wip_limit} />
+                      ) : (
+                        <span className="tabular-nums">{m.in_progress}</span>
+                      )}
                     </td>
                     <td className={cn(TD, 'text-right tabular-nums')}>{m.open}</td>
-                    <td
-                      className={cn(
-                        TD,
-                        'text-right tabular-nums',
-                        m.overdue ? 'font-medium text-destructive' : 'text-muted-foreground',
-                      )}
-                    >
-                      {m.overdue}
-                    </td>
+                    <OverdueCell overdue={m.overdue} />
                   </tr>
                 ))}
+                <UnassignedRow load={unassignedByTeam.get(members[0].team.id)} />
               </tbody>
             </DataTable>
           </div>
         ))}
       </div>
     </section>
+  )
+}
+
+/** The team's tasks nobody is assigned, as a last row; nothing when there are none. */
+function UnassignedRow({ load }: { load: UnassignedLoadOut | undefined }) {
+  if (!load) return null
+  return (
+    <tr className={cn(TR, 'text-muted-foreground')}>
+      <td className={cn(TD, 'whitespace-nowrap italic')}>Unassigned</td>
+      <td className={cn(TD, 'tabular-nums')}>{load.in_progress}</td>
+      <td className={cn(TD, 'text-right tabular-nums')}>{load.open}</td>
+      <OverdueCell overdue={load.overdue} />
+    </tr>
+  )
+}
+
+function OverdueCell({ overdue }: { overdue: number }) {
+  return (
+    <td
+      className={cn(
+        TD,
+        'text-right tabular-nums',
+        overdue ? 'font-medium text-destructive' : 'text-muted-foreground',
+      )}
+    >
+      {overdue}
+    </td>
+  )
+}
+
+/** Marks a deactivated account, listed only because it still holds open tasks. */
+function InactiveTag() {
+  return (
+    <span className="ml-2 rounded border border-border px-1.5 py-px text-xs font-normal">
+      Inactive
+    </span>
   )
 }
 
