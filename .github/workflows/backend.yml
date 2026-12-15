@@ -1,5 +1,7 @@
 name: backend
 on:
+  # The deploy workflow runs these first, so a red build never ships.
+  workflow_call:
   push:
     paths: ["backend/**", "docker-compose.yml", ".github/workflows/backend.yml"]
   pull_request:

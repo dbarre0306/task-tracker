@@ -1,5 +1,7 @@
 name: frontend
 on:
+  # The deploy workflow runs these first, so a red build never ships.
+  workflow_call:
   push:
     paths:
       - "frontend/**"

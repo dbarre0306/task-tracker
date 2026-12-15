@@ -1,9 +1,0 @@
-# Railway config for the `worker` service (root directory /backend, config file
-# /backend/railway.worker.toml): the webhook sender. The api's deploy runs the migrations.
-[build]
-builder = "DOCKERFILE"
-watchPatterns = ["/**"]
-
-[deploy]
-startCommand = "python -m app.modules.webhooks.features.deliver_webhooks"
-restartPolicyType = "ALWAYS"

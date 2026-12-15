@@ -1,0 +1,56 @@
+name: deploy
+
+# Manual only: Actions tab -> deploy -> Run workflow. Uploads this commit to Railway with the CLI
+# (Railway has no access to GitHub). Needs the repository secret RAILWAY_TOKEN, a Railway project
+# token for the production environment. See the README's "Deploying to Railway".
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, backend, frontend]
+        default: all
+
+# One deploy at a time; a second run waits instead of cancelling the first mid-migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  RAILWAY_CLI: "@railway/cli@5.82.0"
+
+jobs:
+  backend-tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/backend.yml
+
+  frontend-tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/frontend.yml
+
+  # api first: its pre-deploy command runs the migrations the worker's queries need.
+  deploy-backend:
+    needs: [backend-tests, frontend-tests]
+    if: inputs.target != 'frontend'
+    runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y "$RAILWAY_CLI" up --service api --ci
+      - run: npx -y "$RAILWAY_CLI" up --service worker --ci
+
+  deploy-web:
+    needs: [backend-tests, frontend-tests, deploy-backend]
+    # Runs after deploy-backend, or without it for a frontend-only deploy.
+    if: >-
+      !cancelled() && inputs.target != 'backend'
+      && needs.backend-tests.result == 'success' && needs.frontend-tests.result == 'success'
+      && needs.deploy-backend.result != 'failure'
+    runs-on: ubuntu-latest
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y "$RAILWAY_CLI" up --service web --ci

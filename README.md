@@ -297,30 +297,41 @@ docker compose --profile demo up -d --build
 
 ## Deploying to Railway
 
-One Railway project, four services. Only `web` gets a public domain, so the browser sees one
+One Railway project, four services. Only `web` has a public domain, so the browser sees one
 origin (first-party refresh cookie, no CORS) and the api is reachable only over the private
-network. Each service's settings are in its config file; set **Root Directory** and **Config
-File** (an absolute path) in the service's settings.
+network. Railway has no access to GitHub: the services have no source, and code reaches them
+only through `railway up`.
 
-| Service | Root directory | Config file | Variables |
+**Deploy:** Actions tab → **deploy** → **Run workflow** (on `main`; pick `all`, `backend` or
+`frontend`). `.github/workflows/deploy.yml` runs the backend and frontend CI first, then uploads
+the commit with the Railway CLI: api, then worker, then web. It needs the repository secret
+`RAILWAY_TOKEN`, a Railway project token for `production` (Railway project → Settings → Tokens),
+which can deploy to this project and nothing else. From a laptop: `railway up --service api --ci`.
+
+The service settings live in Railway, not in the repo (Railway's `railway.toml` is deprecated, and
+its replacement, `.railway/railway.ts`, assumes a GitHub source):
+
+| Service | Root directory | Settings | Variables |
 |---|---|---|---|
 | `Postgres` | Railway's Postgres | | |
-| `api` | `/backend` | `/backend/railway.toml` | `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `PORT=8000`, `JWT_SECRET` (sealed), `COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
-| `worker` | `/backend` | `/backend/railway.worker.toml` | `DATABASE_URL=${{Postgres.DATABASE_URL}}` |
-| `web` | `/frontend` | `/frontend/railway.toml` | `API_UPSTREAM=api.railway.internal:8000`, `CLIENT_IP=$http_x_real_ip` |
+| `api` | `/backend` | pre-deploy `alembic upgrade head`, health check `/readyz` | `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `PORT=8000`, `JWT_SECRET`, `COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
+| `worker` | `/backend` | start `python -m app.modules.webhooks.features.deliver_webhooks`, restart always | `DATABASE_URL=${{Postgres.DATABASE_URL}}` |
+| `web` | `/frontend` | health check `/`, domain on port 8080 | `API_UPSTREAM=api.railway.internal:8000`, `CLIENT_IP=$http_x_real_ip`, `PORT=8080` |
 
 - **Database URL.** Railway's `postgresql://` URL is used as is: the settings switch it to the
   asyncpg driver (`app/config.py`).
-- **Migrations** run as the api's pre-deploy command (`alembic upgrade head`); a failing one
-  stops the deploy and the old version keeps serving.
-- **`PORT=8000` on the api** is what Railway's health check (`/readyz`) dials; the api listens
-  on 8000 over IPv4 and IPv6. The web service gets its `PORT` from Railway; nginx listens on it.
+- **Migrations** run as the api's pre-deploy command; a failing one stops the deploy and the old
+  version keeps serving. The worker deploys after the api, so it sees the new schema.
+- **`PORT`** is what Railway's health check dials. The api listens on 8000 over IPv4 and IPv6
+  (Railway checks it over IPv6); nginx listens on the web service's `PORT`.
 - **`CLIENT_IP`** is the nginx expression for the client's address, passed to the api as
-  `X-Forwarded-For` for the login rate limit. Railway's edge sends it as `X-Real-IP`; the default,
-  `$remote_addr`, would be the edge itself.
-- **`JWT_SECRET`**: generate one with
-  `python -c "import secrets; print(secrets.token_urlsafe(64))"`. Changing it signs everyone out.
-- Leave `WEBHOOK_ALLOWED_HOSTS` unset. Turn on **Wait for CI** so a red build never deploys.
+  `X-Forwarded-For` for the login rate limit. Railway's edge replaces any client-sent `X-Real-IP`
+  with the real address (checked: forged values are still limited); the default, `$remote_addr`,
+  would be the edge itself.
+- **`JWT_SECRET`**: a random value
+  (`python -c "import secrets; print(secrets.token_urlsafe(64))"`), sealed in Railway. Changing it
+  signs everyone out.
+- Leave `WEBHOOK_ALLOWED_HOSTS` unset.
 
 ## Layout
 
