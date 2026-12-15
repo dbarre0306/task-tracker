@@ -28,11 +28,23 @@ def host_ports(value: Any) -> Any:
 
 HostPorts = Annotated[list[str], NoDecode, BeforeValidator(host_ports)]
 
+PLAIN_POSTGRES_SCHEMES = ("postgres://", "postgresql://")
+
+
+def with_asyncpg_driver(value: Any) -> Any:
+    """`postgresql://…` (as hosts like Railway hand it out) as `postgresql+asyncpg://…`."""
+    if isinstance(value, str) and value.startswith(PLAIN_POSTGRES_SCHEMES):
+        return "postgresql+asyncpg://" + value.split("://", 1)[1]
+    return value
+
+
+AsyncpgUrl = Annotated[str, BeforeValidator(with_asyncpg_driver)]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://tracker:tracker@localhost:5432/tracker"
+    database_url: AsyncpgUrl = "postgresql+asyncpg://tracker:tracker@localhost:5432/tracker"
     test_database_url: str = "postgresql+asyncpg://tracker:tracker@localhost:5432/tracker_test"
     jwt_secret: str = "change-me"
     jwt_access_ttl_minutes: int = 15

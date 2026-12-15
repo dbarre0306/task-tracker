@@ -45,3 +45,19 @@ def test_empty_allowed_hosts_allow_nothing(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("WEBHOOK_ALLOWED_HOSTS", "")
 
     assert _settings().webhook_allowed_hosts == []
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql"])
+def test_plain_database_url_gets_the_asyncpg_driver(
+    monkeypatch: pytest.MonkeyPatch, scheme: str
+) -> None:
+    # Railway's Postgres hands out `postgresql://` URLs; the app talks to it through asyncpg.
+    monkeypatch.setenv("DATABASE_URL", f"{scheme}://u:p@db.railway.internal:5432/railway")
+
+    assert _settings().database_url == "postgresql+asyncpg://u:p@db.railway.internal:5432/railway"
+
+
+def test_database_url_with_a_driver_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@db:5432/tracker")
+
+    assert _settings().database_url == "postgresql+asyncpg://u:p@db:5432/tracker"

@@ -129,7 +129,8 @@ Email + password accounts (`auth.register`, `auth.login`, `auth.refresh`, `auth.
   shared across workers or restarts. Use a shared store if you scale out.
 - **Settings.** `TRUST_FORWARDED_FOR=true` makes the limiter use `X-Forwarded-For` for the client IP
   (only behind a trusted proxy; otherwise clients can spoof it). The dev (Vite) and prod (nginx)
-  proxies overwrite `X-Forwarded-For` with the connecting address, and `make up` / docker compose
+  proxies overwrite `X-Forwarded-For` with the connecting address (nginx: its `CLIENT_IP`, the
+  edge's `X-Real-IP` on Railway), and `make up` / docker compose
   enables `TRUST_FORWARDED_FOR` for the `api` service; running uvicorn directly keeps it off.
   `COOKIE_SECURE=true` adds the
   `Secure` flag to the refresh cookie; set it in production (HTTPS). Also set a real `JWT_SECRET`.
@@ -293,6 +294,33 @@ docker compose --profile demo up -d --build
 
 `WEBHOOK_ALLOWED_HOSTS` lets an exact `host:port` through the address rules (and allows plain
 `http` for it). It is for the demo only: leave it unset in real use.
+
+## Deploying to Railway
+
+One Railway project, four services. Only `web` gets a public domain, so the browser sees one
+origin (first-party refresh cookie, no CORS) and the api is reachable only over the private
+network. Each service's settings are in its config file; set **Root Directory** and **Config
+File** (an absolute path) in the service's settings.
+
+| Service | Root directory | Config file | Variables |
+|---|---|---|---|
+| `Postgres` | Railway's Postgres | | |
+| `api` | `/backend` | `/backend/railway.toml` | `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `PORT=8000`, `JWT_SECRET` (sealed), `COOKIE_SECURE=true`, `TRUST_FORWARDED_FOR=true` |
+| `worker` | `/backend` | `/backend/railway.worker.toml` | `DATABASE_URL=${{Postgres.DATABASE_URL}}` |
+| `web` | `/frontend` | `/frontend/railway.toml` | `API_UPSTREAM=api.railway.internal:8000`, `CLIENT_IP=$http_x_real_ip` |
+
+- **Database URL.** Railway's `postgresql://` URL is used as is: the settings switch it to the
+  asyncpg driver (`app/config.py`).
+- **Migrations** run as the api's pre-deploy command (`alembic upgrade head`); a failing one
+  stops the deploy and the old version keeps serving.
+- **`PORT=8000` on the api** is what Railway's health check (`/readyz`) dials; the api listens
+  on 8000 over IPv4 and IPv6. The web service gets its `PORT` from Railway; nginx listens on it.
+- **`CLIENT_IP`** is the nginx expression for the client's address, passed to the api as
+  `X-Forwarded-For` for the login rate limit. Railway's edge sends it as `X-Real-IP`; the default,
+  `$remote_addr`, would be the edge itself.
+- **`JWT_SECRET`**: generate one with
+  `python -c "import secrets; print(secrets.token_urlsafe(64))"`. Changing it signs everyone out.
+- Leave `WEBHOOK_ALLOWED_HOSTS` unset. Turn on **Wait for CI** so a red build never deploys.
 
 ## Layout
 
