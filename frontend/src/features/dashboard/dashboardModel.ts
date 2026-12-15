@@ -83,8 +83,7 @@ export function summaryParts(counts: Counts): SummaryPart[] {
   const parts: SummaryPart[] = []
   if (counts.overdue) parts.push({ id: 'overdue', text: `${counts.overdue} overdue` })
   if (counts.dueSoon) parts.push({ id: 'dueSoon', text: `${counts.dueSoon} due this week` })
-  if (counts.inProgress)
-    parts.push({ id: 'inProgress', text: `${counts.inProgress} in progress` })
+  if (counts.inProgress) parts.push({ id: 'inProgress', text: `${counts.inProgress} in progress` })
   if (counts.upNext) parts.push({ id: 'upNext', text: `${counts.upNext} up next` })
   return parts
 }
