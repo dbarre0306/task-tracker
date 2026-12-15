@@ -21,7 +21,7 @@ from tests.helpers.factories import make_membership, make_team, make_user
 
 
 async def insert_workspace(session: AsyncSession, name: str | None = None) -> Workspace:
-    """Add a workspace other than the migration's "Test" one and flush it."""
+    """Add a workspace other than the test database's "Test" one and flush it."""
     slug = uuid.uuid4().hex[:12]
     workspace = Workspace(name=name or slug, slug=slug)
     session.add(workspace)

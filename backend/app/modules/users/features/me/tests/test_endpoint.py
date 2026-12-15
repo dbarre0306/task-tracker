@@ -30,7 +30,7 @@ async def test_me_returns_the_user_and_their_workspace(db_client: AsyncClient) -
     body = r.json()
     assert body["ok"] is True
     assert body["user"] == {"id": uid, "email": email, "full_name": "Al"}
-    # `create_account` users are in the migration's "Test" workspace.
+    # `create_account` users are in the test database's "Test" workspace.
     assert body["workspace"] == {"id": str(TEST_WORKSPACE_ID), "name": "Test"}
     assert "memberships" not in body
 

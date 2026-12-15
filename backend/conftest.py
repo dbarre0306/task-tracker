@@ -1,3 +1,4 @@
+import asyncio
 import os
 import subprocess
 import sys
@@ -5,7 +6,8 @@ from collections.abc import AsyncIterator, Iterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import Settings, get_settings
 
@@ -29,7 +31,26 @@ def migrated_db() -> Iterator[None]:
     """Create the schema once per session with `alembic upgrade head` (so migrations are tested)."""
     env = {**os.environ, "ALEMBIC_DATABASE_URL": _TEST_URL}
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True, env=env)
+    asyncio.run(_insert_test_workspace())
     yield
+
+
+async def _insert_test_workspace() -> None:
+    """Add the "Test" workspace the factories put users and teams in (only the test database)."""
+    from tests.helpers.factories import TEST_WORKSPACE_ID
+
+    engine = create_async_engine(_TEST_URL)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO workspaces (id, name, slug) VALUES (:id, 'Test', 'test')"
+                    " ON CONFLICT (id) DO NOTHING"
+                ),
+                {"id": TEST_WORKSPACE_ID},
+            )
+    finally:
+        await engine.dispose()
 
 
 @pytest.fixture

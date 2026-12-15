@@ -10,7 +10,7 @@ from app.modules.teams.domain.team import Team
 from app.modules.users.domain.user import User
 from app.shared.domain.permissions import Role
 
-# The "Test" workspace the 0010 migration creates, so DB tests can insert users and teams.
+# The "Test" workspace `migrated_db` creates in the test database, for DB tests' users and teams.
 TEST_WORKSPACE_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
 
 

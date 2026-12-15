@@ -4,8 +4,8 @@ Revision ID: 0010
 Revises: 0009
 Create Date: 2026-12-13 10:00:00.000000
 
-Users and teams that exist before workspaces (the seeded test accounts and demo data) all go into
-one "Test" workspace with a fixed id, which the test helpers and seed scripts rely on.
+The databases were reset when workspaces arrived, so no user or team exists yet to be given one.
+The test suite's "Test" workspace is inserted by the `migrated_db` fixture, not here.
 """
 
 from collections.abc import Sequence
@@ -17,8 +17,6 @@ revision: str = "0010"
 down_revision: str | None = "0009"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
-
-TEST_WORKSPACE_ID = "00000000-0000-4000-8000-000000000001"
 
 
 def upgrade() -> None:
@@ -36,14 +34,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_workspaces")),
         sa.UniqueConstraint("slug", name=op.f("uq_workspaces_slug")),
     )
-    op.execute(
-        f"INSERT INTO workspaces (id, name, slug) VALUES ('{TEST_WORKSPACE_ID}', 'Test', 'test')"
-    )
 
     for table in ("users", "teams"):
-        op.add_column(table, sa.Column("workspace_id", sa.Uuid(), nullable=True))
-        op.execute(f"UPDATE {table} SET workspace_id = '{TEST_WORKSPACE_ID}'")
-        op.alter_column(table, "workspace_id", nullable=False)
+        op.add_column(table, sa.Column("workspace_id", sa.Uuid(), nullable=False))
         op.create_index(op.f(f"ix_{table}_workspace_id"), table, ["workspace_id"])
         op.create_foreign_key(
             op.f(f"fk_{table}_workspace_id_workspaces"),

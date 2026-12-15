@@ -89,8 +89,9 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   workspace (`lock_workspace`, first in the lock order), caps it at 50 people
   (`people_limit_reached`), numbers a taken address (`jsmith2@...`) and copies the creator's
   password hash (`auth`' `copy_password_credential`); the person starts in no team; not audited
-  (the audit log is per team). Pre-workspace rows and the test helpers' users and teams are in the
-  migration's "Test" workspace (`TEST_WORKSPACE_ID`). DB tests create accounts with
+  (the audit log is per team). The test helpers' users and teams are in a "Test" workspace
+  (`TEST_WORKSPACE_ID`) that `migrated_db` inserts into the test database only, never a
+  migration, so other databases start with no workspace. DB tests create accounts with
   `tests/helpers/http.py::create_account`, never `auth.register`, which would add sample teams.
 - **Board positions** (`tasks.position`, per project and status column): `tasks.move` locks the
   project (via `projects`' `lock_project` local endpoint; a column's row locks can't hold back a
