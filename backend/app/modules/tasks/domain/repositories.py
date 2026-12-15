@@ -4,7 +4,6 @@ from typing import Protocol
 
 from app.modules.tasks.domain.board import Slot
 from app.modules.tasks.domain.task import Task, TaskStatus
-from app.shared.domain.permissions import Role
 
 
 class TaskRepository(Protocol):
@@ -69,6 +68,18 @@ class TaskRepository(Protocol):
         """
         ...
 
+    async def lock_open_assigned_to(
+        self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
+    ) -> list[Task]:
+        """The person's live open (to-do and in-progress) tasks in these projects, locked until
+        this transaction ends, in id order so two callers never deadlock.
+
+        For taking someone off their work: call holding their membership lock (membership →
+        tasks), so no one assigns them a task meanwhile. The tasks are reloaded, so they are
+        current.
+        """
+        ...
+
     async def tag_ids(self, task_id: uuid.UUID) -> frozenset[uuid.UUID]:
         """The ids of the task's tags."""
         ...
@@ -82,10 +93,4 @@ class TaskRepository(Protocol):
 
         `TaskVersionConflict` if another transaction changed the task since it was read.
         """
-        ...
-
-
-class TeamRoles(Protocol):
-    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
-        """The user's role in the team, or None if they are not a member."""
         ...

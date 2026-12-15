@@ -2364,6 +2364,51 @@
         "title": "TeamInfo",
         "type": "object"
       },
+      "TeamMemberOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "open_tasks": {
+            "title": "Open Tasks",
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "wip_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wip Limit"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "full_name",
+          "role",
+          "wip_limit",
+          "open_tasks"
+        ],
+        "title": "TeamMemberOut",
+        "type": "object"
+      },
       "TeamOut": {
         "description": "A team and the caller's role in it.",
         "properties": {
@@ -2500,10 +2545,15 @@
             "default": true,
             "title": "Ok",
             "type": "boolean"
+          },
+          "unassigned_tasks": {
+            "title": "Unassigned Tasks",
+            "type": "integer"
           }
         },
         "required": [
-          "member"
+          "member",
+          "unassigned_tasks"
         ],
         "title": "TeamsChangeMemberRoleResponse",
         "type": "object"
@@ -2599,7 +2649,7 @@
         "properties": {
           "members": {
             "items": {
-              "$ref": "#/components/schemas/MemberOut"
+              "$ref": "#/components/schemas/TeamMemberOut"
             },
             "title": "Members",
             "type": "array"
@@ -2671,8 +2721,15 @@
             "default": true,
             "title": "Ok",
             "type": "boolean"
+          },
+          "unassigned_tasks": {
+            "title": "Unassigned Tasks",
+            "type": "integer"
           }
         },
+        "required": [
+          "unassigned_tasks"
+        ],
         "title": "TeamsRemoveMemberResponse",
         "type": "object"
       },

@@ -127,6 +127,15 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   `unknown_tag`; adding an inactive tag is `tag_inactive`, keeping one is fine), and bumps the
   task's version via `Task.touch`. `tags.list` gives each tag's `task_count` (live tasks in
   live projects).
+- **Leaving a team** (`teams.removeMember`, and `teams.changeMemberRole` to viewer): the member's
+  open (to-do, in-progress) tasks in the team's live projects become unassigned, each audited and
+  sent as `task.updated`; done and cancelled tasks keep their assignee. Both RPC slices live in
+  `tasks` (the layer that may touch tasks); the membership rules (only owner, audit) stay in
+  `teams` as `remove_member` and `change_member_role` local endpoints, which lock the membership
+  before `tasks` locks the member's tasks (`lock_open_assigned_to`). `tasks.create` and
+  `tasks.update` check a new assignee under that same membership lock (`lock_membership`, after
+  the project), so an assignment can't slip past a removal. `teams.listMembers` gives each
+  member's `open_tasks`, which the Members page states before removing or demoting them.
 - **Comments** (`comments` module, above `tasks`): every member may comment, viewers included
   (`COMMENT_WRITE` is in every role). `comments.add` finds the task through `tasks`' `find_task`
   local endpoint and its team through `projects`' `find_project`, so a missing or deleted task, one

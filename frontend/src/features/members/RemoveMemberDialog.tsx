@@ -7,24 +7,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { unassignNote } from './unassignNote'
 
 interface Props {
-  memberName: string | null
+  member: { full_name: string; open_tasks: number } | null
   teamName: string
   onConfirm: () => void
   onCancel: () => void
 }
 
-/** Asks the owner to confirm before a member is removed; open while `memberName` is set. */
-export function RemoveMemberDialog({ memberName, teamName, onConfirm, onCancel }: Props) {
+/** Asks the owner to confirm before a member is removed; open while `member` is set. */
+export function RemoveMemberDialog({ member, teamName, onConfirm, onCancel }: Props) {
   return (
-    <Dialog open={memberName !== null} onOpenChange={(open) => !open && onCancel()}>
+    <Dialog open={member !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Remove {memberName} from {teamName}?
+            Remove {member?.full_name} from {teamName}?
           </DialogTitle>
-          <DialogDescription>They will lose access to the team.</DialogDescription>
+          <DialogDescription>
+            They will lose access to the team.
+            {member && member.open_tasks > 0 && ` ${unassignNote(member.open_tasks)}`}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>

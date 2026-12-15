@@ -16,8 +16,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
 import { apiError } from '@/api/errors'
-import type { MemberOut, Role } from '@/api/generated'
+import type { Role, TeamMemberOut } from '@/api/generated'
 import { AddMemberDialog } from './AddMemberForm'
+import { MakeViewerDialog } from './MakeViewerDialog'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 import { ROLES } from './schemas'
 import { WipLimitField } from './WipLimitField'
@@ -65,9 +66,10 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
   const [removeMember] = useTeamsRemoveMemberMutation()
   const [setWipLimit] = useTeamsSetMemberWipLimitMutation()
   const [actionError, setActionError] = useState<string | null>(null)
-  const [pendingRemoval, setPendingRemoval] = useState<MemberOut | null>(null)
+  const [pendingRemoval, setPendingRemoval] = useState<TeamMemberOut | null>(null)
+  const [pendingViewer, setPendingViewer] = useState<TeamMemberOut | null>(null)
 
-  const onRoleChange = async (userId: string, role: Role) => {
+  const changeRoleNow = async (userId: string, role: Role) => {
     setActionError(null)
     try {
       await changeRole({
@@ -76,6 +78,18 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
     } catch (err) {
       setActionError(memberActionMessage(apiError(err).code))
     }
+  }
+
+  const onRoleChange = (member: TeamMemberOut, role: Role) => {
+    if (losesTasks(member, role)) setPendingViewer(member)
+    else void changeRoleNow(member.user_id, role)
+  }
+
+  const confirmViewer = () => {
+    if (!pendingViewer) return
+    const { user_id: userId } = pendingViewer
+    setPendingViewer(null)
+    void changeRoleNow(userId, 'viewer')
   }
 
   const onWipLimitChange = async (userId: string, wipLimit: number | null) => {
@@ -156,7 +170,7 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
                     disabled={m.user_id === soleOwnerId}
                     aria-describedby={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
                     value={m.role}
-                    onChange={(e) => void onRoleChange(m.user_id, e.target.value as Role)}
+                    onChange={(e) => onRoleChange(m, e.target.value as Role)}
                     className={
                       'h-8 rounded-lg border border-input bg-surface px-2 text-sm outline-none ' +
                       'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ' +
@@ -197,8 +211,13 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
           The only owner can&apos;t be demoted or removed. Make someone else an owner first.
         </p>
       )}
+      <MakeViewerDialog
+        member={pendingViewer}
+        onConfirm={confirmViewer}
+        onCancel={() => setPendingViewer(null)}
+      />
       <RemoveMemberDialog
-        memberName={pendingRemoval?.full_name ?? null}
+        member={pendingRemoval}
         teamName={teamName}
         onConfirm={() => void confirmRemoval()}
         onCancel={() => setPendingRemoval(null)}
@@ -210,9 +229,14 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
 const SOLE_OWNER_NOTE_ID = 'sole-owner-note'
 
 /** The user id of the team's only owner, or null when there are several (or none). */
-function findSoleOwnerId(members: MemberOut[]): string | null {
+function findSoleOwnerId(members: TeamMemberOut[]): string | null {
   const owners = members.filter((m) => m.role === 'owner')
   return owners.length === 1 ? owners[0].user_id : null
+}
+
+/** Whether giving the member this role takes them off open tasks (a viewer can't have any). */
+function losesTasks(member: TeamMemberOut, role: Role): boolean {
+  return role === 'viewer' && member.open_tasks > 0
 }
 
 function memberActionMessage(code: string | undefined): string {

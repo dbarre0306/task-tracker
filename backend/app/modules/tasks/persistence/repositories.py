@@ -94,6 +94,25 @@ class SqlTaskRepository:
         )
         return int((await self._session.execute(stmt)).scalar_one())
 
+    async def lock_open_assigned_to(
+        self, assignee_id: uuid.UUID, project_ids: Collection[uuid.UUID]
+    ) -> list[Task]:
+        if not project_ids:
+            return []
+        # An ORM select: the soft-delete listener leaves deleted tasks out.
+        stmt = (
+            select(Task)
+            .where(
+                tasks.c.assignee_id == assignee_id,
+                tasks.c.status.in_([s.value for s in TaskStatus if not s.is_finished]),
+                tasks.c.project_id.in_(list(project_ids)),
+            )
+            .order_by(tasks.c.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return list((await self._session.execute(stmt)).scalars())
+
     async def tag_ids(self, task_id: uuid.UUID) -> frozenset[uuid.UUID]:
         stmt = select(task_tags.c.tag_id).where(task_tags.c.task_id == task_id)
         return frozenset((await self._session.execute(stmt)).scalars())

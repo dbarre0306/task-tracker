@@ -5,14 +5,14 @@ from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.projects.features.find_project.local_endpoint import ProjectDTO, find_project
 from app.modules.projects.features.list_project_ids.local_endpoint import list_project_ids
 from app.modules.projects.features.lock_project.local_endpoint import lock_project
-from app.modules.tasks.domain.repositories import TaskRepository, TeamRoles
+from app.modules.tasks.domain.repositories import TaskRepository
 from app.modules.tasks.persistence.repositories import SqlTaskRepository
 from app.modules.teams.features.lock_membership.local_endpoint import (
     MembershipDTO,
     lock_membership,
 )
 from app.modules.webhooks.features.enqueue.local_endpoint import enqueue
-from app.persistence.authorization import AuthUnitOfWork, SqlTeamRoles
+from app.persistence.authorization import AuthUnitOfWork
 from app.persistence.unit_of_work import uow_dependency
 
 
@@ -20,11 +20,6 @@ class UpdateTaskUnitOfWork(AuthUnitOfWork):
     @property
     def tasks(self) -> TaskRepository:
         return self.repo(SqlTaskRepository)
-
-    @property
-    def team_roles(self) -> TeamRoles:
-        """The new assignee's role in the team, to check they may work on tasks."""
-        return self.repo(SqlTeamRoles)
 
     async def find_project(self, project_id: uuid.UUID) -> ProjectDTO | None:
         return await find_project(self, project_id)

@@ -15,8 +15,9 @@ export const api = generatedApi.enhanceEndpoints({
     teamsListCandidates: { providesTags: ['Members', 'People'] },
     // Membership changes show on the People page as each person's teams and roles.
     teamsAddMember: { invalidatesTags: ['Members', 'People'] },
-    teamsChangeMemberRole: { invalidatesTags: ['Members', 'People'] },
-    teamsRemoveMember: { invalidatesTags: ['Members', 'People'] },
+    // Removing a member or making them a viewer also unassigns their open tasks.
+    teamsChangeMemberRole: { invalidatesTags: ['Members', 'People', 'Tasks'] },
+    teamsRemoveMember: { invalidatesTags: ['Members', 'People', 'Tasks'] },
     usersList: { providesTags: ['People'] },
     usersCreate: { invalidatesTags: ['People'] },
     teamsSetMemberWipLimit: { invalidatesTags: ['Members'] },

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.queries.teams.list_members import handler
 from app.queries.teams.list_members.schemas import (
-    MemberOut,
+    TeamMemberOut,
     TeamsListMembersRequest,
     TeamsListMembersResponse,
 )
@@ -24,5 +24,5 @@ async def teams_list_members(
 ) -> TeamsListMembersResponse:
     members = await handler.handle(handler.ListMembers(params.team_id), actor, uow)
     return TeamsListMembersResponse(
-        members=[MemberOut.model_validate(m, from_attributes=True) for m in members]
+        members=[TeamMemberOut.model_validate(m, from_attributes=True) for m in members]
     )

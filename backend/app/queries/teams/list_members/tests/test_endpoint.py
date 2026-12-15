@@ -42,7 +42,14 @@ async def test_owner_lists_the_members_of_the_team(db_client: AsyncClient) -> No
         (str(owner.id), "owner"),
         (str(colleague.id), "viewer"),
     ]
-    assert set(body["members"][0]) == {"user_id", "email", "full_name", "role", "wip_limit"}
+    assert set(body["members"][0]) == {
+        "user_id",
+        "email",
+        "full_name",
+        "role",
+        "wip_limit",
+        "open_tasks",
+    }
     assert body["members"][0]["full_name"] == "Al"
     assert "@example.com" in body["members"][0]["email"]
 

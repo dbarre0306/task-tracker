@@ -9,17 +9,13 @@ from app.modules.teams.features.change_member_role import handler
 from app.modules.teams.features.change_member_role.handler import ChangeMemberRole
 from app.modules.teams.features.change_member_role.unit_of_work import ChangeMemberRoleUnitOfWork
 from app.modules.users.features.get_user.local_endpoint import UserDTO
-from app.shared.actor import Actor
-from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
-from app.shared.domain.permissions import Action, Role
-from tests.helpers.authz import stub_authorize
+from app.shared.domain.errors import DomainValidationError, NotFound
+from app.shared.domain.permissions import Role
 from tests.helpers.uow import fake_uow
 
 WORKSPACE_ID = uuid.uuid4()
 
-ACTOR = Actor(uuid.uuid4())
-
-pytestmark = pytest.mark.usefixtures("authorized")
+ACTOR_ID = uuid.uuid4()
 
 
 class Recorder:
@@ -38,6 +34,9 @@ class FakeMemberships:
 
     async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Membership | None:
         return next((m for m in self.rows if (m.user_id, m.team_id) == (user_id, team_id)), None)
+
+    async def lock(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Membership | None:
+        return await self.get(user_id, team_id)
 
     async def lock_owners(self, team_id: uuid.UUID) -> list[Membership]:
         return [m for m in self.rows if m.team_id == team_id and m.role == Role.OWNER]
@@ -70,9 +69,10 @@ async def test_changes_the_role_and_returns_the_member() -> None:
         get_user=_fake_get_user(ann),
     )
 
-    member = await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER), ACTOR, uow)
+    changed = await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER, ACTOR_ID), uow)
 
-    assert member == TeamMember(ann.id, "ann@x.com", "Ann", Role.VIEWER, 3)
+    assert changed.member == TeamMember(ann.id, "ann@x.com", "Ann", Role.VIEWER, 3)
+    assert changed.previous_role == Role.CONTRIBUTOR
     assert membership.role == Role.VIEWER
 
 
@@ -86,7 +86,7 @@ async def test_non_member_is_not_found() -> None:
     )
 
     with pytest.raises(NotFound):
-        await handler.handle(ChangeMemberRole(uuid.uuid4(), ann.id, Role.OWNER), ACTOR, uow)
+        await handler.handle(ChangeMemberRole(uuid.uuid4(), ann.id, Role.OWNER, ACTOR_ID), uow)
 
 
 async def test_the_only_owner_cannot_be_demoted() -> None:
@@ -100,7 +100,7 @@ async def test_the_only_owner_cannot_be_demoted() -> None:
     )
 
     with pytest.raises(DomainValidationError) as exc:
-        await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
+        await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR, ACTOR_ID), uow)
 
     assert exc.value.code == "last_owner"
     assert membership.role == Role.OWNER
@@ -116,7 +116,7 @@ async def test_an_owner_can_be_demoted_while_another_owner_remains() -> None:
         get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER), ACTOR, uow)
+    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER, ACTOR_ID), uow)
 
     assert membership.role == Role.VIEWER
 
@@ -130,9 +130,9 @@ async def test_the_only_owner_may_be_set_to_owner_again() -> None:
         get_user=_fake_get_user(ann),
     )
 
-    member = await handler.handle(ChangeMemberRole(team_id, ann.id, Role.OWNER), ACTOR, uow)
+    changed = await handler.handle(ChangeMemberRole(team_id, ann.id, Role.OWNER, ACTOR_ID), uow)
 
-    assert member.role == Role.OWNER
+    assert changed.member.role == changed.previous_role == Role.OWNER
 
 
 async def test_records_the_role_before_and_after() -> None:
@@ -145,12 +145,12 @@ async def test_records_the_role_before_and_after() -> None:
         get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER), ACTOR, uow)
+    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.VIEWER, ACTOR_ID), uow)
 
     assert recorder.calls == [
         {
             "team_id": team_id,
-            "actor_id": ACTOR.user_id,
+            "actor_id": ACTOR_ID,
             "action": "team.member_role_changed",
             "entity_type": "membership",
             "entity_id": membership.id,
@@ -172,7 +172,7 @@ async def test_setting_the_same_role_records_nothing() -> None:
         get_user=_fake_get_user(ann),
     )
 
-    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
+    await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR, ACTOR_ID), uow)
 
     assert recorder.calls == []
 
@@ -187,24 +187,6 @@ async def test_rejected_demotion_records_nothing() -> None:
     )
 
     with pytest.raises(DomainValidationError):
-        await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR), ACTOR, uow)
+        await handler.handle(ChangeMemberRole(team_id, ann.id, Role.CONTRIBUTOR, ACTOR_ID), uow)
 
     assert recorder.calls == []
-
-
-@pytest.fixture
-def authorized(monkeypatch: pytest.MonkeyPatch) -> None:
-    stub_authorize(monkeypatch)
-
-
-async def test_denied_actor_is_rejected_before_anything_else(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    team_id, actor = uuid.uuid4(), Actor(uuid.uuid4())
-    spy = stub_authorize(monkeypatch, PermissionDenied())
-    uow = fake_uow(ChangeMemberRoleUnitOfWork)  # no fakes: any repository access would fail
-
-    with pytest.raises(PermissionDenied):
-        await handler.handle(ChangeMemberRole(team_id, uuid.uuid4(), Role.VIEWER), actor, uow)
-
-    assert spy.calls == [(actor, Action.TEAM_MANAGE, team_id)]

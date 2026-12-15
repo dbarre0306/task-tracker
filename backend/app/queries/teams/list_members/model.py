@@ -9,14 +9,16 @@ from app.shared.domain.permissions import Role
 
 @dataclass(frozen=True)
 class Member:
-    """A person in a team: who they are, the role they hold there and their WIP limit
-    (None for no limit)."""
+    """A person in a team: who they are, the role they hold there, their WIP limit (None for no
+    limit) and how many open tasks (to do, in progress) they have in the team's live projects:
+    the ones they would lose if removed or made a viewer."""
 
     user_id: uuid.UUID
     email: str
     full_name: str
     role: Role
     wip_limit: int | None
+    open_tasks: int = 0
 
 
 class MemberListQuery(Protocol):

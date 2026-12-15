@@ -12,13 +12,16 @@ class TeamsListMembersRequest(RpcRequest):
     team_id: uuid.UUID
 
 
-class MemberOut(BaseModel):
+class TeamMemberOut(BaseModel):
     user_id: uuid.UUID
     email: str
     full_name: str
     role: Role
     wip_limit: int | None
+    open_tasks: int
+    """Their to-do and in-progress tasks in the team, which removing them or making them a
+    viewer would leave unassigned."""
 
 
 class TeamsListMembersResponse(OkResponse):
-    members: list[MemberOut]
+    members: list[TeamMemberOut]

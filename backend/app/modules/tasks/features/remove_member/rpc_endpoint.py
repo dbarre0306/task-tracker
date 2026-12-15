@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends
 
-from app.modules.teams.features.remove_member import handler
-from app.modules.teams.features.remove_member.schemas import (
+from app.modules.tasks.features.remove_member import handler
+from app.modules.tasks.features.remove_member.schemas import (
     TeamsRemoveMemberRequest,
     TeamsRemoveMemberResponse,
 )
-from app.modules.teams.features.remove_member.unit_of_work import (
+from app.modules.tasks.features.remove_member.unit_of_work import (
     RemoveMemberUnitOfWork,
     get_uow,
 )
@@ -22,5 +22,6 @@ async def teams_remove_member(
     uow: RemoveMemberUnitOfWork = Depends(get_uow),
     actor: Actor = Depends(current_actor),
 ) -> TeamsRemoveMemberResponse:
-    await handler.handle(handler.RemoveMember(body.team_id, body.user_id), actor, uow)
-    return TeamsRemoveMemberResponse()
+    cmd = handler.RemoveMember(body.team_id, body.user_id)
+    unassigned = await handler.handle(cmd, actor, uow)
+    return TeamsRemoveMemberResponse(unassigned_tasks=unassigned)

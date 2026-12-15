@@ -9,4 +9,5 @@ class TeamsRemoveMemberRequest(RpcRequest):
 
 
 class TeamsRemoveMemberResponse(OkResponse):
-    pass
+    unassigned_tasks: int
+    """How many of their open tasks in the team were left with no assignee."""

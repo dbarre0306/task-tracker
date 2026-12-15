@@ -17,3 +17,17 @@ class MembershipDTO(BaseModel):
     role: Role
     wip_limit: int | None
     """The most tasks the member may have in progress in the team at once; None means no limit."""
+
+
+class RoleChangeDTO(BaseModel):
+    """A member whose role was just set: who they are, their new and previous roles, and their
+    WIP limit (None for no limit)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    user_id: uuid.UUID
+    email: str
+    full_name: str
+    role: Role
+    previous_role: Role
+    wip_limit: int | None

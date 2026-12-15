@@ -18,6 +18,7 @@ const ada = {
   email: 'a@b.co',
   role: 'owner',
   wip_limit: 3 as number | null,
+  open_tasks: 0,
 }
 const grace = {
   user_id: '00000000-0000-4000-8000-000000000002',
@@ -25,6 +26,7 @@ const grace = {
   email: 'grace@navy.mil',
   role: 'viewer',
   wip_limit: null as number | null,
+  open_tasks: 0,
 }
 
 const coOwner = { ...grace, role: 'owner' }
@@ -259,6 +261,85 @@ describe('MembersPage', () => {
     expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id, role: 'contributor' })
   })
 
+  it('asks before making someone with open tasks a viewer, and cancelling changes nothing', async () => {
+    let called = false
+    const busy = { ...grace, role: 'contributor', open_tasks: 2 }
+    server.use(
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, busy] }),
+      ),
+      http.post('/api/teams.changeMemberRole', () => {
+        called = true
+        return HttpResponse.json({ ok: true, member: busy, unassigned_tasks: 0 })
+      }),
+    )
+    renderApp(['/teams/acme/members'])
+    const u = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
+    await u.selectOptions(select, 'viewer')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/make grace hopper a viewer/i)
+    expect(dialog).toHaveTextContent('Their 2 open tasks will become unassigned.')
+    await u.click(within(dialog).getByRole('button', { name: /cancel/i }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(called).toBe(false)
+    expect(select).toHaveValue('contributor')
+  })
+
+  it('makes someone with open tasks a viewer once confirmed', async () => {
+    let role = 'contributor'
+    let body: unknown
+    server.use(
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, { ...grace, role, open_tasks: 1 }] }),
+      ),
+      http.post('/api/teams.changeMemberRole', async ({ request }) => {
+        body = await request.json()
+        role = 'viewer'
+        return HttpResponse.json({ ok: true, member: { ...grace, role }, unassigned_tasks: 1 })
+      }),
+    )
+    renderApp(['/teams/acme/members'])
+    const u = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
+    await u.selectOptions(select, 'viewer')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Their open task will become unassigned.')
+    await u.click(within(dialog).getByRole('button', { name: /make viewer/i }))
+
+    await waitFor(() => expect(select).toHaveValue('viewer'))
+    expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id, role: 'viewer' })
+  })
+
+  it('makes someone with no open tasks a viewer without asking', async () => {
+    let body: unknown
+    server.use(
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, { ...grace, role: 'contributor' }] }),
+      ),
+      http.post('/api/teams.changeMemberRole', async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ ok: true, member: grace, unassigned_tasks: 0 })
+      }),
+    )
+    renderApp(['/teams/acme/members'])
+    const u = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: /role for grace hopper/i })
+    await u.selectOptions(select, 'viewer')
+
+    await waitFor(() =>
+      expect(body).toEqual({ team_id: acme.id, user_id: grace.user_id, role: 'viewer' }),
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('explains a refused role change and leaves the table unchanged', async () => {
     server.use(
       teams([acme]),
@@ -434,11 +515,29 @@ describe('MembersPage', () => {
     await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(/remove grace hopper from acme/i)
+    expect(dialog).not.toHaveTextContent(/unassigned/i)
     await u.click(within(dialog).getByRole('button', { name: /cancel/i }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(removed).toBe(false)
     expect(screen.getByRole('row', { name: /Grace Hopper/ })).toBeInTheDocument()
+  })
+
+  it('says how many open tasks the removal will leave unassigned', async () => {
+    server.use(
+      teams([acme]),
+      http.get('/api/teams.listMembers', () =>
+        HttpResponse.json({ ok: true, members: [ada, { ...grace, open_tasks: 3 }] }),
+      ),
+    )
+    renderApp(['/teams/acme/members'])
+    const u = userEvent.setup()
+
+    await u.click(await screen.findByRole('button', { name: /remove grace hopper/i }))
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'They will lose access to the team. Their 3 open tasks will become unassigned.',
+    )
   })
 
   it('removes the member from the table once confirmed', async () => {

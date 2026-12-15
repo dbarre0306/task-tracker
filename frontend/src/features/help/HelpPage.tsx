@@ -93,6 +93,11 @@ export function HelpPage() {
               Anyone can create a team, and they become its owner. A team always has at least one
               owner, so the last owner can&apos;t be removed or made a contributor or viewer.
             </P>
+            <P>
+              Removing someone from a team, or making them a viewer, leaves their open tasks there
+              (to do and in progress) unassigned, so someone else can pick them up. Their done and
+              cancelled tasks keep their name.
+            </P>
           </Section>
 
           <Section id="projects-and-tasks">

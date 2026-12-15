@@ -30,13 +30,15 @@ async def handle(cmd: CreateTask, actor: Actor, uow: CreateTaskUnitOfWork) -> Ta
     same transaction.
     The task starts as a to-do at the bottom of the board's to-do column; priority defaults to
     medium. An assignee must belong to the
-    project's team with a role that can write tasks (not a viewer), otherwise nothing is created.
+    project's team with a role that can write tasks (not a viewer), otherwise nothing is created;
+    their membership is checked under its lock, after the project's (project → membership), so a
+    concurrent removal or demotion (which unassigns their open tasks) can't miss this task.
     """
     project = await find_project(uow, cmd.project_id)
     await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
-    await validate_assignee(uow, cmd.assignee_id, project.team_id)
     # Allocating the number locks the project, so no one else adds to the column meanwhile.
     number = await uow.allocate_task_number(project.id)
+    await validate_assignee(uow, cmd.assignee_id, project.team_id)
     position = await uow.tasks.next_position(project.id, TaskStatus.TODO)
     task = Task(
         project_id=project.id,
@@ -93,9 +95,10 @@ async def is_unassignable(
 ) -> bool:
     """True when a user is named who is not in the team or whose role can't work on tasks.
 
-    Naming no user is fine: the task is simply unassigned.
+    Naming no user is fine: the task is simply unassigned. A named user's membership stays
+    locked until the task is created, so their removal or demotion waits for it.
     """
     if user_id is None:
         return False
-    role = await uow.team_roles.get(user_id, team_id)
-    return role is None or not role.can(Action.TASK_WRITE)
+    membership = await uow.lock_membership(user_id, team_id)
+    return membership is None or not membership.role.can(Action.TASK_WRITE)

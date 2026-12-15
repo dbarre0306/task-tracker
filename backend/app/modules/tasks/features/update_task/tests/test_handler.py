@@ -51,14 +51,6 @@ class FakeTasks:
         return 4
 
 
-class FakeTeamRoles:
-    def __init__(self, roles: dict[uuid.UUID, Role]) -> None:
-        self._roles = roles
-
-    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
-        return self._roles.get(user_id) if team_id == PROJECT.team_id else None
-
-
 class Events:
     def __init__(self) -> None:
         self.queued: list[tuple[uuid.UUID, str, dict[str, Any]]] = []
@@ -98,11 +90,14 @@ def _uow(
         repo.log.append("project")
 
     async def lock_membership(user_id: uuid.UUID, team_id: uuid.UUID) -> MembershipDTO | None:
+        """`members` gives roles; someone with only a WIP limit is a contributor."""
         repo.log.append("membership")
-        if wip_limits is None or user_id not in wip_limits:
+        limits = wip_limits or {}
+        role = (members or {}).get(user_id, Role.CONTRIBUTOR if user_id in limits else None)
+        if role is None or team_id != PROJECT.team_id:
             return None
         return MembershipDTO(
-            user_id=user_id, team_id=team_id, role=Role.CONTRIBUTOR, wip_limit=wip_limits[user_id]
+            user_id=user_id, team_id=team_id, role=role, wip_limit=limits.get(user_id)
         )
 
     async def list_project_ids(team_id: uuid.UUID) -> list[uuid.UUID]:
@@ -111,7 +106,6 @@ def _uow(
     return fake_uow(
         UpdateTaskUnitOfWork,
         tasks=repo,
-        team_roles=FakeTeamRoles(members or {}),
         authorize=authorize_as(role),
         find_project=find_project,
         lock_project=lock_project,
@@ -412,4 +406,4 @@ async def test_a_new_assignee_takes_the_project_lock_and_other_edits_take_none()
     await handler.handle(_cmd(task, title="Renamed"), ACTOR, uow)
     assert repo.log == []
     await handler.handle(_cmd(task, assignee_id=BOB), ACTOR, uow)  # to-do: no work starts
-    assert repo.log == ["project"]
+    assert repo.log == ["project", "membership"]  # the new assignee's, checked after

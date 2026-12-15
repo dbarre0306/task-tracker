@@ -1185,6 +1185,7 @@ export type TeamsAddMemberRequest = {
 export type TeamsChangeMemberRoleResponse = {
   member: MemberOut;
   ok?: true;
+  unassigned_tasks: number;
 };
 export type TeamsChangeMemberRoleRequest = {
   role: Role;
@@ -1229,12 +1230,21 @@ export type TeamsListCandidatesResponse = {
   has_more: boolean;
   ok?: true;
 };
+export type TeamMemberOut = {
+  email: string;
+  full_name: string;
+  open_tasks: number;
+  role: Role;
+  user_id: string;
+  wip_limit: number | null;
+};
 export type TeamsListMembersResponse = {
-  members: MemberOut[];
+  members: TeamMemberOut[];
   ok?: true;
 };
 export type TeamsRemoveMemberResponse = {
   ok?: true;
+  unassigned_tasks: number;
 };
 export type TeamsRemoveMemberRequest = {
   team_id: string;

@@ -9,6 +9,7 @@ from app.modules.tasks.domain.task import Priority, Task, TaskStatus
 from app.modules.tasks.features.create_task import handler
 from app.modules.tasks.features.create_task.handler import CreateTask
 from app.modules.tasks.features.create_task.unit_of_work import CreateTaskUnitOfWork
+from app.modules.teams.features.lock_membership.local_endpoint import MembershipDTO
 from app.shared.actor import Actor
 from app.shared.domain.errors import DomainValidationError, NotFound, PermissionDenied
 from app.shared.domain.permissions import Role
@@ -27,14 +28,21 @@ class FakeTasks:
         return sum(1 for t in self.added if t.status == status)
 
 
-class FakeTeamRoles:
+class FakeLockMembership:
+    """Stands in for `lock_membership`: records whom it locked, after the project or not."""
+
     def __init__(self, role: Role | None, others: dict[uuid.UUID, Role | None] | None = None):
         """`role` is everyone's role unless `others` gives a user their own (None: not a member)."""
         self._role = role
         self._others = others or {}
+        self.log: list[str] = []
 
-    async def get(self, user_id: uuid.UUID, team_id: uuid.UUID) -> Role | None:
-        return self._others.get(user_id, self._role)
+    async def __call__(self, user_id: uuid.UUID, team_id: uuid.UUID) -> MembershipDTO | None:
+        self.log.append("membership")
+        role = self._others.get(user_id, self._role)
+        if role is None:
+            return None
+        return MembershipDTO(user_id=user_id, team_id=team_id, role=role, wip_limit=None)
 
 
 class Events:
@@ -71,14 +79,17 @@ def _uow(
     async def find_project(project_id: uuid.UUID) -> ProjectDTO | None:
         return project
 
+    lock_membership = FakeLockMembership(role, others)
+
     async def allocate_task_number(project_id: uuid.UUID) -> int:
+        lock_membership.log.append("project")
         return number
 
     return fake_uow(
         CreateTaskUnitOfWork,
         tasks=tasks,
         authorize=authorize_as(role),
-        team_roles=FakeTeamRoles(role, others),
+        lock_membership=lock_membership,
         find_project=find_project,
         allocate_task_number=allocate_task_number,
         enqueue_event=events or Events(),
@@ -260,3 +271,12 @@ async def test_records_no_audit_entry_when_the_task_is_refused() -> None:
         await handler.handle(CreateTask(project_id, "Fix login"), Actor(uuid.uuid4()), uow)
 
     assert audit.entries == []
+
+
+async def test_the_assignee_is_checked_under_their_membership_lock_after_the_project() -> None:
+    project_id, bob = uuid.uuid4(), uuid.uuid4()
+    uow = _uow(FakeTasks(), _project(project_id), Role.CONTRIBUTOR)
+
+    await handler.handle(CreateTask(project_id, "Fix", assignee_id=bob), Actor(uuid.uuid4()), uow)
+
+    assert uow.lock_membership.log == ["project", "membership"]  # type: ignore[attr-defined]

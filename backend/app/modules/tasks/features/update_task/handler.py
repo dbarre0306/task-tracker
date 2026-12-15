@@ -41,13 +41,16 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
     deleted project and one in a team the actor is not in all give the same `NotFound`, so ids
     don't leak existence. An edit based on an older `version` than the task's is refused with
     `TaskVersionConflict` carrying the task as it now is, so the caller can show what changed.
-    A new assignee must be a contributor or owner of the team. An edit that puts the task in
+    A new assignee must be a contributor or owner of the team, checked holding their membership
+    lock, so a concurrent removal or demotion (which unassigns their open tasks) can't miss
+    this task. An edit that puts the task in
     progress for someone (a new status, a new assignee, or both) is refused with
     `WipLimitExceeded` when they are already at their WIP limit in the team. A new status puts the
     task at the bottom of that board column (or, for done and cancelled, which order by finish
     time, gives it no position) and stamps when the task was finished (or clears it).
     A new status or assignee takes the project's lock first, as moves do, then the membership
-    lock of anyone the edit starts work for (project → membership → tasks). When
+    lock of the new assignee or of anyone the edit starts work for (project → membership →
+    tasks). When
     something really changes, the task's version goes up, the before/after values are audited and
     a "task updated" event is queued for the team's webhooks; an edit that changes nothing does
     none of that.
@@ -58,11 +61,11 @@ async def handle(cmd: UpdateTask, actor: Actor, uow: UpdateTaskUnitOfWork) -> Ta
         raise NotFound("team")
     await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
     ensure_unchanged_since_read(task, cmd.version)
-    if is_new_assignee(cmd.edits.assignee_id, task):
-        await validate_assignee(uow, cmd.edits.assignee_id, project.team_id)
     # Read before editing: a query flushes pending changes, and the save must be what writes.
     if changes_status_or_assignee(cmd.edits, task):
         await uow.lock_project(task.project_id)
+    if is_new_assignee(cmd.edits.assignee_id, task):
+        await validate_assignee(uow, cmd.edits.assignee_id, project.team_id)
     await check_wip_limit(uow, project.team_id, task, cmd.edits)
     status = new_status(cmd.edits.status, task)
     position = await place_in_column(uow, task, status) if status is not None else None
@@ -144,7 +147,8 @@ def is_new_assignee(
 ) -> TypeGuard[uuid.UUID | None]:
     """True when the edit sets an assignee other than the task's current one.
 
-    Keeping the current assignee is never checked, even one who has since become a viewer.
+    Keeping the current assignee is never checked: a member who becomes a viewer or leaves the
+    team is taken off their open tasks then.
     """
     return assignee_id is not UNSET and assignee_id != task.assignee_id
 
@@ -164,12 +168,13 @@ async def is_unassignable(
 ) -> bool:
     """True when a user is named who is not in the team or whose role can't work on tasks.
 
-    Naming no user is fine: the task is simply unassigned.
+    Naming no user is fine: the task is simply unassigned. A named user's membership stays
+    locked until the edit commits, so their removal or demotion waits for it.
     """
     if user_id is None:
         return False
-    role = await uow.team_roles.get(user_id, team_id)
-    return role is None or not role.can(Action.TASK_WRITE)
+    membership = await uow.lock_membership(user_id, team_id)
+    return membership is None or not membership.role.can(Action.TASK_WRITE)
 
 
 async def record_task_updated(

@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends
 
-from app.modules.teams.features.change_member_role import handler
-from app.modules.teams.features.change_member_role.schemas import (
+from app.modules.tasks.features.change_member_role import handler
+from app.modules.tasks.features.change_member_role.schemas import (
     MemberOut,
     TeamsChangeMemberRoleRequest,
     TeamsChangeMemberRoleResponse,
 )
-from app.modules.teams.features.change_member_role.unit_of_work import (
+from app.modules.tasks.features.change_member_role.unit_of_work import (
     ChangeMemberRoleUnitOfWork,
     get_uow,
 )
@@ -24,13 +24,15 @@ async def teams_change_member_role(
     actor: Actor = Depends(current_actor),
 ) -> TeamsChangeMemberRoleResponse:
     cmd = handler.ChangeMemberRole(body.team_id, body.user_id, body.role)
-    member = await handler.handle(cmd, actor, uow)
+    changed = await handler.handle(cmd, actor, uow)
+    m = changed.member
     return TeamsChangeMemberRoleResponse(
         member=MemberOut(
-            user_id=member.user_id,
-            email=member.email,
-            full_name=member.full_name,
-            role=member.role,
-            wip_limit=member.wip_limit,
-        )
+            user_id=m.user_id,
+            email=m.email,
+            full_name=m.full_name,
+            role=m.role,
+            wip_limit=m.wip_limit,
+        ),
+        unassigned_tasks=changed.unassigned_tasks,
     )

@@ -5,11 +5,10 @@ from app.modules.audit.features.record_entry.local_endpoint import record_entry
 from app.modules.teams.domain.repositories import MembershipRepository
 from app.modules.teams.persistence.repositories import SqlMembershipRepository
 from app.modules.users.features.get_user.local_endpoint import UserDTO, get_user
-from app.persistence.authorization import AuthUnitOfWork
-from app.persistence.unit_of_work import uow_dependency
+from app.persistence.unit_of_work import UnitOfWork
 
 
-class ChangeMemberRoleUnitOfWork(AuthUnitOfWork):
+class ChangeMemberRoleUnitOfWork(UnitOfWork):
     @property
     def memberships(self) -> MembershipRepository:
         return self.repo(SqlMembershipRepository)
@@ -36,6 +35,3 @@ class ChangeMemberRoleUnitOfWork(AuthUnitOfWork):
             entity_id=entity_id,
             changes=changes,
         )
-
-
-get_uow = uow_dependency(ChangeMemberRoleUnitOfWork)

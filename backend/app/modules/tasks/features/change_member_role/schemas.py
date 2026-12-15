@@ -22,3 +22,5 @@ class MemberOut(BaseModel):
 
 class TeamsChangeMemberRoleResponse(OkResponse):
     member: MemberOut
+    unassigned_tasks: int
+    """How many of their open tasks in the team were left with no assignee (a viewer's)."""
