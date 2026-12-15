@@ -54,4 +54,19 @@ describe('Sidebar', () => {
     await userEvent.setup().click(within(teamNav).getByRole('link', { name: 'Projects' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/acme/projects'))
   })
+
+  it('marks Projects, and names no project, inside a project', async () => {
+    server.use(
+      http.get('/api/teams.list', () =>
+        HttpResponse.json({ ok: true, teams, response_metadata: {} }),
+      ),
+    )
+    renderApp(['/teams/acme/projects/WEB/tasks'])
+    const teamNav = await screen.findByRole('navigation', { name: 'Team' })
+    expect(within(teamNav).getByRole('link', { name: 'Projects' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.queryByRole('navigation', { name: 'Project' })).not.toBeInTheDocument()
+  })
 })
