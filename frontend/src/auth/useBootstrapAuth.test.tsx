@@ -46,7 +46,12 @@ describe('useBootstrapAuth', () => {
     )
     const store = mount()
     await settled(store)
-    expect(store.getState().auth).toEqual({ accessToken: 'tok', user, status: 'authenticated' })
+    expect(store.getState().auth).toEqual({
+      accessToken: 'tok',
+      user,
+      status: 'authenticated',
+      signedOut: false,
+    })
   })
 
   it('refresh 401 makes the user anonymous', async () => {
