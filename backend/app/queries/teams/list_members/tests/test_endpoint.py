@@ -55,7 +55,7 @@ async def test_owner_lists_the_members_of_the_team(db_client: AsyncClient) -> No
 
 
 @pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.VIEWER])
-async def test_only_owners_may_list(db_client: AsyncClient, role: Role) -> None:
+async def test_every_member_may_list(db_client: AsyncClient, role: Role) -> None:
     owner = await register_and_login(db_client)
     other = await register_and_login(db_client)
     team_id = await _create(db_client, owner, "Acme", "acme")
@@ -63,9 +63,8 @@ async def test_only_owners_may_list(db_client: AsyncClient, role: Role) -> None:
 
     r = await _list(db_client, other, team_id)
 
-    assert r.status_code == 403
-    assert r.json()["error"] == "permission_denied"
-    assert "members" not in r.json()
+    assert r.status_code == 200
+    assert [m["user_id"] for m in r.json()["members"]] == [str(owner.id), str(other.id)]
 
 
 async def test_other_teams_members_are_not_listed(db_client: AsyncClient) -> None:

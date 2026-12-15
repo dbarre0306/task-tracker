@@ -55,11 +55,11 @@ export function Sidebar() {
             <RailLink to={`${teamPath}/tags`} icon={Tags}>
               Tags
             </RailLink>
+            <RailLink to={`${teamPath}/members`} icon={Users}>
+              Members
+            </RailLink>
             {team.role === 'owner' && (
               <>
-                <RailLink to={`${teamPath}/members`} icon={Users}>
-                  Members
-                </RailLink>
                 <RailLink to={`${teamPath}/webhooks`} icon={Webhook}>
                   Webhooks
                 </RailLink>

@@ -13,6 +13,6 @@ class ListMembers:
 
 
 async def handle(cmd: ListMembers, actor: Actor, uow: ListMembersUnitOfWork) -> list[Member]:
-    """Every member of the team with their user details, earliest joined first. Owners only."""
-    await uow.authorize(actor, Action.TEAM_MANAGE, team_id=cmd.team_id)
+    """Every member of the team with their user details, earliest joined first. Any member."""
+    await uow.authorize(actor, Action.TEAM_READ, team_id=cmd.team_id)
     return await uow.member_list.list_for_team(cmd.team_id)

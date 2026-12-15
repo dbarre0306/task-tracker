@@ -82,20 +82,35 @@ describe('MembersPage', () => {
   })
 
   it.each(['contributor', 'viewer'])(
-    'tells a %s the page is not available, without loading',
+    'shows a %s the members read-only, linked from the rail',
     async (role) => {
-      let loaded = false
       server.use(
         teams([{ ...acme, role }]),
-        http.get('/api/teams.listMembers', () => {
-          loaded = true
-          return HttpResponse.json({ ok: true, members: [] })
-        }),
+        http.get('/api/teams.listMembers', () =>
+          HttpResponse.json({ ok: true, members: [ada, grace] }),
+        ),
       )
       renderApp(['/teams/acme/members'])
-      expect(await screen.findByText(/not available/i)).toBeInTheDocument()
-      expect(screen.queryByRole('table')).not.toBeInTheDocument()
-      expect(loaded).toBe(false)
+
+      const table = await screen.findByRole('table')
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent),
+      ).toEqual(['Name', 'Email', 'Role', 'WIP limit'])
+      const adaRow = within(within(table).getByRole('row', { name: /Ada Lovelace/ }))
+      expect(adaRow.getByText('owner')).toBeInTheDocument()
+      expect(adaRow.getByText('3')).toBeInTheDocument()
+      const graceRow = within(within(table).getByRole('row', { name: /Grace Hopper/ }))
+      expect(graceRow.getByText('viewer')).toBeInTheDocument()
+      expect(graceRow.getByText('No limit')).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /add member|remove/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute(
+        'href',
+        '/teams/acme/members',
+      )
     },
   )
 

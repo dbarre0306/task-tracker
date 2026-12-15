@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import {
   useTeamsChangeMemberRoleMutation,
   useTeamsListMembersQuery,
@@ -11,7 +11,6 @@ import {
 import { DataTable, TD, TH, TR } from '@/components/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { RowActionButton } from '@/components/RowActionButton'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NotFoundPage } from '@/features/home/NotFoundPage'
 import { cn } from '@/lib/utils'
@@ -29,11 +28,7 @@ export function MembersPage() {
   const team = data?.teams.find((o) => o.slug === teamSlug)
 
   if (team) {
-    return team.role === 'owner' ? (
-      <MembersTable teamId={team.id} teamName={team.name} />
-    ) : (
-      <NotAvailable teamSlug={team.slug} />
-    )
+    return <MembersTable teamId={team.id} teamName={team.name} canManage={team.role === 'owner'} />
   }
   if (isLoading || isFetching) return <Skeleton className="h-8 w-48" />
   if (isError) {
@@ -46,21 +41,16 @@ export function MembersPage() {
   return <NotFoundPage />
 }
 
-function NotAvailable({ teamSlug }: { teamSlug: string }) {
-  return (
-    <section className="space-y-6">
-      <PageHeader
-        title="Members not available"
-        description="Only team owners can manage members."
-      />
-      <Button variant="outline" render={<Link to={`/teams/${teamSlug}`} />}>
-        Back to team
-      </Button>
-    </section>
-  )
-}
-
-function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }) {
+/** The team's members; owners also change roles and WIP limits, add and remove people. */
+function MembersTable({
+  teamId,
+  teamName,
+  canManage,
+}: {
+  teamId: string
+  teamName: string
+  canManage: boolean
+}) {
   const { data, isLoading, isError } = useTeamsListMembersQuery({ teamId })
   const [changeRole] = useTeamsChangeMemberRoleMutation()
   const [removeMember] = useTeamsRemoveMemberMutation()
@@ -126,7 +116,7 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
       <PageHeader
         title="Members"
         description={`People in ${teamName}, their roles and their WIP limits.`}
-        actions={<AddMemberDialog teamId={teamId} teamName={teamName} />}
+        actions={canManage && <AddMemberDialog teamId={teamId} teamName={teamName} />}
       />
       {isLoading && <Skeleton className="h-24 w-full" />}
       {isError && (
@@ -152,9 +142,11 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
                 </abbr>{' '}
                 limit
               </th>
-              <th className={TH}>
-                <span className="sr-only">Actions</span>
-              </th>
+              {canManage && (
+                <th className={TH}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -164,49 +156,62 @@ function MembersTable({ teamId, teamName }: { teamId: string; teamName: string }
                   {m.full_name}
                 </td>
                 <td className={cn(TD, 'align-middle text-muted-foreground')}>{m.email}</td>
-                <td className={cn(TD, 'py-2 align-middle')}>
-                  <select
-                    aria-label={`Role for ${m.full_name}`}
-                    disabled={m.user_id === soleOwnerId}
-                    aria-describedby={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
-                    value={m.role}
-                    onChange={(e) => onRoleChange(m, e.target.value as Role)}
-                    className={
-                      'h-8 rounded-lg border border-input bg-surface px-2 text-sm outline-none ' +
-                      'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ' +
-                      'disabled:opacity-60'
-                    }
-                  >
-                    {ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className={cn(TD, 'py-2 align-middle')}>
-                  <WipLimitField
-                    memberName={m.full_name}
-                    wipLimit={m.wip_limit}
-                    onSave={(limit) => onWipLimitChange(m.user_id, limit)}
-                  />
-                </td>
-                <td className={cn(TD, 'py-1 text-right align-middle')}>
-                  <RowActionButton
-                    icon={Trash2}
-                    tooltip="Remove"
-                    label={`Remove ${m.full_name}`}
-                    disabled={m.user_id === soleOwnerId}
-                    describedBy={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
-                    onClick={() => setPendingRemoval(m)}
-                  />
-                </td>
+                {canManage ? (
+                  <>
+                    <td className={cn(TD, 'py-2 align-middle')}>
+                      <select
+                        aria-label={`Role for ${m.full_name}`}
+                        disabled={m.user_id === soleOwnerId}
+                        aria-describedby={
+                          m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined
+                        }
+                        value={m.role}
+                        onChange={(e) => onRoleChange(m, e.target.value as Role)}
+                        className={
+                          'h-8 rounded-lg border border-input bg-surface px-2 text-sm outline-none ' +
+                          'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ' +
+                          'disabled:opacity-60'
+                        }
+                      >
+                        {ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className={cn(TD, 'py-2 align-middle')}>
+                      <WipLimitField
+                        memberName={m.full_name}
+                        wipLimit={m.wip_limit}
+                        onSave={(limit) => onWipLimitChange(m.user_id, limit)}
+                      />
+                    </td>
+                    <td className={cn(TD, 'py-1 text-right align-middle')}>
+                      <RowActionButton
+                        icon={Trash2}
+                        tooltip="Remove"
+                        label={`Remove ${m.full_name}`}
+                        disabled={m.user_id === soleOwnerId}
+                        describedBy={m.user_id === soleOwnerId ? SOLE_OWNER_NOTE_ID : undefined}
+                        onClick={() => setPendingRemoval(m)}
+                      />
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td className={cn(TD, 'align-middle')}>{m.role}</td>
+                    <td className={cn(TD, 'align-middle tabular-nums')}>
+                      {m.wip_limit ?? <span className="text-muted-foreground">No limit</span>}
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
         </DataTable>
       )}
-      {soleOwnerId && (
+      {canManage && soleOwnerId && (
         <p id={SOLE_OWNER_NOTE_ID} className="text-sm text-muted-foreground">
           The only owner can&apos;t be demoted or removed. Make someone else an owner first.
         </p>

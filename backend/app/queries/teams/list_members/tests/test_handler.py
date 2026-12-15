@@ -63,5 +63,5 @@ async def test_denied_actor_is_rejected_before_the_query_runs(
     with pytest.raises(PermissionDenied):
         await handler.handle(ListMembers(team_id), actor, uow)
 
-    assert spy.calls == [(actor, Action.TEAM_MANAGE, team_id)]
+    assert spy.calls == [(actor, Action.TEAM_READ, team_id)]
     assert fake.asked == []

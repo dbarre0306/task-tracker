@@ -20,6 +20,7 @@ const COMMENTS_PAGE = 20
 const ROLE_MATRIX: { action: string; viewer: boolean; contributor: boolean }[] = [
   { action: "See the team's projects and tasks", viewer: true, contributor: true },
   { action: 'Comment on tasks, delete your own comments', viewer: true, contributor: true },
+  { action: "See the team's members, roles and WIP limits", viewer: true, contributor: true },
   {
     action: 'Create and edit tasks, move them on the board, tag them',
     viewer: false,
