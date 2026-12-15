@@ -27,7 +27,11 @@ export function TaskList(props: Props) {
   const { id, title, list, empty } = props
   return (
     <section aria-labelledby={id} className="space-y-2">
-      <h2 id={id} className="flex items-baseline gap-2 font-heading text-lg font-semibold">
+      {/* scroll-mt-20 clears AppShell's sticky header (h-14) when a "You have …" link jumps here. */}
+      <h2
+        id={id}
+        className="flex scroll-mt-20 items-baseline gap-2 font-heading text-lg font-semibold"
+      >
         {title}
         <span className="text-sm font-normal text-muted-foreground tabular-nums">{list.total}</span>
       </h2>
