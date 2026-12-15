@@ -51,7 +51,9 @@ export function Breadcrumbs() {
           const last = i === crumbs.length - 1
           return (
             <li
-              key={c.to ?? c.label}
+              // By position: crumbs can share an address (a team and its Projects, the
+              // workspace and the Dashboard), and duplicate keys leave stale crumbs behind.
+              key={i}
               // Phones keep only the parent and the current page.
               className={cn(
                 'flex min-w-0 items-center gap-1.5',
