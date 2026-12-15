@@ -30,12 +30,13 @@ class SampleTaskDTO(BaseModel):
     assignee_id: uuid.UUID | None = None
     due_date: date | None = None
     finished_at: datetime | None = None
+    tag_ids: frozenset[uuid.UUID] = frozenset()
 
 
 async def create_sample_tasks(
     uow: UnitOfWork, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[SampleTaskDTO]
 ) -> int:
-    """Add sample tasks (with their status and history) to the project in the caller's
+    """Add sample tasks (with their status, history and tags) to the project in the caller's
     transaction; return how many. Never commits."""
     samples = [
         SampleTask(
@@ -47,6 +48,7 @@ async def create_sample_tasks(
             assignee_id=t.assignee_id,
             due_date=t.due_date,
             finished_at=t.finished_at,
+            tag_ids=t.tag_ids,
         )
         for t in tasks
     ]

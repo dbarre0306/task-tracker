@@ -6,13 +6,16 @@ import pytest
 
 from app.modules.registration.domain.login_email import login_email
 from app.modules.registration.domain.sample_workspace import (
+    MAX_SAMPLE_TAGS,
     SAMPLE_TEAMS,
     SPARE_PEOPLE,
     TASKS_PER_PROJECT,
     WIP_LIMIT,
     PlannedTask,
+    SampleTag,
     planned_tasks,
     planned_team_tasks,
+    tags_for_title,
     teammates,
 )
 from app.shared.domain.permissions import Role
@@ -54,10 +57,12 @@ def test_planned_tasks_are_deterministic_and_sized() -> None:
     project = SAMPLE_TEAMS[0].projects[0]
     workers = [uuid.UUID(int=1), uuid.UUID(int=2)]
 
-    tasks = planned_tasks(project, workers, NOW.date(), NOW, Counter())
+    tags = SAMPLE_TEAMS[0].tags
+
+    tasks = planned_tasks(project, tags, workers, NOW.date(), NOW, Counter())
 
     assert len(tasks) == TASKS_PER_PROJECT
-    assert tasks == planned_tasks(project, workers, NOW.date(), NOW, Counter())
+    assert tasks == planned_tasks(project, tags, workers, NOW.date(), NOW, Counter())
     assert len({t.title for t in tasks}) == TASKS_PER_PROJECT
     assert all(t.reporter_id in workers for t in tasks)
     assert all(t.assignee_id in (None, *workers) for t in tasks)
@@ -66,7 +71,8 @@ def test_planned_tasks_are_deterministic_and_sized() -> None:
 def test_finished_tasks_have_a_past_finish_time_and_open_ones_none() -> None:
     for team in SAMPLE_TEAMS:
         for project in team.projects:
-            for task in planned_tasks(project, [uuid.UUID(int=1)], NOW.date(), NOW, Counter()):
+            workers = [uuid.UUID(int=1)]
+            for task in planned_tasks(project, team.tags, workers, NOW.date(), NOW, Counter()):
                 if task.status in ("done", "cancelled"):
                     assert task.finished_at is not None
                     assert NOW - timedelta(days=31) < task.finished_at < NOW
@@ -99,3 +105,45 @@ def test_a_lone_worker_has_a_full_plate_and_the_rest_waits_in_to_do() -> None:
 
     assert in_progress_by_worker(plans)[worker] == WIP_LIMIT
     assert sum(len(tasks) for tasks in plans.values()) == TASKS_PER_PROJECT * len(plans)
+
+
+def test_a_task_gets_every_tag_with_a_keyword_in_its_title_in_any_case() -> None:
+    tags = [
+        SampleTag("bug", "red", ("crashes", "fails")),
+        SampleTag("mobile", "blue", ("app ",)),
+        SampleTag("docs", "teal", ("readme",)),
+    ]
+
+    assert tags_for_title("App crashes on launch", tags) == ("bug", "mobile")
+    assert tags_for_title("Update the README", tags) == ("docs",)
+    assert tags_for_title("Plan the open house", tags) == ()
+
+
+def test_sample_tags_are_few_distinct_and_from_the_palette() -> None:
+    palette = {
+        "gray",
+        "red",
+        "orange",
+        "amber",
+        "green",
+        "teal",
+        "blue",
+        "indigo",
+        "purple",
+        "pink",
+    }
+    for team in SAMPLE_TEAMS:
+        names = [tag.name.lower() for tag in team.tags]
+        assert len(names) == len(set(names))
+        assert len(team.tags) <= MAX_SAMPLE_TAGS
+        assert {tag.color for tag in team.tags} <= palette
+
+
+def test_every_sample_tag_is_on_some_task_but_most_tasks_have_none() -> None:
+    workers = [uuid.UUID(int=1), uuid.UUID(int=2)]
+    for team in SAMPLE_TEAMS:
+        plans = planned_team_tasks(team, workers, NOW.date(), NOW)
+        tasks = [task for project_tasks in plans.values() for task in project_tasks]
+
+        assert {name for task in tasks for name in task.tags} == {tag.name for tag in team.tags}
+        assert sum(1 for task in tasks if task.tags) < len(tasks) * 0.6

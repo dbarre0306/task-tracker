@@ -98,7 +98,10 @@ and a password:
   "Blue Harbor" and "blueharbor" clash (`workspace_taken`); at least three letters or digits.
 - **Sample company.** The workspace starts as a coffee roaster with two teams owned by the
   visitor: Digital (the online shop and the mobile ordering app) and Roastery (roastery
-  operations), each with three contributors and a viewer, and 25 tasks per project.
+  operations), each with three contributors and a viewer, and 25 tasks per project. Each team
+  has a few tags (Digital: bug, accessibility, customer request, quick win and an inactive
+  holiday launch; Roastery: food safety, maintenance, training, needs budget) on about a third
+  of its tasks.
   The colleagues are fictional, sign in with the visitor's password (so the visitor can try the
   contributor and viewer views) and have the same kind of address; one whose address would be the
   visitor's own is swapped for a spare.

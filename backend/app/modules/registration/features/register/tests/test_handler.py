@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 import pytest
@@ -7,6 +8,7 @@ from app.modules.registration.domain.sample_workspace import (
     SAMPLE_TEAMS,
     TASKS_PER_PROJECT,
     PlannedTask,
+    SampleTag,
 )
 from app.modules.registration.features.register import handler
 from app.modules.registration.features.register.handler import Register
@@ -31,6 +33,8 @@ class FakeLocalEndpoints:
         self.members: list[tuple[uuid.UUID, uuid.UUID, str, Role]] = []
         self.projects: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
         self.tasks: dict[uuid.UUID, list[PlannedTask]] = {}
+        self.tags: dict[uuid.UUID, dict[str, uuid.UUID]] = {}
+        self.task_tag_ids: dict[uuid.UUID, Mapping[str, uuid.UUID]] = {}
 
     async def create_workspace(self, name: str) -> WorkspaceDTO:
         slug = name.replace(" ", "").lower()
@@ -77,10 +81,21 @@ class FakeLocalEndpoints:
         self.projects[project_id] = (team_id, key)
         return project_id
 
+    async def create_sample_tags(
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, tags: list[SampleTag]
+    ) -> dict[str, uuid.UUID]:
+        self.tags[team_id] = {tag.name: uuid.uuid4() for tag in tags}
+        return self.tags[team_id]
+
     async def create_sample_tasks(
-        self, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[PlannedTask]
+        self,
+        actor_id: uuid.UUID,
+        project_id: uuid.UUID,
+        tasks: list[PlannedTask],
+        tag_ids: Mapping[str, uuid.UUID],
     ) -> None:
         self.tasks[project_id] = tasks
+        self.task_tag_ids[project_id] = tag_ids
 
 
 @pytest.fixture
@@ -130,6 +145,21 @@ async def test_the_visitor_owns_the_sample_teams_with_their_people_and_projects(
     assert ("oadeyemi@blueharbor.test", Role.VIEWER) in [(m[2], m[3]) for m in endpoints.members]
     assert len(endpoints.projects) == sum(len(team.projects) for team in SAMPLE_TEAMS)
     assert all(len(tasks) == TASKS_PER_PROJECT for tasks in endpoints.tasks.values())
+
+
+async def test_each_team_gets_its_sample_tags_and_its_tasks_only_those(
+    endpoints: FakeLocalEndpoints, uow: RegisterUnitOfWork
+) -> None:
+    await handler.handle(Register("Dana Barre", "Blue Harbor", "s3cretpass"), uow, NOW)
+
+    by_name = {name: team_id for team_id, (_, name, _) in endpoints.teams.items()}
+    for spec in SAMPLE_TEAMS:
+        team_tags = endpoints.tags[by_name[spec.name]]
+        assert list(team_tags) == [tag.name for tag in spec.tags]
+        team_projects = [p for p, (t, _) in endpoints.projects.items() if t == by_name[spec.name]]
+        for project_id in team_projects:
+            assert endpoints.task_tag_ids[project_id] == team_tags
+            assert all(set(t.tags) <= set(team_tags) for t in endpoints.tasks[project_id])
 
 
 async def test_viewers_are_never_given_tasks(

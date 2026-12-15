@@ -55,12 +55,14 @@ async def set_up_sample_team(
     users: dict[str, UserDTO],
     now: datetime,
 ) -> None:
-    """Create the team owned by the visitor, add its people and fill its projects with tasks."""
+    """Create the team owned by the visitor, add its people and tags, and fill its projects
+    with tasks."""
     team_id = await uow.create_team(owner.id, spec.name, spec.slug)
     for member in members:
         await uow.add_member(owner.id, team_id, users[member.email].id, member.role)
+    tag_ids = await uow.create_sample_tags(owner.id, team_id, spec.tags)
     workers = [owner.id] + [users[m.email].id for m in members if m.role is not Role.VIEWER]
     plans = planned_team_tasks(spec, workers, now.date(), now)
     for project in spec.projects:
         project_id = await uow.create_project(owner.id, team_id, project.name, project.key)
-        await uow.create_sample_tasks(owner.id, project_id, plans[project.key])
+        await uow.create_sample_tasks(owner.id, project_id, plans[project.key], tag_ids)

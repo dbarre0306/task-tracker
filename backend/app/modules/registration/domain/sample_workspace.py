@@ -1,5 +1,5 @@
 """The sample company a new workspace starts as: a coffee roaster with a Digital team (online
-shop, mobile app) and a Roastery team, their (fictional) people, projects and tasks.
+shop, mobile app) and a Roastery team, their (fictional) people, tags, projects and tasks.
 
 Pure data and pure functions: what gets created is decided here, deterministically for a given
 `today` and `now`, and the register handler creates it through the other modules.
@@ -82,10 +82,22 @@ class ProjectSpec:
 
 
 @dataclass(frozen=True)
+class SampleTag:
+    """A team's tag and the words that put it on a task: any of them in the task's title, in any
+    case. An inactive tag is one whose time has passed; it stays on the tasks that had it."""
+
+    name: str
+    color: str  # one of the tag palette's colors
+    keywords: tuple[str, ...]
+    is_active: bool = True
+
+
+@dataclass(frozen=True)
 class TeamSpec:
     name: str
     slug: str
     people: list[Person]
+    tags: list[SampleTag]
     projects: list[ProjectSpec]
 
 
@@ -97,6 +109,37 @@ DIGITAL = TeamSpec(
         Person("Mateo Alvarez", Role.CONTRIBUTOR),
         Person("Inès Moreau", Role.CONTRIBUTOR),
         Person("Grace Liu", Role.VIEWER),
+    ],
+    tags=[
+        SampleTag(
+            "bug",
+            "red",
+            ("fails", "crashes", "not applied", "still appear", "covers", "closed", "overflow"),
+        ),
+        SampleTag("accessibility", "purple", ("keyboard", "contrast")),
+        SampleTag(
+            "customer request",
+            "blue",
+            (
+                "skip-a-delivery",
+                "tasting notes",
+                "reorder last",
+                "tipping",
+                "apple pay",
+                "allergen",
+            ),
+        ),
+        SampleTag(
+            "quick win",
+            "green",
+            ("show roast date", "progress bar", "loading skeleton", "polish", "cookie banner"),
+        ),
+        SampleTag(
+            "holiday launch",
+            "amber",
+            ("holiday", "gift", "promo banner", "closed"),
+            is_active=False,
+        ),
     ],
     projects=[
         ProjectSpec(
@@ -209,6 +252,18 @@ ROASTERY = TeamSpec(
         Person("Hana Kobayashi", Role.CONTRIBUTOR),
         Person("Olu Adeyemi", Role.VIEWER),
     ],
+    tags=[
+        SampleTag(
+            "food safety",
+            "red",
+            ("food-safety", "deep clean", "certification", "humidity", "off the floor"),
+        ),
+        SampleTag(
+            "maintenance", "orange", ("maintenance", "calibrate", "spare parts", "emissions")
+        ),
+        SampleTag("training", "teal", ("train ", "sop", "cupping every", "onboard")),
+        SampleTag("needs budget", "amber", ("quotes", "hire", "compostable", "reorder 400")),
+    ],
     projects=[
         ProjectSpec(
             key="ROAST",
@@ -278,6 +333,9 @@ SPARE_PEOPLE = [
 ]
 
 TASKS_PER_PROJECT = 25
+
+# At most this many tags per sample team: half a team's 10, so the visitor has room for their own.
+MAX_SAMPLE_TAGS = 5
 MAX_HAND_WRITTEN = 10
 
 # Every sample member's WIP limit: the one a membership starts with (a register DB test checks
@@ -322,6 +380,13 @@ class PlannedTask:
     assignee_id: uuid.UUID | None
     due_date: date | None
     finished_at: datetime | None
+    tags: tuple[str, ...]  # the names of the team's tags it carries
+
+
+def tags_for_title(title: str, tags: list[SampleTag]) -> tuple[str, ...]:
+    """The names of the tags whose keywords appear in the title, in the team's order."""
+    lowered = title.lower()
+    return tuple(tag.name for tag in tags if any(word in lowered for word in tag.keywords))
 
 
 def planned_team_tasks(
@@ -330,11 +395,14 @@ def planned_team_tasks(
     """The sample tasks of each of the team's projects, by project key. A WIP limit counts a
     member's work across all the team's projects, so they are planned together."""
     in_progress: Counter[uuid.UUID] = Counter()
-    return {p.key: planned_tasks(p, workers, today, now, in_progress) for p in spec.projects}
+    return {
+        p.key: planned_tasks(p, spec.tags, workers, today, now, in_progress) for p in spec.projects
+    }
 
 
 def planned_tasks(
     spec: ProjectSpec,
+    tags: list[SampleTag],
     workers: list[uuid.UUID],
     today: date,
     now: datetime,
@@ -371,6 +439,7 @@ def planned_tasks(
                 assignee_id=assignee_id,
                 due_date=due_date_for(status, today, rng),
                 finished_at=finished_at_for(status, now, rng),
+                tags=tags_for_title(title, tags),
             )
         )
     return tasks

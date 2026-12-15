@@ -15,6 +15,7 @@ _NEW_USERS = "SELECT id FROM users WHERE workspace_id <> :test"
 _PURGE = [
     f"DELETE FROM tasks WHERE project_id IN ({_NEW_PROJECTS})",
     f"DELETE FROM projects WHERE team_id IN ({_NEW_TEAMS})",
+    f"DELETE FROM tags WHERE team_id IN ({_NEW_TEAMS})",
     f"DELETE FROM audit_log WHERE team_id IN ({_NEW_TEAMS})",
     f"DELETE FROM memberships WHERE team_id IN ({_NEW_TEAMS})",
     "DELETE FROM teams WHERE workspace_id <> :test",

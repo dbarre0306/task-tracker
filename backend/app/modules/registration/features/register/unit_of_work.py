@@ -1,10 +1,15 @@
 import uuid
+from collections.abc import Mapping
 
 from app.modules.auth.features.create_password_credential.local_endpoint import (
     create_password_credentials,
 )
 from app.modules.projects.features.create_project.local_endpoint import create_project
-from app.modules.registration.domain.sample_workspace import PlannedTask
+from app.modules.registration.domain.sample_workspace import PlannedTask, SampleTag
+from app.modules.tags.features.create_sample_tags.local_endpoint import (
+    SampleTagDTO,
+    create_sample_tags,
+)
 from app.modules.tasks.features.create_sample_tasks.local_endpoint import (
     SampleTaskDTO,
     create_sample_tasks,
@@ -54,10 +59,31 @@ class RegisterUnitOfWork(UnitOfWork):
     ) -> uuid.UUID:
         return await create_project(self, actor_id, team_id, name, key)
 
+    async def create_sample_tags(
+        self, actor_id: uuid.UUID, team_id: uuid.UUID, tags: list[SampleTag]
+    ) -> dict[str, uuid.UUID]:
+        """Create the team's sample tags; return their ids by name."""
+        dtos = [SampleTagDTO.model_validate(tag, from_attributes=True) for tag in tags]
+        created = await create_sample_tags(self, actor_id, team_id, dtos)
+        return {tag.name: tag.id for tag in created}
+
     async def create_sample_tasks(
-        self, actor_id: uuid.UUID, project_id: uuid.UUID, tasks: list[PlannedTask]
+        self,
+        actor_id: uuid.UUID,
+        project_id: uuid.UUID,
+        tasks: list[PlannedTask],
+        tag_ids: Mapping[str, uuid.UUID],
     ) -> None:
-        dtos = [SampleTaskDTO.model_validate(task, from_attributes=True) for task in tasks]
+        """Create the project's sample tasks, each with the team's tags named in its plan."""
+        dtos = [
+            SampleTaskDTO.model_validate(
+                {
+                    **vars(task),
+                    "tag_ids": frozenset(tag_ids[name] for name in task.tags),
+                }
+            )
+            for task in tasks
+        ]
         await create_sample_tasks(self, actor_id, project_id, dtos)
 
 

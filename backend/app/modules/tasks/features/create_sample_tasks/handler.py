@@ -2,6 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from app.modules.tasks.domain.errors import UnknownTags
 from app.modules.tasks.domain.task import Priority, Task, TaskStatus, is_ordered_by_hand
 from app.modules.tasks.features.create_sample_tasks.unit_of_work import (
     CreateSampleTasksUnitOfWork,
@@ -23,12 +24,25 @@ class SampleTask:
     assignee_id: uuid.UUID | None
     due_date: date | None
     finished_at: datetime | None  # when it was done or cancelled; None while open
+    tag_ids: frozenset[uuid.UUID] = frozenset()
 
 
 @dataclass(frozen=True)
 class CreateSampleTasks:
     project_id: uuid.UUID
     tasks: list[SampleTask]
+
+
+async def check_tags_are_the_teams(
+    uow: CreateSampleTasksUnitOfWork, team_id: uuid.UUID, samples: list[SampleTask]
+) -> None:
+    """Raise `UnknownTags` unless every tag on the samples is one of the team's."""
+    wanted = frozenset(tag_id for sample in samples for tag_id in sample.tag_ids)
+    if not wanted:
+        return
+    found = {tag.id for tag in await uow.find_tags(team_id, wanted)}
+    if unknown := wanted - found:
+        raise UnknownTags(sorted(str(tag_id) for tag_id in unknown))
 
 
 async def handle(cmd: CreateSampleTasks, actor: Actor, uow: CreateSampleTasksUnitOfWork) -> int:
@@ -38,12 +52,14 @@ async def handle(cmd: CreateSampleTasks, actor: Actor, uow: CreateSampleTasksUni
     does for a person's action: no audit entries or webhook events, and no checks on assignees or
     WIP limits (the caller picked them from the team's members). The actor must still be allowed
     to write tasks in the project's team. Open tasks are appended to the bottom of their column;
-    done and cancelled ones have no position, as on the board.
+    done and cancelled ones have no position, as on the board. Tags must be the team's
+    (`unknown_tag` otherwise) and may be inactive: the tasks are history, tagged before that.
     """
     project = await uow.find_project(cmd.project_id)
     if project is None:
         raise NotFound("project")
     await uow.authorize(actor, Action.TASK_WRITE, team_id=project.team_id)
+    await check_tags_are_the_teams(uow, project.team_id, cmd.tasks)
     next_positions: dict[TaskStatus, int] = {}
     for sample in cmd.tasks:
         position = None
@@ -69,4 +85,6 @@ async def handle(cmd: CreateSampleTasks, actor: Actor, uow: CreateSampleTasksUni
             finished_at=sample.finished_at,
         )
         await uow.tasks.add(task)
+        if sample.tag_ids:
+            await uow.tasks.replace_tags(task.id, sample.tag_ids)
     return len(cmd.tasks)

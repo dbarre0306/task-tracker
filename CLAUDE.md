@@ -79,8 +79,10 @@ sits above `audit` because its management slices are audited); `.importlinter` (
   spaces, case and accents ignored), the visitor's email made by `registration/domain/
   login_email.py` (`dbarre@blueharbor.test`), and the sample teams of `registration/domain/
   sample_workspace.py` (fictional colleagues sharing the visitor's password, one hash via
-  `create_password_credentials`; tasks via `tasks`' `create_sample_tasks`, which sets status and
-  history but writes no audit or webhook), all in the one request transaction. `teams.create` puts
+  `create_password_credentials`; tags via `tags`' `create_sample_tags`, some inactive, no audit;
+  tasks via `tasks`' `create_sample_tasks`, which sets status, history and tags (a task gets each
+  team tag with a keyword in its title) but writes no audit or webhook), all in the one request
+  transaction. `teams.create` puts
   the team in the actor's workspace (slugs unique per workspace); `teams.addMember` finds only users
   of the team's workspace. `users.create` (`registration`'s `create_person`) adds a person to the
   actor's workspace: only someone who owns a team may (`teams`' `owns_a_team`); it locks the

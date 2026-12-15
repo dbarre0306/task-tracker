@@ -151,6 +151,36 @@ async def test_no_sample_member_is_past_their_wip_limit(db_client: AsyncClient) 
     assert all(in_progress <= limit for limit, in_progress in rows)
 
 
+async def test_sample_teams_have_tags_on_some_of_their_tasks(db_client: AsyncClient) -> None:
+    await db_client.post("/api/auth.register", json=_body())
+
+    async with get_sessionmaker()() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT o.slug, g.name, g.is_active, count(tt.task_id) FROM tags g"
+                    " JOIN teams o ON o.id = g.team_id"
+                    " JOIN workspaces w ON w.id = o.workspace_id"
+                    " LEFT JOIN task_tags tt ON tt.tag_id = g.id"
+                    " WHERE w.slug = 'blueharbor' GROUP BY o.slug, g.name, g.is_active"
+                )
+            )
+        ).all()
+
+    assert sorted((slug, name, active) for slug, name, active, _ in rows) == [
+        ("digital", "accessibility", True),
+        ("digital", "bug", True),
+        ("digital", "customer request", True),
+        ("digital", "holiday launch", False),
+        ("digital", "quick win", True),
+        ("roastery", "food safety", True),
+        ("roastery", "maintenance", True),
+        ("roastery", "needs budget", True),
+        ("roastery", "training", True),
+    ]
+    assert all(task_count > 0 for *_, task_count in rows)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
